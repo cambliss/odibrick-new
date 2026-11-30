@@ -14,7 +14,8 @@ import { createHash, randomInt, randomUUID } from 'crypto';
 import { Request } from 'express';
 import { DatabaseService } from '../../common/database/database.service';
 import { AuditService } from '../../common/audit/audit.service';
-import { AccessTokenPayload, AuthUser, OtpChannel, RoleCode } from '../../common/auth/auth.types';
+import { createHmac } from 'crypto';
+import { AccessTokenPayload, AuthUser, OtpChannel, RoleCode, STAFF_ROLES } from '../../common/auth/auth.types';
 import { newPublicId } from '../../common/util/ids';
 import { decryptField, encryptField, randomToken, safeEqual, sha256 } from '../../common/util/crypto';
 import { GoogleAuthDto, LoginDto, RegisterDto, SendOtpDto, VerifyOtpDto } from './auth.dto';
@@ -249,33 +250,71 @@ export class AuthService {
   }
 
   // ------------------------------------------------------------- google oauth
+  private isGoogleConfigured(): boolean {
+    const clientId = (this.config.get<string>('auth.googleClientId') ?? '').trim();
+    const clientSecret = (this.config.get<string>('auth.googleClientSecret') ?? '').trim();
+    return Boolean(clientId && clientSecret);
+  }
+
+  private getOAuthStateSecret(): string {
+    const secret =
+      (this.config.get<string>('auth.accessSecret') ?? '').trim() ||
+      (this.config.get<string>('auth.refreshSecret') ?? '').trim();
+    if (!secret) {
+      throw new BadRequestException('OAuth state signing secret is not configured.');
+    }
+    return secret;
+  }
+
+  sanitizeNextUrl(next?: string): string {
+    if (!next || typeof next !== 'string') return '/dashboard';
+    const trimmed = next.trim();
+    if (
+      !trimmed.startsWith('/') ||
+      trimmed.startsWith('//') ||
+      trimmed.includes('\\') ||
+      trimmed.includes('://') ||
+      /[\r\n\0]/.test(trimmed)
+    ) {
+      return '/dashboard';
+    }
+    return trimmed;
+  }
+
   getGoogleConfig(): { enabled: boolean; clientId?: string } {
-    const clientId = this.config.get<string>('auth.googleClientId');
+    const enabled = this.isGoogleConfigured();
+    const clientId = (this.config.get<string>('auth.googleClientId') ?? '').trim();
     return {
-      enabled: Boolean(clientId && clientId.trim().length > 0),
-      clientId: clientId ? clientId.trim() : undefined,
+      enabled,
+      clientId: enabled ? clientId : undefined,
     };
   }
 
-  getGoogleAuthUrl(role?: string, next?: string): string {
-    const clientId = this.config.get<string>('auth.googleClientId');
-    if (!clientId) {
+  createGoogleAuthRequest(role?: string, next?: string): { url: string; nonce: string } {
+    if (!this.isGoogleConfigured()) {
       throw new BadRequestException(
-        'Google OAuth is not configured. Please set GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET in your environment.',
+        'Google OAuth is not configured. Please set GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET.',
       );
     }
+    const clientId = (this.config.get<string>('auth.googleClientId') ?? '').trim();
     const webUrl = this.config.get<string>('app.webUrl') ?? 'http://localhost:3000';
     const callbackUrl =
-      this.config.get<string>('auth.googleCallbackUrl') || `${webUrl}/api/auth/google/callback`;
+      (this.config.get<string>('auth.googleCallbackUrl') ?? '').trim() ||
+      `${webUrl}/api/auth/google/callback`;
 
+    const nonce = randomToken(32);
     const statePayload = JSON.stringify({
+      nonce,
       role: role && SELF_SERVICE_ROLES.includes(role as RoleCode) ? role : 'TENANT',
-      next: next || '/dashboard',
+      next: this.sanitizeNextUrl(next),
+      iat: Date.now(),
     });
-    const state = Buffer.from(statePayload).toString('base64url');
+    const payloadB64 = Buffer.from(statePayload).toString('base64url');
+    const sig = createHmac('sha256', this.getOAuthStateSecret()).update(payloadB64).digest('hex');
+    const state = `${payloadB64}.${sig}`;
 
     const params = new URLSearchParams({
-      client_id: clientId.trim(),
+      client_id: clientId,
       redirect_uri: callbackUrl,
       response_type: 'code',
       scope: 'openid email profile',
@@ -284,45 +323,83 @@ export class AuthService {
       state,
     });
 
-    return `https://accounts.google.com/o/oauth2/v2/auth?${params.toString()}`;
+    return {
+      url: `https://accounts.google.com/o/oauth2/v2/auth?${params.toString()}`,
+      nonce,
+    };
+  }
+
+  getGoogleAuthUrl(role?: string, next?: string): string {
+    return this.createGoogleAuthRequest(role, next).url;
+  }
+
+  private verifyGoogleOAuthState(
+    stateStr: string | undefined,
+    cookieNonce: string | undefined,
+  ): { role: RoleCode; nextUrl: string } {
+    if (!stateStr || !cookieNonce) {
+      throw new UnauthorizedException('Invalid or missing OAuth state. Please try signing in again.');
+    }
+    const parts = stateStr.split('.');
+    if (parts.length !== 2) {
+      throw new UnauthorizedException('Malformed OAuth state parameter.');
+    }
+    const [payloadB64, providedSig] = parts;
+    const expectedSig = createHmac('sha256', this.getOAuthStateSecret())
+      .update(payloadB64)
+      .digest('hex');
+    if (!safeEqual(providedSig, expectedSig)) {
+      throw new UnauthorizedException('Invalid OAuth state signature.');
+    }
+
+    let decoded: { nonce?: string; role?: string; next?: string; iat?: number };
+    try {
+      decoded = JSON.parse(Buffer.from(payloadB64, 'base64url').toString('utf8'));
+    } catch {
+      throw new UnauthorizedException('Could not parse OAuth state.');
+    }
+
+    if (!decoded.nonce || !safeEqual(decoded.nonce, cookieNonce)) {
+      throw new UnauthorizedException('OAuth CSRF nonce mismatch.');
+    }
+    const maxAgeMs = 10 * 60 * 1000;
+    if (!decoded.iat || Date.now() - decoded.iat > maxAgeMs || decoded.iat > Date.now() + 60_000) {
+      throw new UnauthorizedException('OAuth state has expired. Please try signing in again.');
+    }
+
+    const role: RoleCode =
+      decoded.role && SELF_SERVICE_ROLES.includes(decoded.role as RoleCode)
+        ? (decoded.role as RoleCode)
+        : 'TENANT';
+    const nextUrl = this.sanitizeNextUrl(decoded.next);
+    return { role, nextUrl };
   }
 
   async handleGoogleCallback(
     code: string,
     stateStr?: string,
+    cookieNonce?: string,
     req?: Request,
   ): Promise<{ user: AuthUser; verificationRequired: boolean; nextUrl: string } & TokenPair> {
-    const clientId = this.config.get<string>('auth.googleClientId');
-    const clientSecret = this.config.get<string>('auth.googleClientSecret');
-    const webUrl = this.config.get<string>('app.webUrl') ?? 'http://localhost:3000';
-    const callbackUrl =
-      this.config.get<string>('auth.googleCallbackUrl') || `${webUrl}/api/auth/google/callback`;
-
-    if (!clientId || !clientSecret) {
+    if (!this.isGoogleConfigured()) {
       throw new BadRequestException('Google authentication credentials are not configured on the server.');
     }
+    const clientId = (this.config.get<string>('auth.googleClientId') ?? '').trim();
+    const clientSecret = (this.config.get<string>('auth.googleClientSecret') ?? '').trim();
+    const webUrl = this.config.get<string>('app.webUrl') ?? 'http://localhost:3000';
+    const callbackUrl =
+      (this.config.get<string>('auth.googleCallbackUrl') ?? '').trim() ||
+      `${webUrl}/api/auth/google/callback`;
 
-    let role: RoleCode = 'TENANT';
-    let nextUrl = '/dashboard';
-    if (stateStr) {
-      try {
-        const decoded = JSON.parse(Buffer.from(stateStr, 'base64url').toString('utf8'));
-        if (decoded.role && SELF_SERVICE_ROLES.includes(decoded.role)) role = decoded.role;
-        if (decoded.next && typeof decoded.next === 'string' && decoded.next.startsWith('/')) {
-          nextUrl = decoded.next;
-        }
-      } catch {
-        // use defaults on decode error
-      }
-    }
+    const { role, nextUrl } = this.verifyGoogleOAuthState(stateStr, cookieNonce);
 
     const tokenRes = await fetch('https://oauth2.googleapis.com/token', {
       method: 'POST',
       headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
       body: new URLSearchParams({
         code,
-        client_id: clientId.trim(),
-        client_secret: clientSecret.trim(),
+        client_id: clientId,
+        client_secret: clientSecret,
         redirect_uri: callbackUrl,
         grant_type: 'authorization_code',
       }),
@@ -349,13 +426,16 @@ export class AuthService {
 
     const profile = (await userinfoRes.json()) as {
       email?: string;
-      email_verified?: boolean;
+      email_verified?: boolean | string;
       name?: string;
       picture?: string;
     };
 
     if (!profile.email) {
       throw new BadRequestException('Google account does not have an associated email address.');
+    }
+    if (profile.email_verified !== true && profile.email_verified !== 'true') {
+      throw new UnauthorizedException('Google account email is not verified.');
     }
 
     const authResult = await this.authenticateGoogleUser(
@@ -375,38 +455,62 @@ export class AuthService {
     dto: GoogleAuthDto,
     req?: Request,
   ): Promise<{ user: AuthUser; verificationRequired: boolean } & TokenPair> {
-    if (!dto.idToken && !dto.code) {
-      throw new BadRequestException('Either idToken or code must be provided.');
+    if (!this.isGoogleConfigured()) {
+      throw new BadRequestException('Google OAuth is not configured on the server.');
+    }
+    if (!dto.idToken) {
+      throw new BadRequestException('A valid Google ID token is required.');
     }
 
-    let profile: { email: string; name?: string; picture?: string };
+    const expectedClientId = (this.config.get<string>('auth.googleClientId') ?? '').trim();
+    const verifyRes = await fetch(
+      `https://oauth2.googleapis.com/tokeninfo?id_token=${encodeURIComponent(dto.idToken)}`,
+    );
+    if (!verifyRes.ok) {
+      throw new UnauthorizedException('Invalid Google ID token.');
+    }
 
-    if (dto.idToken) {
-      const verifyRes = await fetch(`https://oauth2.googleapis.com/tokeninfo?id_token=${encodeURIComponent(dto.idToken)}`);
-      if (!verifyRes.ok) {
-        throw new UnauthorizedException('Invalid Google ID token.');
-      }
-      const tokenInfo = (await verifyRes.json()) as {
-        email?: string;
-        email_verified?: string | boolean;
-        name?: string;
-        picture?: string;
-        aud?: string;
-      };
-      if (!tokenInfo.email) {
-        throw new BadRequestException('Google token does not contain an email address.');
-      }
-      profile = {
+    const tokenInfo = (await verifyRes.json()) as {
+      email?: string;
+      email_verified?: string | boolean;
+      name?: string;
+      picture?: string;
+      aud?: string;
+      iss?: string;
+      exp?: string | number;
+    };
+
+    if (!tokenInfo.aud || !safeEqual(tokenInfo.aud, expectedClientId)) {
+      throw new UnauthorizedException('Google ID token audience does not match this application.');
+    }
+
+    const validIssuers = new Set(['https://accounts.google.com', 'accounts.google.com']);
+    if (!tokenInfo.iss || !validIssuers.has(tokenInfo.iss)) {
+      throw new UnauthorizedException('Invalid Google ID token issuer.');
+    }
+
+    const expSec = Number(tokenInfo.exp);
+    if (!Number.isFinite(expSec) || expSec * 1000 <= Date.now()) {
+      throw new UnauthorizedException('Google ID token has expired.');
+    }
+
+    if (tokenInfo.email_verified !== true && tokenInfo.email_verified !== 'true') {
+      throw new UnauthorizedException('Google account email is not verified.');
+    }
+
+    if (!tokenInfo.email) {
+      throw new BadRequestException('Google token does not contain an email address.');
+    }
+
+    return this.authenticateGoogleUser(
+      {
         email: tokenInfo.email,
         name: tokenInfo.name,
         picture: tokenInfo.picture,
-      };
-    } else {
-      const result = await this.handleGoogleCallback(dto.code!, undefined, req);
-      return result;
-    }
-
-    return this.authenticateGoogleUser(profile, dto.role ?? 'TENANT', req);
+      },
+      dto.role ?? 'TENANT',
+      req,
+    );
   }
 
   private async authenticateGoogleUser(
@@ -416,7 +520,10 @@ export class AuthService {
   ): Promise<{ user: AuthUser; verificationRequired: boolean } & TokenPair> {
     const email = profile.email.trim().toLowerCase();
     const existing = await this.db.one<any>(
-      `SELECT id, status, email_verified_at, phone_verified_at FROM users WHERE email = ? AND deleted_at IS NULL LIMIT 1`,
+      `SELECT id, status, email_verified_at, phone_verified_at, locked_until
+         FROM users
+        WHERE email = ? AND deleted_at IS NULL
+        LIMIT 1`,
       [email],
     );
 
@@ -426,15 +533,34 @@ export class AuthService {
       if (existing.status === 'SUSPENDED' || existing.status === 'DISABLED') {
         throw new ForbiddenException('This account is not active. Contact Odibrick support.');
       }
+      if (existing.locked_until && new Date(existing.locked_until).getTime() > Date.now()) {
+        throw new ForbiddenException('This account is temporarily locked. Try again later.');
+      }
+
+      const roleRows = await this.db.query<{ code: RoleCode }>(
+        `SELECT r.code
+           FROM user_roles ur
+           JOIN roles r ON r.id = ur.role_id
+          WHERE ur.user_id = ?`,
+        [existing.id],
+      );
+      if (roleRows.some((r) => STAFF_ROLES.includes(r.code))) {
+        throw new ForbiddenException(
+          'Staff and administrator accounts must sign in with email and password.',
+        );
+      }
+
+      if (!existing.email_verified_at) {
+        throw new ForbiddenException(
+          'Existing account email is not verified. Sign in with your password and verify your email first.',
+        );
+      }
+
       userId = existing.id;
-      // Mark email as verified if Google confirmed it
       await this.db.execute(
         `UPDATE users
-            SET email_verified_at = COALESCE(email_verified_at, NOW()),
-                last_login_at = NOW(),
-                last_login_ip = ?,
-                failed_attempts = 0,
-                locked_until = NULL
+            SET last_login_at = NOW(),
+                last_login_ip = ?
           WHERE id = ?`,
         [this.ipOf(req), userId],
       );

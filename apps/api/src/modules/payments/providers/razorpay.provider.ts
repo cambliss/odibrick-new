@@ -48,8 +48,23 @@ export class RazorpayPaymentProvider implements PaymentProvider {
     ).trim();
   }
 
+  private assertTestModeAllowed(keyId: string): void {
+    const allowLive = process.env.ALLOW_LIVE_RAZORPAY === 'true';
+    if (!allowLive && keyId.startsWith('rzp_live_')) {
+      throw new ServiceUnavailableException(
+        'Live Razorpay credentials are blocked in testing environments. Use rzp_test_* credentials.',
+      );
+    }
+  }
+
   isConfigured(): boolean {
-    return Boolean(this.getKeyId() && this.getKeySecret());
+    const keyId = this.getKeyId();
+    const keySecret = this.getKeySecret();
+    if (!keyId || !keySecret) return false;
+    if (process.env.ALLOW_LIVE_RAZORPAY !== 'true' && keyId.startsWith('rzp_live_')) {
+      return false;
+    }
+    return true;
   }
 
   async createOrder(input: {
@@ -63,71 +78,52 @@ export class RazorpayPaymentProvider implements PaymentProvider {
   }): Promise<CollectionOrder> {
     const keyId = this.getKeyId();
     const keySecret = this.getKeySecret();
+    if (!keyId || !keySecret) {
+      throw new ServiceUnavailableException('Razorpay payment gateway is not configured.');
+    }
+    this.assertTestModeAllowed(keyId);
+
     const amountInPaise = Math.round(input.amount * 100);
     const currency = (input.currency || 'INR').toUpperCase();
+    const authHeader = 'Basic ' + Buffer.from(`${keyId}:${keySecret}`).toString('base64');
 
-    // If live or test API credentials exist, create order via Razorpay REST API
-    if (keyId && keySecret) {
-      try {
-        const authHeader = 'Basic ' + Buffer.from(`${keyId}:${keySecret}`).toString('base64');
-        const res = await fetch('https://api.razorpay.com/v1/orders', {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            Authorization: authHeader,
-          },
-          body: JSON.stringify({
-            amount: amountInPaise,
-            currency,
-            receipt: input.referenceCode.slice(0, 40),
-            notes: {
-              referenceCode: input.referenceCode,
-              purpose: input.purpose,
-              payerEmail: input.payerEmail || '',
-              ...(input.notes || {}),
-            },
-          }),
-        });
+    const res = await fetch('https://api.razorpay.com/v1/orders', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: authHeader,
+      },
+      body: JSON.stringify({
+        amount: amountInPaise,
+        currency,
+        receipt: input.referenceCode.slice(0, 40),
+        notes: {
+          referenceCode: input.referenceCode,
+          purpose: input.purpose,
+          payerEmail: input.payerEmail || '',
+          ...(input.notes || {}),
+        },
+      }),
+    });
 
-        if (res.ok) {
-          const data = (await res.json()) as { id: string; amount: number; currency: string };
-          return {
-            providerOrderId: data.id,
-            amount: input.amount,
-            currency,
-            checkoutPayload: {
-              key: keyId,
-              orderId: data.id,
-              amount: amountInPaise,
-              currency,
-              name: 'Odibrick',
-              description: `${input.purpose.replace(/_/g, ' ')} · ${input.referenceCode}`,
-              prefill: {
-                email: input.payerEmail,
-                contact: input.payerPhone,
-              },
-              theme: { color: '#1F5D4C' },
-            },
-            instructions: 'Pay instantly using UPI, Credit/Debit Cards, or NetBanking via Razorpay.',
-          };
-        } else {
-          const errBody = await res.text();
-          this.logger.error(`Razorpay API responded with ${res.status}: ${errBody}`);
-        }
-      } catch (err: any) {
-        this.logger.warn(`Razorpay API call failed: ${err.message}`);
-      }
+    if (!res.ok) {
+      const errBody = await res.text();
+      this.logger.error(`Razorpay order creation failed with ${res.status}: ${errBody}`);
+      throw new ServiceUnavailableException('Could not initialize Razorpay payment order.');
     }
 
-    // Sandbox / Test fallback order when keys are not configured or in offline dev
-    const mockOrderId = `order_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`;
+    const data = (await res.json()) as { id?: string; amount?: number; currency?: string };
+    if (!data.id) {
+      throw new ServiceUnavailableException('Razorpay did not return a valid order ID.');
+    }
+
     return {
-      providerOrderId: mockOrderId,
+      providerOrderId: data.id,
       amount: input.amount,
       currency,
       checkoutPayload: {
-        key: keyId || 'rzp_test_placeholder',
-        orderId: mockOrderId,
+        key: keyId,
+        orderId: data.id,
         amount: amountInPaise,
         currency,
         name: 'Odibrick',
@@ -137,40 +133,46 @@ export class RazorpayPaymentProvider implements PaymentProvider {
           contact: input.payerPhone,
         },
         theme: { color: '#1F5D4C' },
-        isSandbox: !keyId,
       },
-      instructions: 'Complete payment with UPI, Cards, or NetBanking via Razorpay.',
+      instructions: 'Pay securely using UPI, Credit/Debit Cards, or NetBanking via Razorpay.',
     };
   }
 
   verifyPaymentSignature(orderId: string, paymentId: string, signature: string): boolean {
     const keySecret = this.getKeySecret();
-    if (!keySecret) {
-      // In development sandbox mode without secret, accept test confirmation
-      return signature === 'sandbox_verified' || signature.length > 5;
+    if (!keySecret || !orderId || !paymentId || !signature) {
+      return false;
     }
 
     const payload = `${orderId}|${paymentId}`;
     const expected = createHmac('sha256', keySecret).update(payload).digest('hex');
-    const a = Buffer.from(expected);
-    const b = Buffer.from(signature);
+    const a = Buffer.from(expected, 'utf8');
+    const b = Buffer.from(signature.trim(), 'utf8');
     return a.length === b.length && timingSafeEqual(a, b);
   }
 
   async verifyCallback(
     payload: Record<string, unknown>,
     signature?: string,
+    rawBody?: Buffer | string,
   ): Promise<VerifiedPayment> {
     const secret = this.getWebhookSecret();
-    if (secret && signature) {
-      const raw = JSON.stringify(payload);
-      const expected = createHmac('sha256', secret).update(raw).digest('hex');
-      const a = Buffer.from(expected);
-      const b = Buffer.from(signature);
-      if (a.length !== b.length || !timingSafeEqual(a, b)) {
-        this.logger.warn('Rejected a Razorpay payment webhook with an invalid signature');
-        throw new BadRequestException('Invalid Razorpay webhook signature.');
-      }
+    if (!secret) {
+      throw new ServiceUnavailableException('Razorpay webhook secret is not configured.');
+    }
+    if (!signature || !signature.trim()) {
+      throw new BadRequestException('Missing Razorpay webhook signature.');
+    }
+    if (!rawBody || (typeof rawBody === 'string' && rawBody.length === 0) || (Buffer.isBuffer(rawBody) && rawBody.length === 0)) {
+      throw new BadRequestException('Raw request body is required to verify Razorpay webhook signature.');
+    }
+
+    const expected = createHmac('sha256', secret).update(rawBody).digest('hex');
+    const a = Buffer.from(expected, 'utf8');
+    const b = Buffer.from(signature.trim(), 'utf8');
+    if (a.length !== b.length || !timingSafeEqual(a, b)) {
+      this.logger.warn('Rejected a Razorpay payment webhook with an invalid signature');
+      throw new BadRequestException('Invalid Razorpay webhook signature.');
     }
 
     const entity =
@@ -182,12 +184,17 @@ export class RazorpayPaymentProvider implements PaymentProvider {
     const isFailed =
       entity.status === 'failed' || (payload as any)?.event === 'payment.failed';
 
+    if (!entity.id || !entity.order_id) {
+      throw new BadRequestException('Webhook payload is missing payment ID or order ID.');
+    }
+
     return {
-      providerTxnId: entity.id || `rzp_txn_${Date.now()}`,
-      providerOrderId: entity.order_id || '',
+      providerTxnId: String(entity.id),
+      providerOrderId: String(entity.order_id),
       status: isSuccess ? 'SUCCESS' : isFailed ? 'FAILED' : 'PENDING',
-      method: entity.method || 'RAZORPAY',
+      method: entity.method ? String(entity.method).toUpperCase() : 'RAZORPAY',
       amount: Number(entity.amount ?? 0) / 100,
+      currency: entity.currency ? String(entity.currency).toUpperCase() : undefined,
       failureCode: entity.error_code,
       failureReason: entity.error_description,
       raw: payload,
@@ -201,32 +208,36 @@ export class RazorpayPaymentProvider implements PaymentProvider {
   }): Promise<RefundResult> {
     const keyId = this.getKeyId();
     const keySecret = this.getKeySecret();
+    if (!keyId || !keySecret) {
+      throw new ServiceUnavailableException('Razorpay is not configured for refunds.');
+    }
+    this.assertTestModeAllowed(keyId);
 
-    if (keyId && keySecret) {
-      const authHeader = 'Basic ' + Buffer.from(`${keyId}:${keySecret}`).toString('base64');
-      const res = await fetch(`https://api.razorpay.com/v1/payments/${input.providerTxnId}/refund`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', Authorization: authHeader },
-        body: JSON.stringify({
-          amount: Math.round(input.amount * 100),
-          notes: { reason: input.reason || 'Requested refund' },
-        }),
-      });
+    const authHeader = 'Basic ' + Buffer.from(`${keyId}:${keySecret}`).toString('base64');
+    const res = await fetch(`https://api.razorpay.com/v1/payments/${encodeURIComponent(input.providerTxnId)}/refund`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: authHeader },
+      body: JSON.stringify({
+        amount: Math.round(input.amount * 100),
+        notes: { reason: input.reason || 'Requested refund' },
+      }),
+    });
 
-      if (res.ok) {
-        const data = (await res.json()) as { id: string; status: string; amount: number };
-        return {
-          providerTxnId: data.id,
-          status: data.status === 'processed' ? 'SUCCESS' : 'PENDING',
-          amount: data.amount / 100,
-        };
-      }
+    if (!res.ok) {
+      const errBody = await res.text();
+      this.logger.error(`Razorpay refund failed with ${res.status}: ${errBody}`);
+      throw new ServiceUnavailableException('Razorpay refund request was rejected or failed.');
+    }
+
+    const data = (await res.json()) as { id?: string; status?: string; amount?: number };
+    if (!data.id) {
+      throw new ServiceUnavailableException('Razorpay did not return a valid refund ID.');
     }
 
     return {
-      providerTxnId: `rfnd_${Date.now().toString(36)}`,
-      status: 'SUCCESS',
-      amount: input.amount,
+      providerTxnId: data.id,
+      status: data.status === 'processed' ? 'SUCCESS' : data.status === 'failed' ? 'FAILED' : 'PENDING',
+      amount: Number(data.amount ?? 0) / 100,
     };
   }
 }

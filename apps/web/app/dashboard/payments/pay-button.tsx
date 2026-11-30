@@ -118,8 +118,8 @@ export function PayButton({ paymentId, reference }: { paymentId: number; referen
       const data = await api<Checkout>(`/payments/${paymentId}/checkout`, { method: 'POST' });
       setCheckout(data);
 
-      // If Razorpay checkout payload is present, trigger modal immediately
-      if (data.checkout?.orderId) {
+      // If Razorpay checkout payload is present with a valid key & orderId, trigger modal immediately
+      if (data.provider === 'razorpay' && data.checkout?.orderId && data.checkout?.key) {
         setMode('razorpay');
         await openRazorpayModal(data);
       } else {
@@ -235,11 +235,8 @@ export function PayButton({ paymentId, reference }: { paymentId: number; referen
 
   return (
     <div>
-      <Button size="sm" onClick={start} disabled={busy} variant="primary" className="flex items-center gap-1.5">
-        <svg className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="currentColor">
-          <path d="M21 4H3c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h18c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm0 14H3V8h18v10zm-10-7H5v2h6v-2z" />
-        </svg>
-        {busy ? 'Preparing…' : 'Pay with Razorpay'}
+      <Button size="sm" onClick={start} disabled={busy} variant="primary">
+        {busy ? 'Preparing…' : 'Pay now'}
       </Button>
       {error ? <div className="mt-2">{<ErrorNote>{error}</ErrorNote>}</div> : null}
     </div>

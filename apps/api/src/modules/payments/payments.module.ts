@@ -37,8 +37,7 @@ import { RazorpayPaymentProvider } from './providers/razorpay.provider';
     GatewayPaymentProvider,
     RazorpayPaymentProvider,
     {
-      // Swapping providers is a config change, not a code change.
-      // Default to RazorpayPaymentProvider unless explicitly set to manual or gateway
+      // Swapping providers is an explicit config choice; default to manual (fail closed).
       provide: PAYMENT_PROVIDER,
       inject: [ConfigService, ManualPaymentProvider, RazorpayPaymentProvider, GatewayPaymentProvider],
       useFactory: (
@@ -47,10 +46,10 @@ import { RazorpayPaymentProvider } from './providers/razorpay.provider';
         razorpay: RazorpayPaymentProvider,
         gateway: GatewayPaymentProvider,
       ) => {
-        const providerName = config.get('providers.payment');
-        if (providerName === 'manual') return manual;
+        const providerName = (config.get<string>('providers.payment') ?? 'manual').toLowerCase();
+        if (providerName === 'razorpay') return razorpay;
         if (providerName === 'gateway') return gateway;
-        return razorpay;
+        return manual;
       },
     },
   ],

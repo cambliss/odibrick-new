@@ -17,6 +17,7 @@ import { AuthUser } from '../../common/auth/auth.types';
 
 const REFRESH_COOKIE = 'odb_rt';
 const ACCESS_COOKIE = 'odb_at';
+const OAUTH_STATE_COOKIE = 'odb_oauth_state';
 
 @Controller('auth')
 export class AuthController {
@@ -63,12 +64,22 @@ export class AuthController {
     @Res() res: Response,
   ) {
     try {
-      const url = this.auth.getGoogleAuthUrl(role, next);
+      const { url, nonce } = this.auth.createGoogleAuthRequest(role, next);
+      const isProd = this.config.get('app.env') === 'production';
+      res.cookie(OAUTH_STATE_COOKIE, nonce, {
+        httpOnly: true,
+        sameSite: 'lax',
+        secure: isProd,
+        path: '/',
+        maxAge: 10 * 60 * 1000,
+      });
       return res.redirect(url);
     } catch (err: any) {
-      const target = next
-        ? `/login?next=${encodeURIComponent(next)}&error=${encodeURIComponent(err.message)}`
-        : `/login?error=${encodeURIComponent(err.message)}`;
+      const safeNext = this.auth.sanitizeNextUrl(next);
+      const target =
+        safeNext !== '/dashboard'
+          ? `/login?next=${encodeURIComponent(safeNext)}&error=${encodeURIComponent(err.message)}`
+          : `/login?error=${encodeURIComponent(err.message)}`;
       return res.redirect(target);
     }
   }
@@ -82,6 +93,9 @@ export class AuthController {
     @Req() req: Request,
     @Res() res: Response,
   ) {
+    const cookieNonce = (req as any).cookies?.[OAUTH_STATE_COOKIE] as string | undefined;
+    res.clearCookie(OAUTH_STATE_COOKIE, { path: '/' });
+
     if (error || !code) {
       const msg = error
         ? `Google sign-in was cancelled or failed (${error}).`
@@ -89,7 +103,7 @@ export class AuthController {
       return res.redirect(`/login?error=${encodeURIComponent(msg)}`);
     }
     try {
-      const result = await this.auth.handleGoogleCallback(code, state, req);
+      const result = await this.auth.handleGoogleCallback(code, state, cookieNonce, req);
       this.setCookies(res, result.accessToken, result.refreshToken);
       return res.redirect(result.nextUrl || '/dashboard');
     } catch (err: any) {

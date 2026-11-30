@@ -26,6 +26,12 @@ export class PaymentsController {
     return this.payments.myPayments(user, role ?? 'ALL', status, page);
   }
 
+  @Public()
+  @Get('payments/config')
+  config() {
+    return this.payments.getPaymentConfig();
+  }
+
   @Get('payments/:id')
   ledger(@CurrentUser() user: AuthUser, @Param('id', ParseIntPipe) id: number) {
     return this.payments.ledger(id, user);
@@ -58,16 +64,6 @@ export class PaymentsController {
     return this.payments.verifyRazorpayPayment(user, id, dto, req);
   }
 
-  @Public()
-  @Get('payments/config')
-  config() {
-    return {
-      provider: 'razorpay',
-      razorpayKeyId: process.env.RAZORPAY_KEY_ID || process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID || 'rzp_test_dummyKeyId123',
-      currency: 'INR',
-    };
-  }
-
   @Post('payments/:id/pay')
   pay(
     @CurrentUser() user: AuthUser,
@@ -92,11 +88,18 @@ export class PaymentsController {
     });
   }
 
-  /** Provider webhook. Public route: authenticity comes from the signature. */
+  /** Provider webhook. Public route: authenticity comes from the raw-body HMAC signature. */
   @Public()
   @Post('payments/callback')
-  callback(@Body() payload: Record<string, unknown>, @Headers('x-provider-signature') signature?: string) {
-    return this.payments.handleCallback(payload, signature);
+  callback(
+    @Body() payload: Record<string, unknown>,
+    @Headers('x-razorpay-signature') rzpSignature: string | undefined,
+    @Headers('x-provider-signature') providerSignature: string | undefined,
+    @Req() req: Request,
+  ) {
+    const signature = rzpSignature || providerSignature;
+    const rawBody = (req as any).rawBody as Buffer | string | undefined;
+    return this.payments.handleCallback(payload, signature, rawBody);
   }
 
   @Post('payments/:id/record')

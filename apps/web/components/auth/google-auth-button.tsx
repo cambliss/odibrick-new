@@ -1,6 +1,7 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { api } from '@/lib/api';
 
 interface GoogleAuthButtonProps {
   mode: 'login' | 'register';
@@ -17,7 +18,26 @@ export function GoogleAuthButton({
   onError,
   className = '',
 }: GoogleAuthButtonProps) {
+  const [enabled, setEnabled] = useState(false);
   const [loading, setLoading] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    api<{ enabled: boolean }>('/auth/google/config')
+      .then((res) => {
+        if (active) setEnabled(Boolean(res?.enabled));
+      })
+      .catch(() => {
+        if (active) setEnabled(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  if (!enabled) {
+    return null;
+  }
 
   const handleClick = () => {
     setLoading(true);

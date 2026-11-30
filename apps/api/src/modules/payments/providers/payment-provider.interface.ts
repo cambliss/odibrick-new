@@ -23,6 +23,7 @@ export interface VerifiedPayment {
   status: 'SUCCESS' | 'PENDING' | 'FAILED';
   method?: string;
   amount: number;
+  currency?: string;
   failureCode?: string;
   failureReason?: string;
   raw?: Record<string, unknown>;
@@ -46,6 +47,10 @@ export interface PaymentProvider {
     payerPhone?: string;
     notes?: Record<string, string>;
   }): Promise<CollectionOrder>;
-  verifyCallback(payload: Record<string, unknown>, signature?: string): Promise<VerifiedPayment>;
+  verifyCallback(
+    payload: Record<string, unknown>,
+    signature?: string,
+    rawBody?: Buffer | string,
+  ): Promise<VerifiedPayment>;
   refund(input: { providerTxnId: string; amount: number; reason?: string }): Promise<RefundResult>;
 }

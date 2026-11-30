@@ -660,27 +660,139 @@ describe('AuthService & Phase 1 Contact OTP Verification', () => {
   });
 
   // ------------------------------------------------------------------ Google OAuth
-  describe('Google OAuth Integration', () => {
-    it('reports disabled when GOOGLE_CLIENT_ID is not configured', () => {
-      configValues['auth.googleClientId'] = '';
-      expect(service.getGoogleConfig().enabled).toBe(false);
+  describe('Google OAuth Security Integration', () => {
+    const originalFetch = global.fetch;
+
+    afterEach(() => {
+      global.fetch = originalFetch;
     });
 
-    it('throws BadRequestException on getGoogleAuthUrl when clientId is missing', () => {
-      configValues['auth.googleClientId'] = '';
+    it('reports disabled when GOOGLE_CLIENT_ID or GOOGLE_CLIENT_SECRET is missing', () => {
+      configValues['auth.googleClientId'] = 'client-id';
+      configValues['auth.googleClientSecret'] = '';
+      expect(service.getGoogleConfig().enabled).toBe(false);
       expect(() => service.getGoogleAuthUrl('TENANT')).toThrow(BadRequestException);
     });
 
-    it('generates a valid Google OAuth authorization URL when configured', () => {
+    it('generates HMAC-signed state with nonce and sanitizes unsafe redirect URLs', () => {
       configValues['auth.googleClientId'] = 'test-client-id.apps.googleusercontent.com';
+      configValues['auth.googleClientSecret'] = 'test-client-secret';
       configValues['auth.googleCallbackUrl'] = 'http://localhost:3000/api/auth/google/callback';
 
-      const url = service.getGoogleAuthUrl('OWNER', '/properties/new');
-      expect(url).toContain('https://accounts.google.com/o/oauth2/v2/auth');
-      expect(url).toContain('client_id=test-client-id.apps.googleusercontent.com');
-      expect(url).toContain('redirect_uri=' + encodeURIComponent('http://localhost:3000/api/auth/google/callback'));
-      expect(url).toContain('scope=openid+email+profile');
-      expect(url).toContain('state=');
+      const reqObj = service.createGoogleAuthRequest('OWNER', '//evil.example.com');
+      expect(reqObj.nonce.length).toBeGreaterThan(16);
+      expect(reqObj.url).toContain('https://accounts.google.com/o/oauth2/v2/auth');
+      expect(reqObj.url).toContain('state=');
+      expect(service.sanitizeNextUrl('//evil.example.com')).toBe('/dashboard');
+      expect(service.sanitizeNextUrl('https://evil.example.com')).toBe('/dashboard');
+      expect(service.sanitizeNextUrl('/dashboard/visits')).toBe('/dashboard/visits');
+    });
+
+    it('rejects callback when CSRF cookie nonce is missing or mismatched', async () => {
+      configValues['auth.googleClientId'] = 'test-client-id.apps.googleusercontent.com';
+      configValues['auth.googleClientSecret'] = 'test-client-secret';
+      const { url } = service.createGoogleAuthRequest('TENANT', '/dashboard');
+      const state = new URL(url).searchParams.get('state')!;
+
+      await expect(service.handleGoogleCallback('auth-code', state, undefined)).rejects.toThrow(
+        UnauthorizedException,
+      );
+      await expect(service.handleGoogleCallback('auth-code', state, 'wrong-nonce')).rejects.toThrow(
+        UnauthorizedException,
+      );
+    });
+
+    it('rejects ID tokens with wrong audience, invalid issuer, expired exp, or unverified email', async () => {
+      configValues['auth.googleClientId'] = 'odibrick-client-id';
+      configValues['auth.googleClientSecret'] = 'odibrick-client-secret';
+      const futureExp = Math.floor(Date.now() / 1000) + 3600;
+
+      const mockTokenInfo = (payload: Record<string, unknown>) => {
+        global.fetch = jest.fn().mockResolvedValue({
+          ok: true,
+          json: async () => payload,
+        }) as any;
+      };
+
+      // Wrong audience
+      mockTokenInfo({
+        aud: 'other-app-client-id',
+        iss: 'https://accounts.google.com',
+        exp: futureExp,
+        email: 'user@example.com',
+        email_verified: 'true',
+      });
+      await expect(service.loginWithGoogle({ idToken: 'tok' })).rejects.toThrow(UnauthorizedException);
+
+      // Invalid issuer
+      mockTokenInfo({
+        aud: 'odibrick-client-id',
+        iss: 'https://evil.example.com',
+        exp: futureExp,
+        email: 'user@example.com',
+        email_verified: 'true',
+      });
+      await expect(service.loginWithGoogle({ idToken: 'tok' })).rejects.toThrow(UnauthorizedException);
+
+      // Expired
+      mockTokenInfo({
+        aud: 'odibrick-client-id',
+        iss: 'https://accounts.google.com',
+        exp: Math.floor(Date.now() / 1000) - 60,
+        email: 'user@example.com',
+        email_verified: 'true',
+      });
+      await expect(service.loginWithGoogle({ idToken: 'tok' })).rejects.toThrow(UnauthorizedException);
+
+      // Unverified email
+      mockTokenInfo({
+        aud: 'odibrick-client-id',
+        iss: 'https://accounts.google.com',
+        exp: futureExp,
+        email: 'user@example.com',
+        email_verified: false,
+      });
+      await expect(service.loginWithGoogle({ idToken: 'tok' })).rejects.toThrow(UnauthorizedException);
+    });
+
+    it('blocks Google sign-in for SUPER_ADMIN/ADMIN accounts and unverified existing accounts', async () => {
+      configValues['auth.googleClientId'] = 'odibrick-client-id';
+      configValues['auth.googleClientSecret'] = 'odibrick-client-secret';
+      const futureExp = Math.floor(Date.now() / 1000) + 3600;
+
+      global.fetch = jest.fn().mockResolvedValue({
+        ok: true,
+        json: async () => ({
+          aud: 'odibrick-client-id',
+          iss: 'https://accounts.google.com',
+          exp: futureExp,
+          email: 'admin@odibrick.com',
+          email_verified: true,
+          name: 'Super Admin',
+        }),
+      }) as any;
+
+      // SUPER_ADMIN account blocked
+      (db.one as jest.Mock).mockResolvedValueOnce({
+        id: 1,
+        status: 'ACTIVE',
+        email_verified_at: new Date(),
+        phone_verified_at: new Date(),
+        locked_until: null,
+      });
+      (db.query as jest.Mock).mockResolvedValueOnce([{ code: 'SUPER_ADMIN' }]);
+      await expect(service.loginWithGoogle({ idToken: 'valid-tok' })).rejects.toThrow(ForbiddenException);
+
+      // Unverified existing tenant account blocked from silent linking
+      (db.one as jest.Mock).mockResolvedValueOnce({
+        id: 22,
+        status: 'ACTIVE',
+        email_verified_at: null,
+        phone_verified_at: null,
+        locked_until: null,
+      });
+      (db.query as jest.Mock).mockResolvedValueOnce([{ code: 'TENANT' }]);
+      await expect(service.loginWithGoogle({ idToken: 'valid-tok' })).rejects.toThrow(ForbiddenException);
     });
   });
 });

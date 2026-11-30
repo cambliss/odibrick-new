@@ -1,5 +1,5 @@
 import {
-  BadRequestException, ForbiddenException, Inject, Injectable, Logger, NotFoundException,
+  BadRequestException, ConflictException, ForbiddenException, Inject, Injectable, Logger, NotFoundException,
 } from '@nestjs/common';
 import { Request } from 'express';
 import { DatabaseService } from '../../common/database/database.service';
@@ -454,6 +454,24 @@ export class PaymentsService {
     };
   }
 
+  getPaymentConfig() {
+    const isRazorpay = this.provider.key === 'razorpay';
+    const configured =
+      isRazorpay && typeof (this.provider as any).isConfigured === 'function'
+        ? Boolean((this.provider as any).isConfigured())
+        : !isRazorpay;
+    const keyId =
+      isRazorpay && configured && typeof (this.provider as any).getKeyId === 'function'
+        ? (this.provider as any).getKeyId()
+        : null;
+    return {
+      provider: this.provider.key,
+      configured,
+      razorpayKeyId: keyId,
+      currency: 'INR',
+    };
+  }
+
   /** Verifies a client-side Razorpay checkout payment and confirms settlement */
   async verifyRazorpayPayment(
     user: AuthUser,
@@ -461,51 +479,86 @@ export class PaymentsService {
     dto: VerifyRazorpayPaymentDto,
     req?: Request,
   ) {
+    if (
+      this.provider.key !== 'razorpay' ||
+      typeof (this.provider as any).verifyPaymentSignature !== 'function'
+    ) {
+      throw new BadRequestException('Razorpay payment verification is not enabled.');
+    }
+
     const payment = await this.assertPayer(user, paymentId);
     if (payment.status === 'PAID') {
       return { success: true, paymentId: payment.id, status: 'PAID', message: 'Payment already settled.' };
     }
 
-    // Verify cryptographic signature if provider has verifyPaymentSignature
-    if (
-      'verifyPaymentSignature' in this.provider &&
-      typeof (this.provider as any).verifyPaymentSignature === 'function'
-    ) {
-      const valid = (this.provider as any).verifyPaymentSignature(
-        dto.razorpay_order_id,
-        dto.razorpay_payment_id,
-        dto.razorpay_signature,
-      );
-      if (!valid) {
-        throw new BadRequestException('Razorpay payment signature verification failed.');
-      }
+    const valid = (this.provider as any).verifyPaymentSignature(
+      dto.razorpay_order_id,
+      dto.razorpay_payment_id,
+      dto.razorpay_signature,
+    );
+    if (!valid) {
+      throw new BadRequestException('Razorpay payment signature verification failed.');
     }
 
     const { newlyMarked, tenancyTransition, tenancy } = await this.db.transaction(async (conn) => {
       const [locked]: any = await conn.execute(
-        'SELECT id, status FROM payments WHERE id = ? FOR UPDATE',
+        'SELECT id, status, total_amount, currency FROM payments WHERE id = ? FOR UPDATE',
         [paymentId],
       );
-      if (locked?.length && locked[0].status === 'PAID') {
+      if (!locked?.length) {
+        throw new NotFoundException('Payment not found.');
+      }
+      if (locked[0].status === 'PAID') {
         return { newlyMarked: false, tenancyTransition: null, tenancy: null };
       }
 
+      // Bind razorpay_order_id to an existing checkout order created for this exact payment
+      const [orderTxns]: any = await conn.execute(
+        `SELECT id, amount, currency, status
+           FROM payment_transactions
+          WHERE payment_id = ?
+            AND provider = 'razorpay'
+            AND provider_order_id = ?
+          ORDER BY id DESC
+          LIMIT 1
+          FOR UPDATE`,
+        [payment.id, dto.razorpay_order_id],
+      );
+      if (!orderTxns?.length) {
+        throw new BadRequestException('Razorpay order ID does not match this payment record.');
+      }
+      const orderTxn = orderTxns[0];
+      if (orderTxn.status === 'SUCCESS') {
+        return { newlyMarked: false, tenancyTransition: null, tenancy: null };
+      }
+
+      const expectedAmount = Number(locked[0].total_amount);
+      const orderAmount = Number(orderTxn.amount);
+      if (Math.abs(orderAmount - expectedAmount) >= 0.01) {
+        throw new BadRequestException('Razorpay order amount does not match the payment amount.');
+      }
+      const expectedCurrency = String(locked[0].currency || 'INR').toUpperCase();
+      const orderCurrency = String(orderTxn.currency || 'INR').toUpperCase();
+      if (orderCurrency !== expectedCurrency) {
+        throw new BadRequestException('Razorpay order currency does not match the payment currency.');
+      }
+
+      // Prevent replaying the same provider_txn_id across payments
+      const [dupTxn]: any = await conn.execute(
+        'SELECT id, payment_id FROM payment_transactions WHERE provider_txn_id = ? AND id <> ? LIMIT 1',
+        [dto.razorpay_payment_id, orderTxn.id],
+      );
+      if (dupTxn?.length) {
+        throw new ConflictException('This Razorpay payment ID has already been applied.');
+      }
+
       await conn.execute(
-        `INSERT INTO payment_transactions (
-           payment_id, txn_reference, direction, provider, provider_order_id,
-           provider_txn_id, method, amount, currency, status, idempotency_key
-         )
-         VALUES (?, ?, 'COLLECTION', 'razorpay', ?, ?, 'RAZORPAY', ?, ?, 'SUCCESS', ?)
-         ON DUPLICATE KEY UPDATE status = 'SUCCESS', provider_txn_id = VALUES(provider_txn_id), method = 'RAZORPAY'`,
-        [
-          payment.id,
-          `TXN-${randomToken(8).toUpperCase()}`,
-          dto.razorpay_order_id,
-          dto.razorpay_payment_id,
-          Number(payment.total_amount),
-          payment.currency,
-          `rzp:${dto.razorpay_order_id}:${dto.razorpay_payment_id}`,
-        ],
+        `UPDATE payment_transactions
+            SET status = 'SUCCESS',
+                provider_txn_id = ?,
+                method = 'RAZORPAY'
+          WHERE id = ?`,
+        [dto.razorpay_payment_id, orderTxn.id],
       );
 
       return this.applyPaymentSuccess(conn, payment.id, `razorpay:${dto.razorpay_payment_id}`);
@@ -542,8 +595,12 @@ export class PaymentsService {
   }
 
   /** Provider webhook. Signature is verified inside the adapter. */
-  async handleCallback(payload: Record<string, unknown>, signature?: string) {
-    const verified = await this.provider.verifyCallback(payload, signature);
+  async handleCallback(
+    payload: Record<string, unknown>,
+    signature?: string,
+    rawBody?: Buffer | string,
+  ) {
+    const verified = await this.provider.verifyCallback(payload, signature, rawBody);
 
     const { handled, duplicate, newlyMarked, payment, tenancyTransition, tenancy } = await this.db.transaction(async (conn) => {
       const [txns]: any = await conn.execute(
@@ -567,6 +624,20 @@ export class PaymentsService {
         );
         if (dupTxn.length > 0) {
           return { handled: true, duplicate: true, newlyMarked: false, payment: null, tenancyTransition: null, tenancy: null };
+        }
+      }
+
+      if (verified.status === 'SUCCESS') {
+        const expectedAmount = Number(txn.amount);
+        if (Number.isFinite(verified.amount) && Math.abs(verified.amount - expectedAmount) >= 0.01) {
+          throw new BadRequestException('Webhook payment amount does not match the expected order amount.');
+        }
+        if (
+          verified.currency &&
+          txn.currency &&
+          verified.currency.toUpperCase() !== String(txn.currency).toUpperCase()
+        ) {
+          throw new BadRequestException('Webhook payment currency does not match the expected order currency.');
         }
       }
 
