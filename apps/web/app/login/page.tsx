@@ -8,12 +8,8 @@ export const metadata: Metadata = {
   robots: { index: false, follow: false },
 };
 
-export default async function LoginPage({
-  searchParams,
-}: {
-  searchParams: Promise<{ next?: string; error?: string }>;
-}) {
-  const { next, error } = await searchParams;
+export default async function LoginPage({ searchParams }: { searchParams: Promise<{ next?: string }> }) {
+  const { next } = await searchParams;
   return (
     <main className="grid min-h-screen lg:grid-cols-[1fr_1.1fr]">
       {/* left: the pitch, kept short */}
@@ -59,7 +55,7 @@ export default async function LoginPage({
           </p>
 
           <div className="mt-8">
-            <LoginForm next={next} initialError={error} />
+            <LoginForm next={next} />
           </div>
         </div>
       </section>
