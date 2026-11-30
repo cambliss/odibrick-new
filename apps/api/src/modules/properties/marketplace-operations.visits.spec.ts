@@ -37,6 +37,24 @@ const stranger: AuthUser = {
   permissions: [],
 };
 
+const superAdmin: AuthUser = {
+  id: 1,
+  publicId: 'U1',
+  email: 'super_admin@odibrick.test',
+  fullName: 'Odibrick Admin',
+  roles: ['SUPER_ADMIN'],
+  permissions: ['visit.read', 'visit.manage', 'visit.assign'],
+};
+
+const opsAdmin: AuthUser = {
+  id: 2,
+  publicId: 'U2',
+  email: 'admin@odibrick.test',
+  fullName: 'Operations Desk',
+  roles: ['ADMIN'],
+  permissions: ['visit.read', 'visit.manage'],
+};
+
 const futureIso = (hoursAhead = 24) => new Date(Date.now() + hoursAhead * 3600 * 1000).toISOString();
 
 describe('MarketplaceOperationsService - Property Visit Scheduling', () => {
@@ -327,5 +345,192 @@ describe('MarketplaceOperationsService - Property Visit Scheduling', () => {
     });
     expect(completed.status).toBe('COMPLETED');
     expect(completed.outcome).toBe(VisitOutcome.VERY_INTERESTED);
+  });
+
+  it('allows SUPER_ADMIN and ADMIN to list all visits and blocks TENANT and AGENT from admin visit actions', async () => {
+    const visitRow = {
+      id: 58,
+      public_id: 'V58',
+      status: 'REQUESTED',
+      visit_type: 'IN_PERSON',
+      scheduled_start: futureIso(24),
+      scheduled_end: futureIso(25),
+      timezone: 'Asia/Kolkata',
+      property_id: 19,
+      property_title: '1 BHK studio in Viman Nagar',
+      city: 'Pune',
+      locality: 'Viman Nagar',
+      rent_amount: 22000,
+      visibility_tier: 'STANDARD',
+      is_featured: 0,
+      customer_id: tenant.id,
+      customer_name: tenant.fullName,
+      customer_email: tenant.email,
+      customer_phone: '9999999999',
+      host_id: agent.id,
+      host_name: agent.fullName,
+      host_email: agent.email,
+      host_phone: '8888888888',
+      enquiry_id: 171,
+      sla_escalated: 0,
+      created_at: new Date(),
+    };
+
+    (db.query as jest.Mock).mockResolvedValueOnce([visitRow]);
+    (db.one as jest.Mock).mockResolvedValueOnce({ total: 1 });
+    const superRes = await service.listAdminVisits(superAdmin, {});
+    expect(superRes.data).toHaveLength(1);
+    expect(superRes.data[0].id).toBe(58);
+
+    (db.query as jest.Mock).mockResolvedValueOnce([visitRow]);
+    (db.one as jest.Mock).mockResolvedValueOnce({ total: 1 });
+    const adminRes = await service.listAdminVisits(opsAdmin, {});
+    expect(adminRes.data).toHaveLength(1);
+
+    await expect(service.listAdminVisits(tenant, {})).rejects.toThrow(ForbiddenException);
+    await expect(service.listAdminVisits(agent, {})).rejects.toThrow(ForbiddenException);
+    await expect(service.assignVisitHost(agent, 58, { hostUserId: 30 })).rejects.toThrow(ForbiddenException);
+    await expect(service.processVisitSlaEscalations(tenant)).rejects.toThrow(ForbiddenException);
+  });
+
+  it('notifies affected party and management staff on no-show once without duplicating on retry', async () => {
+    const confirmedDetail = {
+      id: 58,
+      public_id: 'V58',
+      status: 'CONFIRMED',
+      visit_type: 'IN_PERSON',
+      scheduled_start: futureIso(1),
+      scheduled_end: futureIso(2),
+      timezone: 'Asia/Kolkata',
+      property_id: 19,
+      property_title: '1 BHK studio in Viman Nagar',
+      city: 'Pune',
+      locality: 'Viman Nagar',
+      rent_amount: 22000,
+      security_deposit: 44000,
+      listed_by_user_id: agent.id,
+      host_user_id: agent.id,
+      customer_id: tenant.id,
+      customer_name: tenant.fullName,
+      customer_email: tenant.email,
+      customer_phone: '9999999999',
+      enquiry_id: 171,
+    };
+
+    (db.one as jest.Mock).mockResolvedValueOnce(confirmedDetail);
+    (db.query as jest.Mock)
+      .mockResolvedValueOnce([]) // lead_follow_ups in getProviderVisitDetail
+      .mockResolvedValueOnce([{ id: superAdmin.id }, { id: opsAdmin.id }]); // active staff
+
+    const res = await service.recordVisitNoShow(agent, 58, {
+      noShowParty: 'CUSTOMER',
+      reason: 'Tenant did not arrive',
+    });
+    expect(res.status).toBe('NO_SHOW_CUSTOMER');
+    expect(notifications.send).toHaveBeenCalledWith(
+      tenant.id,
+      'MAINTENANCE_UPDATE',
+      expect.objectContaining({ actionUrl: '/dashboard/visits' }),
+    );
+    expect(notifications.send).toHaveBeenCalledWith(
+      superAdmin.id,
+      'MAINTENANCE_UPDATE',
+      expect.objectContaining({ actionUrl: '/dashboard/admin/visits' }),
+    );
+    expect(notifications.send).toHaveBeenCalledWith(
+      opsAdmin.id,
+      'MAINTENANCE_UPDATE',
+      expect.objectContaining({ actionUrl: '/dashboard/admin/visits' }),
+    );
+
+    // Retry when already marked NO_SHOW_CUSTOMER does not duplicate notifications or audit
+    (notifications.send as jest.Mock).mockClear();
+    (audit.record as jest.Mock).mockClear();
+    (db.one as jest.Mock).mockResolvedValueOnce({ ...confirmedDetail, status: 'NO_SHOW_CUSTOMER', no_show_at: new Date() });
+    (db.query as jest.Mock).mockResolvedValueOnce([]);
+    const retryRes = await service.recordVisitNoShow(agent, 58, {
+      noShowParty: 'CUSTOMER',
+      reason: 'Tenant did not arrive',
+    });
+    expect(retryRes.status).toBe('NO_SHOW_CUSTOMER');
+    expect(notifications.send).not.toHaveBeenCalled();
+    expect(audit.record).not.toHaveBeenCalled();
+  });
+
+  it('sends host and staff notifications on SLA escalation only when atomic flag claim succeeds', async () => {
+    (db.query as jest.Mock)
+      .mockResolvedValueOnce([{ id: 58, property_id: 19, host_user_id: agent.id, property_title: '1 BHK studio' }])
+      .mockResolvedValueOnce([{ id: superAdmin.id }]);
+    (db.execute as jest.Mock).mockResolvedValueOnce({ affectedRows: 1 } as any);
+
+    const res = await service.processVisitSlaEscalations(superAdmin);
+    expect(res.escalatedCount).toBe(1);
+    expect(notifications.send).toHaveBeenCalledWith(
+      agent.id,
+      'MAINTENANCE_UPDATE',
+      expect.objectContaining({ actionUrl: '/dashboard/visits' }),
+    );
+    expect(notifications.send).toHaveBeenCalledWith(
+      superAdmin.id,
+      'MAINTENANCE_UPDATE',
+      expect.objectContaining({ actionUrl: '/dashboard/admin/visits' }),
+    );
+
+    // Concurrent/retried escalation where claim returns affectedRows=0 sends no duplicate notifications
+    (notifications.send as jest.Mock).mockClear();
+    (db.query as jest.Mock).mockResolvedValueOnce([
+      { id: 58, property_id: 19, host_user_id: agent.id, property_title: '1 BHK studio' },
+    ]);
+    (db.execute as jest.Mock).mockResolvedValueOnce({ affectedRows: 0 } as any);
+
+    const retryRes = await service.processVisitSlaEscalations(superAdmin);
+    expect(retryRes.escalatedCount).toBe(0);
+    expect(notifications.send).not.toHaveBeenCalled();
+  });
+
+  it('does not fail a committed no-show update when a notification delivery throws', async () => {
+    const confirmedDetail = {
+      id: 59,
+      public_id: 'V59',
+      status: 'CONFIRMED',
+      visit_type: 'IN_PERSON',
+      scheduled_start: futureIso(1),
+      scheduled_end: futureIso(2),
+      timezone: 'Asia/Kolkata',
+      property_id: 19,
+      property_title: '1 BHK studio in Viman Nagar',
+      city: 'Pune',
+      locality: 'Viman Nagar',
+      rent_amount: 22000,
+      security_deposit: 44000,
+      listed_by_user_id: agent.id,
+      host_user_id: agent.id,
+      customer_id: tenant.id,
+      customer_name: tenant.fullName,
+      customer_email: tenant.email,
+      customer_phone: '9999999999',
+      enquiry_id: 171,
+    };
+
+    (db.one as jest.Mock).mockResolvedValueOnce(confirmedDetail);
+    (db.query as jest.Mock)
+      .mockResolvedValueOnce([])
+      .mockResolvedValueOnce([{ id: superAdmin.id }]);
+    (notifications.send as jest.Mock)
+      .mockRejectedValueOnce(new Error('Notification gateway timeout'))
+      .mockResolvedValueOnce(undefined);
+
+    const res = await service.recordVisitNoShow(agent, 59, {
+      noShowParty: 'PROVIDER',
+      reason: 'Host delayed',
+    });
+
+    expect(res.status).toBe('NO_SHOW_PROVIDER');
+    expect(notifications.send).toHaveBeenCalledTimes(2);
+    expect(notifications.send).toHaveBeenLastCalledWith(
+      superAdmin.id,
+      'MAINTENANCE_UPDATE',
+      expect.objectContaining({ actionUrl: '/dashboard/admin/visits' }),
+    );
   });
 });

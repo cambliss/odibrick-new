@@ -3,6 +3,7 @@ import {
   ConflictException,
   ForbiddenException,
   Injectable,
+  Logger,
   NotFoundException,
 } from '@nestjs/common';
 import { Request } from 'express';
@@ -57,6 +58,8 @@ import { CommercialCategory } from '../payments/commercial-operations.dto';
 
 @Injectable()
 export class MarketplaceOperationsService {
+  private readonly logger = new Logger(MarketplaceOperationsService.name);
+
   constructor(
     private readonly db: DatabaseService,
     private readonly audit: AuditService,
@@ -3517,10 +3520,65 @@ export class MarketplaceOperationsService {
     return { id: visitId, status: 'COMPLETED', outcome: dto.outcome, completedAt: now };
   }
 
+  private async safeNotify(
+    userId: number,
+    channel: string,
+    payload: { title: string; body: string; actionUrl?: string },
+    context: string,
+  ): Promise<void> {
+    try {
+      await this.notifications.send(userId, channel, payload);
+    } catch (err: any) {
+      this.logger.error(
+        `Post-commit visit notification failed (${context}) for user #${userId}: ${err?.message || err}`,
+      );
+    }
+  }
+
+  private async notifyVisitManagementStaff(
+    excludeUserIds: number[],
+    payload: { title: string; body: string; actionUrl?: string },
+    context = 'visit.staff_alert',
+  ) {
+    try {
+      const staffRows = await this.db.query<{ id: number }>(
+        `SELECT DISTINCT u.id
+           FROM users u
+           JOIN user_roles ur ON ur.user_id = u.id
+           JOIN roles r ON r.id = ur.role_id
+          WHERE u.deleted_at IS NULL
+            AND u.status = 'ACTIVE'
+            AND r.code IN ('SUPER_ADMIN', 'ADMIN')`,
+      );
+      const excluded = new Set(excludeUserIds);
+      for (const row of staffRows) {
+        if (!excluded.has(row.id)) {
+          await this.safeNotify(
+            row.id,
+            'MAINTENANCE_UPDATE',
+            {
+              ...payload,
+              actionUrl: payload.actionUrl || '/dashboard/admin/visits',
+            },
+            context,
+          );
+        }
+      }
+    } catch (err: any) {
+      this.logger.error(
+        `Post-commit management staff notification lookup failed (${context}): ${err?.message || err}`,
+      );
+    }
+  }
+
   async recordVisitNoShow(user: AuthUser, visitId: number, dto: NoShowVisitDto, req?: Request) {
     const detail = await this.getProviderVisitDetail(user, visitId);
 
     const status = dto.noShowParty === 'CUSTOMER' ? 'NO_SHOW_CUSTOMER' : 'NO_SHOW_PROVIDER';
+    if (detail.status === status) {
+      return { id: visitId, status, noShowAt: detail.noShowAt ?? null };
+    }
+
     const now = new Date();
 
     await this.db.update('property_visits', visitId, {
@@ -3546,6 +3604,27 @@ export class MarketplaceOperationsService {
       metadata: { noShowParty: dto.noShowParty, reason: dto.reason },
       req,
     });
+
+    await this.safeNotify(
+      detail.customer.id,
+      'MAINTENANCE_UPDATE',
+      {
+        title: 'Property Visit Marked as No-Show',
+        body: `Visit #${visitId} for "${detail.property.title}" was marked as ${status.replace(/_/g, ' ').toLowerCase()}.${dto.reason ? ` Reason: ${dto.reason}` : ''}`,
+        actionUrl: '/dashboard/visits',
+      },
+      `visit #${visitId} no-show customer alert`,
+    );
+
+    await this.notifyVisitManagementStaff(
+      [user.id, detail.customer.id],
+      {
+        title: `Visit Exception: ${status.replace(/_/g, ' ')}`,
+        body: `Visit #${visitId} for "${detail.property.title}" was flagged as ${status}.${dto.reason ? ` Reason: ${dto.reason}` : ''}`,
+        actionUrl: '/dashboard/admin/visits',
+      },
+      `visit #${visitId} no-show staff alert`,
+    );
 
     return { id: visitId, status, noShowAt: now };
   }
@@ -4038,7 +4117,14 @@ export class MarketplaceOperationsService {
 
     let escalatedCount = 0;
     for (const v of staleRequested) {
-      await this.db.update('property_visits', v.id, { sla_escalated: 1 });
+      const claim = await this.db.execute(
+        `UPDATE property_visits SET sla_escalated = 1 WHERE id = ? AND sla_escalated = 0`,
+        [v.id],
+      );
+      if (!claim?.affectedRows) {
+        continue;
+      }
+
       await this.audit.record({
         actor: user,
         action: 'visit.sla_escalated',
@@ -4046,6 +4132,28 @@ export class MarketplaceOperationsService {
         objectId: v.id,
         metadata: { reason: 'Visit request unacknowledged for > 24 hours' },
       });
+
+      await this.safeNotify(
+        v.host_user_id,
+        'MAINTENANCE_UPDATE',
+        {
+          title: 'Action Required: Visit Request Overdue (24h SLA)',
+          body: `Visit #${v.id} for "${v.property_title}" has been awaiting confirmation for over 24 hours.`,
+          actionUrl: '/dashboard/visits',
+        },
+        `visit #${v.id} SLA host alert`,
+      );
+
+      await this.notifyVisitManagementStaff(
+        [v.host_user_id],
+        {
+          title: 'Visit SLA Escalation (>24h Unacknowledged)',
+          body: `Visit #${v.id} for "${v.property_title}" exceeded the 24-hour response SLA.`,
+          actionUrl: '/dashboard/admin/visits',
+        },
+        `visit #${v.id} SLA staff alert`,
+      );
+
       escalatedCount++;
     }
 

@@ -8,6 +8,7 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const actionsPath = path.resolve(__dirname, '../../india/[...slug]/property-actions.tsx');
 const visitsClientPath = path.join(__dirname, 'visits-client.tsx');
 const visitsPagePath = path.join(__dirname, 'page.tsx');
+const adminVisitsClientPath = path.resolve(__dirname, '../admin/visits/admin-visits-client.tsx');
 
 test('PropertyActions adds Schedule a visit posting to /customer/visits without altering enquiry or application flows', () => {
   const src = fs.readFileSync(actionsPath, 'utf8');
@@ -40,12 +41,14 @@ test('VisitsClient uses api() client, removes /marketplace/my-visits, and enforc
   assert.doesNotMatch(src, /fetch\(['"]\/api\//);
   assert.doesNotMatch(src, /\/marketplace\/my-visits/);
 
-  // Role-specific endpoints
-  assert.match(src, /const endpoint = isProviderView \? '\/provider\/visits' : '\/customer\/visits';/);
+  // Role-specific endpoints (SUPER_ADMIN/ADMIN -> /admin/visits, provider -> /provider/visits, tenant -> /customer/visits)
+  assert.match(src, /const ADMIN_ROLES = new Set\(\['SUPER_ADMIN', 'ADMIN'\]\);/);
+  assert.match(src, /isAdminView[\s\S]*?'\/admin\/visits'[\s\S]*?isProviderView[\s\S]*?'\/provider\/visits'[\s\S]*?'\/customer\/visits'/);
+  assert.match(src, /href="\/dashboard\/admin\/visits"/);
   assert.match(src, /const basePath = isProviderView \? `\/provider\/visits\/\$\{selectedVisit\.id\}` : `\/customer\/visits\/\$\{selectedVisit\.id\}`;/);
 
   // Multi-role support
-  assert.match(src, /const isMultiRole = hasProviderRole && hasTenantRole;/);
+  assert.match(src, /const isMultiRole = !hasAdminRole && hasProviderRole && hasTenantRole;/);
 
   // Distinct loadError vs empty state
   assert.match(src, /loadError \? \(/);
@@ -58,4 +61,15 @@ test('VisitsClient uses api() client, removes /marketplace/my-visits, and enforc
 
   // Tenant can only confirm PROPOSED visits
   assert.match(src, /isProposed && \([\s\S]*?Confirm Proposed Time/);
+});
+
+test('AdminVisitsClient uses api() client, fixes Visit -> App label, displays IST, and sends UTC ISO on reschedule override', () => {
+  const src = fs.readFileSync(adminVisitsClientPath, 'utf8');
+
+  assert.match(src, /import \{ api, ApiError \} from '@\/lib\/api';/);
+  assert.doesNotMatch(src, /fetch\(['"`]\/api\//);
+  assert.match(src, /Visit → App/);
+  assert.doesNotMatch(src, /\$\\rightarrow\$/);
+  assert.match(src, /timeZone: v\.timezone \|\| 'Asia\/Kolkata'/);
+  assert.match(src, /scheduledStartIso = parsed\.toISOString\(\)/);
 });

@@ -51,25 +51,31 @@ interface VisitItem {
   createdAt: string;
 }
 
-type VisitScope = 'CUSTOMER' | 'PROVIDER';
+type VisitScope = 'ADMIN' | 'CUSTOMER' | 'PROVIDER';
 
 type VisitsClientProps = {
   userRoles?: string[];
 };
 
+const ADMIN_ROLES = new Set(['SUPER_ADMIN', 'ADMIN']);
 const PROVIDER_ROLES = new Set(['OWNER', 'AGENT', 'BUILDER']);
 
 export function VisitsClient({ userRoles = [] }: VisitsClientProps) {
+  const hasAdminRole = userRoles.some((r) => ADMIN_ROLES.has(r));
   const hasProviderRole = userRoles.some((r) => PROVIDER_ROLES.has(r));
-  const hasTenantRole = userRoles.includes('TENANT') || !hasProviderRole;
-  const isMultiRole = hasProviderRole && hasTenantRole;
+  const hasTenantRole = userRoles.includes('TENANT') || (!hasAdminRole && !hasProviderRole);
+  const isMultiRole = !hasAdminRole && hasProviderRole && hasTenantRole;
 
-  const [scope, setScope] = useState<VisitScope>(hasProviderRole && !hasTenantRole ? 'PROVIDER' : hasProviderRole ? 'PROVIDER' : 'CUSTOMER');
+  const [scope, setScope] = useState<VisitScope>(
+    hasAdminRole ? 'ADMIN' : hasProviderRole ? 'PROVIDER' : 'CUSTOMER',
+  );
   const [visits, setVisits] = useState<VisitItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
-  const [activeTab, setActiveTab] = useState<'UPCOMING' | 'REQUESTS' | 'COMPLETED' | 'ALL'>('UPCOMING');
+  const [activeTab, setActiveTab] = useState<'UPCOMING' | 'REQUESTS' | 'COMPLETED' | 'ALL'>(
+    hasAdminRole ? 'ALL' : 'UPCOMING',
+  );
   const [searchQuery, setSearchQuery] = useState('');
 
   // Action modals
@@ -83,13 +89,18 @@ export function VisitsClient({ userRoles = [] }: VisitsClientProps) {
   const [submitting, setSubmitting] = useState(false);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
 
+  const isAdminView = scope === 'ADMIN' && hasAdminRole;
   const isProviderView = scope === 'PROVIDER' && hasProviderRole;
 
   const fetchVisits = useCallback(async () => {
     try {
       setLoading(true);
       setLoadError(null);
-      const endpoint = isProviderView ? '/provider/visits' : '/customer/visits';
+      const endpoint = isAdminView
+        ? '/admin/visits'
+        : isProviderView
+          ? '/provider/visits'
+          : '/customer/visits';
       const data = await api<{ data: VisitItem[] }>(endpoint);
       setVisits(data.data || []);
     } catch (err) {
@@ -98,7 +109,7 @@ export function VisitsClient({ userRoles = [] }: VisitsClientProps) {
     } finally {
       setLoading(false);
     }
-  }, [isProviderView]);
+  }, [isAdminView, isProviderView]);
 
   useEffect(() => {
     fetchVisits();
@@ -196,12 +207,22 @@ export function VisitsClient({ userRoles = [] }: VisitsClientProps) {
         <div>
           <h1 className="text-2xl font-bold tracking-tight text-ink">Property Visits &amp; Walkthroughs</h1>
           <p className="text-sm text-muted">
-            {isProviderView
-              ? 'Manage scheduled site visits, coordinate timings with tenants, and record walkthrough outcomes.'
-              : 'Track your scheduled property visits, confirm proposed times, or request rescheduling.'}
+            {isAdminView
+              ? 'Platform-wide read-only overview of scheduled property visits across all listings.'
+              : isProviderView
+                ? 'Manage scheduled site visits, coordinate timings with tenants, and record walkthrough outcomes.'
+                : 'Track your scheduled property visits, confirm proposed times, or request rescheduling.'}
           </p>
         </div>
         <div className="flex items-center gap-2">
+          {isAdminView && (
+            <Link
+              href="/dashboard/admin/visits"
+              className="inline-flex items-center gap-1.5 rounded-lg bg-ink px-3 py-1.5 text-xs font-medium text-white hover:bg-slate-800 transition-colors shadow-sm"
+            >
+              Visit Control Centre →
+            </Link>
+          )}
           {isMultiRole && (
             <div className="inline-flex rounded-lg border border-line bg-white p-0.5 text-xs">
               <button
@@ -303,7 +324,7 @@ export function VisitsClient({ userRoles = [] }: VisitsClientProps) {
               ? 'You have no upcoming confirmed or proposed visits.'
               : 'No visits match the selected filter.'}
           </p>
-          {!isProviderView && (
+          {!isAdminView && !isProviderView && (
             <Link
               href="/properties"
               className="mt-3 inline-block text-xs font-medium text-seal underline underline-offset-2"
@@ -422,7 +443,14 @@ export function VisitsClient({ userRoles = [] }: VisitsClientProps) {
 
                 {/* Role-Specific Actions */}
                 <div className="mt-4 pt-3 border-t border-line flex flex-wrap items-center justify-end gap-2">
-                  {isProviderView ? (
+                  {isAdminView ? (
+                    <Link
+                      href="/dashboard/admin/visits"
+                      className="rounded-lg border border-line bg-white px-2.5 py-1.5 text-xs font-medium text-ink hover:bg-slate-50 transition-colors"
+                    >
+                      Manage in Control Centre →
+                    </Link>
+                  ) : isProviderView ? (
                     <>
                       {(isRequested || isProposed) && (
                         <button

@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useCallback } from 'react';
 import Link from 'next/link';
+import { api, ApiError } from '@/lib/api';
 
 interface VisitItem {
   id: number;
@@ -113,21 +114,16 @@ export function AdminVisitsClient() {
       if (noShowFilter) params.append('noShowOnly', 'true');
       if (searchQuery) params.append('q', searchQuery);
 
-      const [visitsRes, analyticsRes] = await Promise.all([
-        fetch(`/api/admin/visits?${params.toString()}`),
-        fetch('/api/admin/visits/analytics'),
+      const queryString = params.toString();
+      const [visitsJson, analyticsJson] = await Promise.all([
+        api<{ data: VisitItem[] }>(`/admin/visits${queryString ? `?${queryString}` : ''}`),
+        api<AnalyticsData>('/admin/visits/analytics'),
       ]);
 
-      if (!visitsRes.ok || !analyticsRes.ok) {
-        throw new Error('Failed to load management visit operations.');
-      }
-
-      const visitsJson = await visitsRes.json();
-      const analyticsJson = await analyticsRes.json();
       setVisits(visitsJson.data || []);
       setAnalytics(analyticsJson);
     } catch (err: any) {
-      setError(err.message || 'Error loading visit control centre.');
+      setError(err instanceof ApiError ? err.message : err?.message || 'Error loading visit control centre.');
     } finally {
       setLoading(false);
     }
@@ -140,11 +136,14 @@ export function AdminVisitsClient() {
   const handleReminders = async () => {
     try {
       setSubmitting(true);
-      const res = await fetch('/api/admin/visits/process-reminders', { method: 'POST' });
-      const data = await res.json();
+      setError(null);
+      const data = await api<{ totalProcessed: number; reminders24hSent: number; reminders2hSent: number }>(
+        '/admin/visits/process-reminders',
+        { method: 'POST' },
+      );
       setSuccessMsg(`Processed ${data.totalProcessed} automated visit reminders (${data.reminders24hSent} 24h, ${data.reminders2hSent} 2h).`);
     } catch (err: any) {
-      setError('Failed to process reminders.');
+      setError(err instanceof ApiError ? err.message : 'Failed to process reminders.');
     } finally {
       setSubmitting(false);
     }
@@ -153,12 +152,12 @@ export function AdminVisitsClient() {
   const handleSlaEscalate = async () => {
     try {
       setSubmitting(true);
-      const res = await fetch('/api/admin/visits/sla-escalate', { method: 'POST' });
-      const data = await res.json();
+      setError(null);
+      const data = await api<{ escalatedCount: number }>('/admin/visits/sla-escalate', { method: 'POST' });
       setSuccessMsg(`SLA Escalation processed: ${data.escalatedCount} stale visits flagged.`);
       await loadData();
     } catch (err: any) {
-      setError('Failed to process SLA escalations.');
+      setError(err instanceof ApiError ? err.message : 'Failed to process SLA escalations.');
     } finally {
       setSubmitting(false);
     }
@@ -166,48 +165,51 @@ export function AdminVisitsClient() {
 
   const handleModalSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!selectedVisit || !modalMode) return;
+    if (!selectedVisit || !modalMode || submitting) return;
     setSubmitting(true);
     setError(null);
     setSuccessMsg(null);
 
     try {
       let endpoint = '';
-      let body: any = {};
+      let body: Record<string, unknown> = {};
 
       if (modalMode === 'ASSIGN') {
-        endpoint = `/api/admin/visits/${selectedVisit.id}/assign`;
-        body = { hostUserId: Number(assignHostId), notes: actionNotes };
+        endpoint = `/admin/visits/${selectedVisit.id}/assign`;
+        body = { hostUserId: Number(assignHostId), notes: actionNotes.trim() || undefined };
       } else if (modalMode === 'OVERRIDE') {
-        endpoint = `/api/admin/visits/${selectedVisit.id}/override`;
+        let scheduledStartIso: string | undefined;
+        if (overrideAction === 'RESCHEDULE') {
+          const parsed = new Date(overrideDate);
+          if (!overrideDate || Number.isNaN(parsed.getTime())) {
+            throw new Error('Please provide a valid scheduled date and time.');
+          }
+          scheduledStartIso = parsed.toISOString();
+        }
+        endpoint = `/admin/visits/${selectedVisit.id}/override`;
         body = {
           action: overrideAction,
-          reason: overrideReason,
-          scheduledStart: overrideAction === 'RESCHEDULE' ? overrideDate : undefined,
-          notes: actionNotes,
+          reason: overrideReason.trim(),
+          scheduledStart: scheduledStartIso,
+          notes: actionNotes.trim() || undefined,
         };
       }
 
-      const res = await fetch(endpoint, {
+      await api(endpoint, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(body),
       });
-
-      if (!res.ok) {
-        const errJson = await res.json().catch(() => ({}));
-        throw new Error(errJson.message || 'Action failed.');
-      }
 
       setSuccessMsg('Management override applied successfully.');
       setModalMode(null);
       setSelectedVisit(null);
       setAssignHostId('');
       setOverrideReason('');
+      setOverrideDate('');
       setActionNotes('');
       await loadData();
     } catch (err: any) {
-      setError(err.message || 'Operation failed.');
+      setError(err instanceof ApiError ? err.message : err?.message || 'Operation failed.');
     } finally {
       setSubmitting(false);
     }
@@ -298,7 +300,7 @@ export function AdminVisitsClient() {
             <p className="text-xl font-bold text-emerald-700">{analytics.rates.completionRate}%</p>
           </div>
           <div className="rounded-xl border border-line bg-white p-3 shadow-sm">
-            <span className="text-[10px] uppercase font-semibold text-muted">Visit $\rightarrow$ App</span>
+            <span className="text-[10px] uppercase font-semibold text-muted">Visit → App</span>
             <p className="text-xl font-bold text-indigo-700">{analytics.rates.visitToApplicationRate}%</p>
           </div>
         </div>
@@ -403,8 +405,23 @@ export function AdminVisitsClient() {
                     <p className="text-[11px] text-muted">{v.host.email}</p>
                   </td>
                   <td className="p-3">
-                    <p className="font-medium text-ink">{new Date(v.scheduledStart).toLocaleDateString()}</p>
-                    <p className="text-[11px] text-muted">{new Date(v.scheduledStart).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</p>
+                    <p className="font-medium text-ink">
+                      {new Intl.DateTimeFormat('en-IN', {
+                        timeZone: v.timezone || 'Asia/Kolkata',
+                        day: 'numeric',
+                        month: 'short',
+                        year: 'numeric',
+                      }).format(new Date(v.scheduledStart))}
+                    </p>
+                    <p className="text-[11px] text-muted">
+                      {new Intl.DateTimeFormat('en-IN', {
+                        timeZone: v.timezone || 'Asia/Kolkata',
+                        hour: '2-digit',
+                        minute: '2-digit',
+                        hour12: true,
+                      }).format(new Date(v.scheduledStart))}{' '}
+                      IST
+                    </p>
                   </td>
                   <td className="p-3">
                     <span className="inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-semibold border bg-slate-100 text-slate-700">
