@@ -210,7 +210,7 @@ describe('RentalService', () => {
       );
     });
 
-    it('rejects an application cleanly with decision notes', async () => {
+    it('rejects an application cleanly with decision notes and APPLICATION_REJECTED notification', async () => {
       (db.one as jest.Mock).mockResolvedValueOnce({
         id: 12,
         listed_by_user_id: owner.id,
@@ -224,16 +224,268 @@ describe('RentalService', () => {
         note: 'Credit score below threshold',
       });
       expect(res.status).toBe('REJECTED');
-      expect(db.update).toHaveBeenCalledWith(
-        'applications',
-        12,
+      expect(db.execute).toHaveBeenCalledWith(
+        expect.stringContaining("SET status = 'REJECTED'"),
+        [owner.id, 'Credit score below threshold', 12],
+      );
+      expect(notify.send).toHaveBeenCalledWith(
+        tenant.id,
+        'APPLICATION_REJECTED',
+        expect.objectContaining({ actionUrl: '/dashboard/applications?applicationId=12' }),
+      );
+      expect(audit.record).toHaveBeenCalledWith(
         expect.objectContaining({
-          status: 'REJECTED',
-          decided_by: owner.id,
-          decision_note: 'Credit score below threshold',
+          actor: owner,
+          action: 'application.rejected',
+          objectId: 12,
+          metadata: expect.objectContaining({ note: 'Credit score below threshold' }),
         }),
       );
-      expect(notify.send).toHaveBeenCalledWith(tenant.id, 'APPLICATION_ACCEPTED', expect.any(Object));
+    });
+
+    it('denies cross-property decision by another owner/agent even if they hold application.decide permission', async () => {
+      const otherAgent: AuthUser = {
+        id: 88,
+        publicId: 'U88',
+        email: 'other-agent@example.com',
+        fullName: 'Other Agent',
+        roles: ['AGENT'],
+        permissions: ['application.decide'],
+      };
+      (db.one as jest.Mock).mockResolvedValueOnce({
+        id: 13,
+        listed_by_user_id: owner.id,
+        tenant_user_id: tenant.id,
+        title: '1 BHK studio in Viman Nagar',
+        status: 'SUBMITTED',
+      });
+      await expect(service.decide(otherAgent, 13, { decision: 'REJECT' })).rejects.toBeInstanceOf(
+        ForbiddenException,
+      );
+    });
+
+    it('records audit and sends tenant notification on SHORTLIST, and is idempotent on retry', async () => {
+      (db.one as jest.Mock).mockResolvedValueOnce({
+        id: 13,
+        listed_by_user_id: owner.id,
+        tenant_user_id: tenant.id,
+        title: '1 BHK studio',
+        status: 'SUBMITTED',
+      });
+      const first = await service.decide(owner, 13, { decision: 'SHORTLIST', note: 'Strong profile' });
+      expect(first.status).toBe('SHORTLISTED');
+      expect(audit.record).toHaveBeenCalledWith(
+        expect.objectContaining({ action: 'application.shortlisted', objectId: 13 }),
+      );
+      expect(notify.send).toHaveBeenCalledWith(
+        tenant.id,
+        'APPLICATION_SHORTLISTED',
+        expect.objectContaining({ actionUrl: '/dashboard/applications?applicationId=13' }),
+      );
+
+      // Retry when already SHORTLISTED should not duplicate audit or notifications
+      (audit.record as jest.Mock).mockClear();
+      (notify.send as jest.Mock).mockClear();
+      (db.one as jest.Mock).mockResolvedValueOnce({
+        id: 13,
+        listed_by_user_id: owner.id,
+        tenant_user_id: tenant.id,
+        title: '1 BHK studio',
+        status: 'SHORTLISTED',
+      });
+      const retry = await service.decide(owner, 13, { decision: 'SHORTLIST' });
+      expect(retry).toEqual({ status: 'SHORTLISTED', alreadyShortlisted: true });
+      expect(audit.record).not.toHaveBeenCalled();
+      expect(notify.send).not.toHaveBeenCalled();
+    });
+
+    it('rejects ACCEPT when move-in date is in the past', async () => {
+      (db.one as jest.Mock).mockResolvedValueOnce({
+        id: 13,
+        listed_by_user_id: owner.id,
+        listed_by_role: 'OWNER',
+        tenant_user_id: tenant.id,
+        title: '1 BHK studio',
+        status: 'SUBMITTED',
+        move_in_date: '2020-01-01',
+      });
+      await expect(service.decide(owner, 13, { decision: 'ACCEPT' })).rejects.toThrow(/in the past/i);
+      expect(db.transaction).not.toHaveBeenCalled();
+    });
+
+    it('rejects ACCEPT when tenant KYC is not VERIFIED', async () => {
+      (db.one as jest.Mock)
+        .mockResolvedValueOnce({
+          id: 13,
+          listed_by_user_id: owner.id,
+          listed_by_role: 'OWNER',
+          tenant_user_id: tenant.id,
+          title: '1 BHK studio',
+          status: 'SUBMITTED',
+          move_in_date: '2099-06-01',
+        })
+        .mockResolvedValueOnce({ status: 'PENDING' });
+      await expect(service.decide(owner, 13, { decision: 'ACCEPT' })).rejects.toThrow(/KYC.*VERIFIED/i);
+      expect(db.transaction).not.toHaveBeenCalled();
+    });
+
+    it('blocks ACCEPT on an agent-listed property when no verified legal owner is linked', async () => {
+      const agentUser: AuthUser = {
+        id: 30, publicId: 'U30', email: 'agent@example.com', fullName: 'Arjun Menon',
+        roles: ['AGENT'], permissions: ['application.decide'],
+      };
+      (db.one as jest.Mock)
+        .mockResolvedValueOnce({
+          id: 13,
+          listed_by_user_id: agentUser.id,
+          listed_by_role: 'AGENT',
+          owner_id: null,
+          legal_owner_user_id: null,
+          agent_id: 5,
+          tenant_user_id: tenant.id,
+          title: '1 BHK studio in Viman Nagar',
+          status: 'SUBMITTED',
+          move_in_date: '2099-06-01',
+        })
+        .mockResolvedValueOnce({ status: 'VERIFIED' });
+
+      await expect(service.decide(agentUser, 13, { decision: 'ACCEPT' })).rejects.toThrow(
+        /agent-listed property.*property owner/i,
+      );
+      expect(db.transaction).not.toHaveBeenCalled();
+    });
+
+    it('commits ACCEPT transactionally with legal owner identity and survives notification failure', async () => {
+      const agentUser: AuthUser = {
+        id: 30, publicId: 'U30', email: 'agent@example.com', fullName: 'Arjun Menon',
+        roles: ['AGENT'], permissions: ['application.decide'],
+      };
+      (db.one as jest.Mock)
+        .mockResolvedValueOnce({
+          id: 13,
+          public_id: 'APP13',
+          property_id: 19,
+          listed_by_user_id: agentUser.id,
+          listed_by_role: 'AGENT',
+          owner_id: 4,
+          legal_owner_user_id: 44,
+          agent_id: 5,
+          tenant_user_id: tenant.id,
+          title: '1 BHK studio in Viman Nagar',
+          state: 'Maharashtra',
+          rent_amount: 22000,
+          security_deposit: 44000,
+          maintenance_amount: 1500,
+          lock_in_months: 6,
+          notice_period_days: 30,
+          status: 'SUBMITTED',
+          move_in_date: '2099-06-01',
+        })
+        .mockResolvedValueOnce({ status: 'VERIFIED' });
+
+      const txExecute = jest.fn()
+        .mockResolvedValueOnce([[{ id: 19, status: 'ACTIVE' }]]) // property FOR UPDATE
+        .mockResolvedValueOnce([[{ id: 13, status: 'SUBMITTED' }]]) // application FOR UPDATE
+        .mockResolvedValueOnce([[]]) // no active tenancy
+        .mockResolvedValueOnce([{ affectedRows: 1 }]) // update accepted
+        .mockResolvedValueOnce([{ affectedRows: 1 }]) // reject competing
+        .mockResolvedValueOnce([{ insertId: 77 }]) // insert tenancy
+        .mockResolvedValueOnce([{ insertId: 88 }]) // insert legal_cases
+        .mockResolvedValueOnce([{ affectedRows: 1 }]) // pause property
+        .mockResolvedValueOnce([{ affectedRows: 1 }]); // timeline
+      (db.transaction as jest.Mock).mockImplementationOnce(async (fn: any) => fn({ execute: txExecute }));
+      (db.query as jest.Mock).mockResolvedValueOnce([{ id: 1 }, { id: 2 }]); // ops/legal staff
+      (notify.send as jest.Mock).mockRejectedValueOnce(new Error('SMTP/Notification down'));
+
+      const res = await service.decide(agentUser, 13, { decision: 'ACCEPT', note: 'Verified tenant' });
+      expect(res).toEqual(expect.objectContaining({
+        status: 'ACCEPTED',
+        tenancyId: 77,
+        ownerUserId: 44,
+        managedByAgentId: 5,
+      }));
+      expect(txExecute).toHaveBeenCalledWith(
+        expect.stringContaining('INSERT INTO tenancies'),
+        expect.arrayContaining([44, tenant.id, 5, '2099-06-01']),
+      );
+      expect(notify.sendMany).toHaveBeenCalledWith(
+        [1, 2],
+        'LEGAL_CASE_OPENED',
+        expect.objectContaining({ actionUrl: '/dashboard/applications?applicationId=13' }),
+      );
+      expect(audit.record).toHaveBeenCalledWith(
+        expect.objectContaining({
+          actor: agentUser,
+          action: 'application.accepted',
+          objectId: 13,
+          metadata: expect.objectContaining({ note: 'Verified tenant', ownerUserId: 44 }),
+        }),
+      );
+    });
+  });
+
+  describe('adminListApplications, updateApplication & withdrawApplication', () => {
+    it('allows SUPER_ADMIN to list platform-wide applications and blocks TENANT/OWNER', async () => {
+      (db.query as jest.Mock).mockResolvedValueOnce([{ id: 13, tenant_kyc_status: 'VERIFIED' }]);
+      const rows = await service.adminListApplications(admin, { applicationId: 13 });
+      expect(rows).toHaveLength(1);
+      await expect(service.adminListApplications(tenant)).rejects.toBeInstanceOf(ForbiddenException);
+      await expect(service.adminListApplications(owner)).rejects.toBeInstanceOf(ForbiddenException);
+    });
+
+    it('allows tenant to update pre-decision application and rejects past move-in dates or non-owner edits', async () => {
+      const otherTenant: AuthUser = { ...tenant, id: 999 };
+      (db.one as jest.Mock).mockResolvedValueOnce({
+        id: 13, tenant_user_id: tenant.id, status: 'SUBMITTED', property_title: 'Studio', listed_by_user_id: owner.id,
+      });
+      await expect(service.updateApplication(otherTenant, 13, { occupants: 2 })).rejects.toBeInstanceOf(ForbiddenException);
+
+      (db.one as jest.Mock).mockResolvedValueOnce({
+        id: 13, tenant_user_id: tenant.id, status: 'SUBMITTED', property_title: 'Studio', listed_by_user_id: owner.id,
+      });
+      await expect(service.updateApplication(tenant, 13, { moveInDate: '2020-01-01' })).rejects.toThrow(/in the past/i);
+
+      (db.one as jest.Mock).mockResolvedValueOnce({
+        id: 13, tenant_user_id: tenant.id, status: 'ACCEPTED', property_title: 'Studio', listed_by_user_id: owner.id,
+      });
+      await expect(service.updateApplication(tenant, 13, { occupants: 2 })).rejects.toThrow(/already accepted/i);
+
+      (db.one as jest.Mock).mockResolvedValueOnce({
+        id: 13, tenant_user_id: tenant.id, status: 'SUBMITTED', property_title: 'Studio', listed_by_user_id: owner.id,
+      });
+      const updated = await service.updateApplication(tenant, 13, {
+        moveInDate: '2099-07-01',
+        occupants: 2,
+        tenureMonths: 11,
+        offeredRent: 21000,
+        message: 'Updated dates',
+      });
+      expect(updated.updated).toEqual(expect.objectContaining({
+        move_in_date: '2099-07-01',
+        occupants: 2,
+        tenure_months: 11,
+        offered_rent: 21000,
+      }));
+      expect(audit.record).toHaveBeenCalledWith(expect.objectContaining({ action: 'application.updated', objectId: 13 }));
+    });
+
+    it('allows tenant to withdraw pre-decision application and prevents withdrawal after acceptance', async () => {
+      (db.one as jest.Mock).mockResolvedValueOnce({
+        id: 13, tenant_user_id: tenant.id, status: 'ACCEPTED', property_title: 'Studio', listed_by_user_id: owner.id,
+      });
+      await expect(service.withdrawApplication(tenant, 13, { reason: 'Changed mind' })).rejects.toThrow(/already accepted/i);
+
+      (db.one as jest.Mock).mockResolvedValueOnce({
+        id: 13, tenant_user_id: tenant.id, status: 'SUBMITTED', property_title: 'Studio', listed_by_user_id: owner.id,
+      });
+      const res = await service.withdrawApplication(tenant, 13, { reason: 'Relocated' });
+      expect(res.status).toBe('WITHDRAWN');
+      expect(audit.record).toHaveBeenCalledWith(expect.objectContaining({ action: 'application.withdrawn', objectId: 13 }));
+      expect(notify.send).toHaveBeenCalledWith(
+        owner.id,
+        'APPLICATION_WITHDRAWN',
+        expect.objectContaining({ actionUrl: '/dashboard/applications?applicationId=13' }),
+      );
     });
   });
 

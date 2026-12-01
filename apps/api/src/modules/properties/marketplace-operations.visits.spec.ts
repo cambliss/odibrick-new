@@ -533,4 +533,225 @@ describe('MarketplaceOperationsService - Property Visit Scheduling', () => {
       expect.objectContaining({ actionUrl: '/dashboard/admin/visits' }),
     );
   });
+
+  it('rejects converting a non-COMPLETED visit to an application', async () => {
+    (db.one as jest.Mock).mockResolvedValueOnce({
+      id: 58,
+      public_id: 'V58',
+      status: 'CONFIRMED',
+      visit_type: 'IN_PERSON',
+      scheduled_start: futureIso(2),
+      scheduled_end: futureIso(3),
+      timezone: 'Asia/Kolkata',
+      property_id: 19,
+      property_title: '1 BHK studio in Viman Nagar',
+      city: 'Pune',
+      locality: 'Viman Nagar',
+      rent_amount: 22000,
+      security_deposit: 44000,
+      listed_by_user_id: agent.id,
+      host_user_id: agent.id,
+      customer_id: tenant.id,
+      customer_name: tenant.fullName,
+      customer_email: tenant.email,
+      customer_phone: '9999999999',
+      enquiry_id: 171,
+    });
+    (db.query as jest.Mock).mockResolvedValueOnce([]);
+
+    await expect(
+      service.convertVisitToApplication(agent, 58, { moveInDate: '2099-06-01' }),
+    ).rejects.toThrow(/Only completed property visits/i);
+  });
+
+  it('does not silently revive a REJECTED or WITHDRAWN application during visit-to-application conversion', async () => {
+    const completedVisitRow = {
+      id: 58,
+      public_id: 'V58',
+      status: 'COMPLETED',
+      visit_type: 'IN_PERSON',
+      scheduled_start: futureIso(-2),
+      scheduled_end: futureIso(-1),
+      timezone: 'Asia/Kolkata',
+      property_id: 19,
+      property_title: '1 BHK studio in Viman Nagar',
+      city: 'Pune',
+      locality: 'Viman Nagar',
+      rent_amount: 22000,
+      security_deposit: 44000,
+      listed_by_user_id: agent.id,
+      host_user_id: agent.id,
+      customer_id: tenant.id,
+      customer_name: tenant.fullName,
+      customer_email: tenant.email,
+      customer_phone: '9999999999',
+      enquiry_id: 171,
+    };
+    const leadRow = {
+      id: 171,
+      public_id: 'E171',
+      property_id: 19,
+      property_title: '1 BHK studio in Viman Nagar',
+      property_status: 'ACTIVE',
+      city: 'Pune',
+      locality: 'Viman Nagar',
+      rent_amount: 22000,
+      security_deposit: 44000,
+      listed_by_user_id: agent.id,
+      customer_user_id: tenant.id,
+      customer_name: tenant.fullName,
+      customer_email: tenant.email,
+      customer_phone: '9999999999',
+      customer_kyc: 'VERIFIED',
+      status: 'VISIT_SCHEDULED',
+      application_id: null,
+      application_status: null,
+    };
+
+    (db.one as jest.Mock)
+      .mockResolvedValueOnce(completedVisitRow) // getProviderVisitDetail
+      .mockResolvedValueOnce(leadRow) // getProviderLeadDetail
+      .mockResolvedValueOnce({ id: 13, status: 'REJECTED', enquiry_id: 120 }); // existing rejected app
+    (db.query as jest.Mock)
+      .mockResolvedValueOnce([]) // visit followUps
+      .mockResolvedValueOnce([]); // lead followUps
+
+    await expect(
+      service.convertVisitToApplication(agent, 58, { moveInDate: '2099-06-01' }),
+    ).rejects.toThrow(ConflictException);
+    expect(db.update).not.toHaveBeenCalledWith('applications', 13, expect.anything());
+  });
+
+  it('blocks visit-to-application conversion when tenant KYC is not VERIFIED or move-in date is in the past', async () => {
+    const completedVisitRow = {
+      id: 58,
+      public_id: 'V58',
+      status: 'COMPLETED',
+      visit_type: 'IN_PERSON',
+      scheduled_start: futureIso(-2),
+      scheduled_end: futureIso(-1),
+      timezone: 'Asia/Kolkata',
+      property_id: 19,
+      property_title: '1 BHK studio in Viman Nagar',
+      city: 'Pune',
+      locality: 'Viman Nagar',
+      rent_amount: 22000,
+      security_deposit: 44000,
+      listed_by_user_id: agent.id,
+      host_user_id: agent.id,
+      customer_id: tenant.id,
+      customer_name: tenant.fullName,
+      customer_email: tenant.email,
+      customer_phone: '9999999999',
+      enquiry_id: 171,
+    };
+    const leadRowUnverified = {
+      id: 171,
+      public_id: 'E171',
+      property_id: 19,
+      property_title: '1 BHK studio in Viman Nagar',
+      property_status: 'ACTIVE',
+      city: 'Pune',
+      locality: 'Viman Nagar',
+      rent_amount: 22000,
+      security_deposit: 44000,
+      listed_by_user_id: agent.id,
+      customer_user_id: tenant.id,
+      customer_name: tenant.fullName,
+      customer_email: tenant.email,
+      customer_phone: '9999999999',
+      customer_kyc: 'PENDING',
+      status: 'VISIT_SCHEDULED',
+      application_id: null,
+      application_status: null,
+    };
+
+    // Unverified KYC blocked
+    (db.one as jest.Mock)
+      .mockResolvedValueOnce(completedVisitRow)
+      .mockResolvedValueOnce(leadRowUnverified)
+      .mockResolvedValueOnce(null);
+    (db.query as jest.Mock)
+      .mockResolvedValueOnce([])
+      .mockResolvedValueOnce([]);
+
+    await expect(
+      service.convertVisitToApplication(agent, 58, { moveInDate: '2099-06-01' }),
+    ).rejects.toThrow(/KYC/i);
+
+    // Past move-in date blocked
+    (db.one as jest.Mock)
+      .mockResolvedValueOnce(completedVisitRow)
+      .mockResolvedValueOnce({ ...leadRowUnverified, customer_kyc: 'VERIFIED' });
+    (db.query as jest.Mock)
+      .mockResolvedValueOnce([])
+      .mockResolvedValueOnce([]);
+
+    await expect(
+      service.convertVisitToApplication(agent, 58, { moveInDate: '2020-01-01' }),
+    ).rejects.toThrow(/in the past/i);
+  });
+
+  it('converts a COMPLETED visit cleanly for a KYC-verified tenant with deep-linked notification', async () => {
+    const completedVisitRow = {
+      id: 58,
+      public_id: 'V58',
+      status: 'COMPLETED',
+      visit_type: 'IN_PERSON',
+      scheduled_start: futureIso(-2),
+      scheduled_end: futureIso(-1),
+      timezone: 'Asia/Kolkata',
+      property_id: 19,
+      property_title: '1 BHK studio in Viman Nagar',
+      city: 'Pune',
+      locality: 'Viman Nagar',
+      rent_amount: 22000,
+      security_deposit: 44000,
+      listed_by_user_id: agent.id,
+      host_user_id: agent.id,
+      customer_id: tenant.id,
+      customer_name: tenant.fullName,
+      customer_email: tenant.email,
+      customer_phone: '9999999999',
+      enquiry_id: 171,
+    };
+    const leadRowVerified = {
+      id: 171,
+      public_id: 'E171',
+      property_id: 19,
+      property_title: '1 BHK studio in Viman Nagar',
+      property_status: 'ACTIVE',
+      city: 'Pune',
+      locality: 'Viman Nagar',
+      rent_amount: 22000,
+      security_deposit: 44000,
+      listed_by_user_id: agent.id,
+      customer_user_id: tenant.id,
+      customer_name: tenant.fullName,
+      customer_email: tenant.email,
+      customer_phone: '9999999999',
+      customer_kyc: 'VERIFIED',
+      status: 'VISIT_SCHEDULED',
+      application_id: null,
+      application_status: null,
+    };
+
+    (db.one as jest.Mock)
+      .mockResolvedValueOnce(completedVisitRow)
+      .mockResolvedValueOnce(leadRowVerified)
+      .mockResolvedValueOnce(null);
+    (db.query as jest.Mock)
+      .mockResolvedValueOnce([])
+      .mockResolvedValueOnce([]);
+    (db.insert as jest.Mock).mockResolvedValueOnce(14);
+
+    const res = await service.convertVisitToApplication(agent, 58, { moveInDate: '2099-06-01' });
+    expect(res.applicationId).toBe(14);
+    expect(res.status).toBe('CONVERTED');
+    expect(notifications.send).toHaveBeenCalledWith(
+      tenant.id,
+      'APPLICATION_SUBMITTED',
+      expect.objectContaining({ actionUrl: '/dashboard/applications?applicationId=14' }),
+    );
+  });
 });

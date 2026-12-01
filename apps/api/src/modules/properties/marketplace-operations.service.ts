@@ -1583,7 +1583,7 @@ export class MarketplaceOperationsService {
   async getProviderLeadDetail(user: AuthUser, leadId: number) {
     const lead = await this.db.one<any>(
       `SELECT e.*, p.title AS property_title, p.locality, p.city, p.rent_amount, p.security_deposit,
-              p.listed_by_user_id,
+              p.listed_by_user_id, p.status AS property_status, p.status AS property_status,
               u.id AS customer_user_id, u.full_name AS customer_name, u.email AS customer_email, u.phone AS customer_phone,
               up.occupation, up.employer,
               (SELECT k.status FROM kyc_records k WHERE k.user_id = u.id ORDER BY k.id DESC LIMIT 1) AS customer_kyc,
@@ -1647,6 +1647,7 @@ export class MarketplaceOperationsService {
       property: {
         id: lead.property_id,
         title: lead.property_title,
+        status: lead.property_status,
         city: lead.city,
         locality: lead.locality,
         rentAmount: lead.rent_amount !== null ? Number(lead.rent_amount) : null,
@@ -1842,25 +1843,82 @@ export class MarketplaceOperationsService {
     const detail = await this.getProviderLeadDetail(user, leadId);
     const now = new Date();
 
+    if (detail.property.status && detail.property.status !== 'ACTIVE') {
+      throw new BadRequestException(
+        `Cannot convert lead into an application while property status is ${detail.property.status}.`,
+      );
+    }
+
+    let normalizedMoveInDate: string | null = null;
+    if (dto.moveInDate) {
+      const match = String(dto.moveInDate).trim().match(/^(\d{4}-\d{2}-\d{2})/);
+      if (!match) {
+        throw new BadRequestException('Invalid move-in date format. Expected YYYY-MM-DD.');
+      }
+      const todayIst = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(now);
+      if (match[1] < todayIst) {
+        throw new BadRequestException(
+          `Move-in date (${match[1]}) cannot be in the past (current business date: ${todayIst} IST).`,
+        );
+      }
+      normalizedMoveInDate = match[1];
+    }
+
     // Check if application already exists for this enquiry or property/tenant pair
-    let applicationId = detail.application?.id;
+    let applicationId: number | undefined;
+    let reusedExisting = false;
+
+    if (detail.application?.id) {
+      if (['REJECTED', 'WITHDRAWN', 'EXPIRED'].includes(detail.application.status)) {
+        throw new ConflictException(
+          `Linked application #${detail.application.id} is already ${detail.application.status.toLowerCase()} and cannot be silently revived.`,
+        );
+      }
+      if (detail.application.status === 'ACCEPTED') {
+        throw new ConflictException(
+          `Linked application #${detail.application.id} has already been accepted.`,
+        );
+      }
+      applicationId = detail.application.id;
+      reusedExisting = true;
+    }
+
     if (!applicationId) {
       const existingApp = await this.db.one<any>(
-        'SELECT id FROM applications WHERE property_id = ? AND tenant_user_id = ?',
+        'SELECT id, status, enquiry_id FROM applications WHERE property_id = ? AND tenant_user_id = ?',
         [detail.property.id, detail.customer.id],
       );
 
       if (existingApp) {
-        applicationId = existingApp.id;
-        await this.db.update('applications', applicationId, { enquiry_id: leadId });
+        if (['REJECTED', 'WITHDRAWN', 'EXPIRED'].includes(existingApp.status)) {
+          throw new ConflictException(
+            `A previous application (#${existingApp.id}) for this tenant and property was ${existingApp.status.toLowerCase()} and cannot be silently revived.`,
+          );
+        }
+        if (existingApp.status === 'ACCEPTED') {
+          throw new ConflictException(
+            `An application (#${existingApp.id}) for this tenant and property has already been accepted.`,
+          );
+        }
+        const existingAppId = Number(existingApp.id);
+        applicationId = existingAppId;
+        reusedExisting = true;
+        if (existingApp.enquiry_id !== leadId) {
+          await this.db.update('applications', existingAppId, { enquiry_id: leadId });
+        }
       } else {
+        if (detail.customer.kycStatus !== 'VERIFIED') {
+          throw new BadRequestException(
+            'Tenant identity verification (KYC) must be VERIFIED before converting this lead into a rental application.',
+          );
+        }
         const publicId = newPublicId();
         applicationId = await this.db.insert('applications', {
           public_id: publicId,
           property_id: detail.property.id,
           tenant_user_id: detail.customer.id,
           enquiry_id: leadId,
-          move_in_date: dto.moveInDate || null,
+          move_in_date: normalizedMoveInDate,
           tenure_months: dto.tenureMonths || 11,
           offered_rent: dto.offeredRent || detail.property.rentAmount,
           offered_deposit: dto.offeredDeposit || detail.property.securityDeposit,
@@ -1880,15 +1938,21 @@ export class MarketplaceOperationsService {
       action: 'lead.converted',
       objectType: 'enquiry',
       objectId: leadId,
-      metadata: { applicationId, propertyId: detail.property.id },
+      metadata: { applicationId, propertyId: detail.property.id, reusedExisting },
       req,
     });
 
-    await this.notifications.send(detail.customer.id, 'APPLICATION_SUBMITTED', {
-      title: 'Application Created from Enquiry',
-      body: `Your enquiry for "${detail.property.title}" has been moved to an active application.`,
-      actionUrl: `/dashboard/applications`,
-    });
+    if (!reusedExisting || detail.lead.status !== 'CONVERTED') {
+      try {
+        await this.notifications.send(detail.customer.id, 'APPLICATION_SUBMITTED', {
+          title: 'Application Created from Enquiry',
+          body: `Your enquiry for "${detail.property.title}" has been moved to an active application.`,
+          actionUrl: `/dashboard/applications?applicationId=${applicationId}`,
+        });
+      } catch (err: any) {
+        this.logger.warn(`Non-fatal notification failure (lead #${leadId} conversion): ${err?.message ?? err}`);
+      }
+    }
 
     return { id: leadId, status: 'CONVERTED', applicationId, convertedAt: now };
   }
@@ -3631,6 +3695,11 @@ export class MarketplaceOperationsService {
 
   async convertVisitToApplication(user: AuthUser, visitId: number, dto: ConvertLeadDto, req?: Request) {
     const detail = await this.getProviderVisitDetail(user, visitId);
+    if (detail.status !== 'COMPLETED') {
+      throw new BadRequestException(
+        `Only completed property visits can be converted into a rental application (current status: ${detail.status}).`,
+      );
+    }
     if (!detail.enquiryId) {
       throw new BadRequestException('This visit is not linked to a lead enquiry.');
     }

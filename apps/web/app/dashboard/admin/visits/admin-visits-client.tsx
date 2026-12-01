@@ -435,9 +435,17 @@ export function AdminVisitsClient() {
                   </td>
                   <td className="p-3">
                     {v.outcome ? (
-                      <span className="font-semibold text-emerald-800 text-[11px]">{v.outcome}</span>
+                      <span className="font-semibold text-emerald-800 text-[11px] block">{v.outcome}</span>
                     ) : (
-                      <span className="text-muted text-[11px]">—</span>
+                      <span className="text-muted text-[11px] block">—</span>
+                    )}
+                    {v.application && (
+                      <Link
+                        href={`/dashboard/applications?applicationId=${v.application.id}`}
+                        className="mt-0.5 inline-block text-[11px] font-semibold text-indigo-600 hover:underline"
+                      >
+                        App #{v.application.id} →
+                      </Link>
                     )}
                   </td>
                   <td className="p-3 text-right">

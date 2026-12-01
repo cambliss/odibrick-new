@@ -5,9 +5,9 @@ import {
   AcceptSettlementDto, AdminApplicationDecideDto, AdminTenancyOverrideDto, ApplicationDecisionDto,
   ConfirmMoveOutDto, ConfirmRenewalDto, CreateApplicationDto, CreateEnquiryDto,
   CreateViewingDto, DisputeSettlementDto, ProposeRenewalDto, ProposeSettlementDto,
-  RequestMoveOutDto, ViewingResponseDto,
+  RequestMoveOutDto, UpdateApplicationDto, ViewingResponseDto, WithdrawApplicationDto,
 } from './rental.dto';
-import { CurrentUser, RequirePermissions } from '../../common/auth/decorators';
+import { CurrentUser, RequirePermissions, Roles } from '../../common/auth/decorators';
 import { AuthUser } from '../../common/auth/auth.types';
 
 @Controller()
@@ -58,6 +58,46 @@ export class RentalController {
   async received(@CurrentUser() user: AuthUser, @Query('status') status?: string) {
     const data = await this.rental.receivedApplications(user, status);
     return { data };
+  }
+
+  @Get('admin/applications')
+  @Roles('SUPER_ADMIN', 'ADMIN')
+  async adminList(
+    @CurrentUser() user: AuthUser,
+    @Query('status') status?: string,
+    @Query('propertyId') propertyId?: string,
+    @Query('applicationId') applicationId?: string,
+    @Query('q') q?: string,
+  ) {
+    const parsedPropertyId = propertyId ? Number(propertyId) : undefined;
+    const parsedApplicationId = applicationId ? Number(applicationId) : undefined;
+    const data = await this.rental.adminListApplications(user, {
+      status,
+      propertyId: Number.isFinite(parsedPropertyId) ? parsedPropertyId : undefined,
+      applicationId: Number.isFinite(parsedApplicationId) ? parsedApplicationId : undefined,
+      q,
+    });
+    return { data };
+  }
+
+  @Patch('applications/:id')
+  updateApplication(
+    @CurrentUser() user: AuthUser,
+    @Param('id', ParseIntPipe) id: number,
+    @Body() dto: UpdateApplicationDto,
+    @Req() req: Request,
+  ) {
+    return this.rental.updateApplication(user, id, dto, req);
+  }
+
+  @Post('applications/:id/withdraw')
+  withdrawApplication(
+    @CurrentUser() user: AuthUser,
+    @Param('id', ParseIntPipe) id: number,
+    @Body() dto: WithdrawApplicationDto,
+    @Req() req: Request,
+  ) {
+    return this.rental.withdrawApplication(user, id, dto, req);
   }
 
   @Post('applications/:id/decision')
@@ -156,6 +196,7 @@ export class RentalController {
   }
 
   @Post('applications/:id/admin-decide')
+  @Roles('SUPER_ADMIN', 'ADMIN')
   @RequirePermissions('application.decide')
   adminDecideApplication(
     @CurrentUser() user: AuthUser,

@@ -434,7 +434,10 @@ export function VisitsClient({ userRoles = [] }: VisitsClientProps) {
                   {v.application && (
                     <div className="rounded-md bg-indigo-50 border border-indigo-100 p-2 text-xs flex items-center justify-between">
                       <span className="text-indigo-900 font-medium">Application #{v.application.id} ({v.application.status})</span>
-                      <Link href="/dashboard/applications" className="text-indigo-600 hover:underline font-semibold text-[11px]">
+                      <Link
+                        href={`/dashboard/applications?applicationId=${v.application.id}`}
+                        className="text-indigo-600 hover:underline font-semibold text-[11px]"
+                      >
                         View Application →
                       </Link>
                     </div>

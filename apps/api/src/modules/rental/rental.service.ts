@@ -1,4 +1,4 @@
-import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, ForbiddenException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { Request } from 'express';
 import { DatabaseService } from '../../common/database/database.service';
 import { AuditService } from '../../common/audit/audit.service';
@@ -12,16 +12,113 @@ import {
   AcceptSettlementDto, AdminApplicationDecideDto, AdminTenancyOverrideDto, ApplicationDecisionDto,
   ConfirmMoveOutDto, ConfirmRenewalDto, CreateApplicationDto, CreateEnquiryDto,
   CreateViewingDto, DisputeSettlementDto, ProposeRenewalDto, ProposeSettlementDto, RequestMoveOutDto,
+  UpdateApplicationDto, WithdrawApplicationDto,
 } from './rental.dto';
+
+const BUSINESS_TIMEZONE = 'Asia/Kolkata';
 
 @Injectable()
 export class RentalService {
+  private readonly logger = new Logger(RentalService.name);
+
   constructor(
     private readonly db: DatabaseService,
     private readonly audit: AuditService,
     private readonly notify: NotificationsService,
     private readonly comms: CommunicationsService,
   ) {}
+
+  private isManagementStaff(user: AuthUser): boolean {
+    return user.roles.includes('SUPER_ADMIN') || user.roles.includes('ADMIN');
+  }
+
+  private canAdminOverrideApplication(user: AuthUser): boolean {
+    return (
+      this.isManagementStaff(user) &&
+      (user.roles.includes('SUPER_ADMIN') ||
+        user.permissions.includes('application.decide') ||
+        user.permissions.includes('user.manage'))
+    );
+  }
+
+  private todayInBusinessTz(): string {
+    return new Intl.DateTimeFormat('en-CA', { timeZone: BUSINESS_TIMEZONE }).format(new Date());
+  }
+
+  private normalizeDateOnly(value?: string | Date | null): string | null {
+    if (value === undefined || value === null || value === '') return null;
+    if (value instanceof Date) {
+      if (Number.isNaN(value.getTime())) {
+        throw new BadRequestException('Invalid move-in date.');
+      }
+      return new Intl.DateTimeFormat('en-CA', { timeZone: BUSINESS_TIMEZONE }).format(value);
+    }
+    const raw = String(value).trim();
+    if (!raw) return null;
+    const match = raw.match(/^(\d{4}-\d{2}-\d{2})/);
+    if (!match) {
+      throw new BadRequestException('Invalid move-in date format. Expected YYYY-MM-DD.');
+    }
+    const [y, m, d] = match[1].split('-').map(Number);
+    const check = new Date(Date.UTC(y, m - 1, d));
+    if (
+      Number.isNaN(check.getTime()) ||
+      check.getUTCFullYear() !== y ||
+      check.getUTCMonth() !== m - 1 ||
+      check.getUTCDate() !== d
+    ) {
+      throw new BadRequestException('Invalid move-in date.');
+    }
+    return match[1];
+  }
+
+  private assertFutureOrTodayMoveInDate(value?: string | Date | null, required = false): string | null {
+    const normalized = this.normalizeDateOnly(value);
+    if (!normalized) {
+      if (required) {
+        throw new BadRequestException('A valid future move-in date is required before accepting this application.');
+      }
+      return null;
+    }
+    const today = this.todayInBusinessTz();
+    if (normalized < today) {
+      throw new BadRequestException(
+        `Move-in date (${normalized}) is in the past (current business date: ${today} IST). Please update the move-in date before proceeding.`,
+      );
+    }
+    return normalized;
+  }
+
+  private async notifySafe(fn: () => Promise<void>, context: string): Promise<void> {
+    try {
+      await fn();
+    } catch (err: any) {
+      this.logger.warn(`Non-fatal notification failure (${context}): ${err?.message ?? err}`);
+    }
+  }
+
+  private async notifyOpsAndLegalStaff(
+    eventCode: string,
+    input: { title: string; body: string; actionUrl: string; severity?: 'INFO' | 'ACTION' | 'WARNING' | 'CRITICAL' },
+    excludeUserId?: number,
+  ): Promise<void> {
+    await this.notifySafe(async () => {
+      const staffRows = await this.db.query<{ id: number }>(
+        `SELECT DISTINCT u.id
+           FROM users u
+           JOIN user_roles ur ON ur.user_id = u.id
+           JOIN roles r ON r.id = ur.role_id
+          WHERE r.code IN ('SUPER_ADMIN', 'ADMIN', 'LEGAL_TEAM')
+            AND u.status = 'ACTIVE'`,
+      );
+      const recipients = staffRows
+        .map((r) => Number(r.id))
+        .filter((id) => Number.isFinite(id) && id > 0 && id !== excludeUserId);
+      if (recipients.length > 0) {
+        await this.notify.sendMany(recipients, eventCode, input);
+      }
+    }, `ops/legal staff notification (${eventCode})`);
+  }
 
   private assertContactVerifiedUser(user: AuthUser): void {
     if (user.emailVerified === false && user.phoneVerified === false) {
@@ -226,6 +323,8 @@ export class RentalService {
       throw new BadRequestException('Finish identity verification before applying. It takes about 5 minutes.');
     }
 
+    const moveInDate = this.assertFutureOrTodayMoveInDate(dto.moveInDate, false);
+
     const existing = await this.db.one<any>(
       'SELECT id, status FROM applications WHERE property_id = ? AND tenant_user_id = ?',
       [dto.propertyId, user.id],
@@ -239,33 +338,48 @@ export class RentalService {
       enquiry_id: dto.enquiryId ?? null,
       occupants: dto.occupants ?? null,
       household_type: dto.householdType ?? null,
-      move_in_date: dto.moveInDate ? dto.moveInDate.split('T')[0] : null,
+      move_in_date: moveInDate,
       tenure_months: dto.tenureMonths ?? null,
       offered_rent: dto.offeredRent ?? property.rent_amount,
       offered_deposit: dto.offeredDeposit ?? property.security_deposit,
       message: dto.message ?? null,
     });
 
-    await this.notify.send(property.listed_by_user_id, 'APPLICATION_SUBMITTED', {
-      title: 'New application',
-      body: `${user.fullName} applied for ${property.title}.`,
-      actionUrl: '/dashboard/applications',
-      severity: 'ACTION',
-    });
+    await this.notifySafe(
+      () =>
+        this.notify.send(property.listed_by_user_id, 'APPLICATION_SUBMITTED', {
+          title: 'New application',
+          body: `${user.fullName} applied for ${property.title}.`,
+          actionUrl: `/dashboard/applications?applicationId=${id}`,
+          severity: 'ACTION',
+        }),
+      `application #${id} submitted notification`,
+    );
     await this.audit.record({ actor: user, action: 'application.submitted', objectType: 'application', objectId: id, req });
     return { id, status: 'SUBMITTED' };
   }
 
   async myApplications(user: AuthUser) {
     return this.db.query(
-      `SELECT a.id, a.public_id, a.status, a.move_in_date, a.tenure_months, a.offered_rent,
-              a.created_at, a.decision_note,
-              p.id AS property_id, p.slug, p.title, p.locality, p.city, p.rent_amount,
+      `SELECT a.id, a.public_id, a.status, a.occupants, a.household_type,
+              a.move_in_date, a.tenure_months, a.offered_rent, a.offered_deposit, a.message,
+              a.enquiry_id, a.created_at, a.updated_at, a.decided_at, a.decision_note,
+              p.id AS property_id, p.slug, p.slug AS property_slug,
+              p.title, p.title AS property_title, p.locality, p.city, p.rent_amount,
+              lister.full_name AS lister_name,
+              (SELECT k.status FROM kyc_records k WHERE k.user_id = a.tenant_user_id ORDER BY k.id DESC LIMIT 1) AS tenant_kyc_status,
               (SELECT pi.storage_key FROM property_images pi WHERE pi.property_id = p.id
                 ORDER BY pi.is_cover DESC LIMIT 1) AS cover_key,
+              (SELECT pv.id FROM property_visits pv
+                WHERE pv.property_id = a.property_id AND pv.customer_user_id = a.tenant_user_id
+                ORDER BY pv.id DESC LIMIT 1) AS visit_id,
+              (SELECT pv.status FROM property_visits pv
+                WHERE pv.property_id = a.property_id AND pv.customer_user_id = a.tenant_user_id
+                ORDER BY pv.id DESC LIMIT 1) AS visit_status,
               t.id AS tenancy_id, t.stage AS tenancy_stage
          FROM applications a
          JOIN properties p ON p.id = a.property_id
+         JOIN users lister ON lister.id = p.listed_by_user_id
          LEFT JOIN tenancies t ON t.application_id = a.id
         WHERE a.tenant_user_id = ?
         ORDER BY a.created_at DESC`,
@@ -282,19 +396,203 @@ export class RentalService {
     }
     return this.db.query(
       `SELECT a.id, a.public_id, a.status, a.occupants, a.household_type, a.move_in_date,
-              a.tenure_months, a.offered_rent, a.offered_deposit, a.message, a.created_at,
-              p.id AS property_id, p.title AS property_title, p.locality, p.city, p.rent_amount,
+              a.tenure_months, a.offered_rent, a.offered_deposit, a.message, a.enquiry_id,
+              a.created_at, a.updated_at, a.decided_at, a.decision_note,
+              p.id AS property_id, p.slug AS property_slug, p.title AS property_title,
+              p.locality, p.city, p.rent_amount, p.listed_by_role, p.owner_id,
               u.full_name AS tenant_name, u.public_id AS tenant_public_id,
               tp.occupation, tp.employer,
-              (SELECT k.status FROM kyc_records k WHERE k.user_id = u.id ORDER BY k.id DESC LIMIT 1) AS tenant_kyc
+              (SELECT k.status FROM kyc_records k WHERE k.user_id = u.id ORDER BY k.id DESC LIMIT 1) AS tenant_kyc,
+              (SELECT k.status FROM kyc_records k WHERE k.user_id = u.id ORDER BY k.id DESC LIMIT 1) AS tenant_kyc_status,
+              (SELECT pv.id FROM property_visits pv
+                WHERE pv.property_id = a.property_id AND pv.customer_user_id = a.tenant_user_id
+                ORDER BY pv.id DESC LIMIT 1) AS visit_id,
+              (SELECT pv.status FROM property_visits pv
+                WHERE pv.property_id = a.property_id AND pv.customer_user_id = a.tenant_user_id
+                ORDER BY pv.id DESC LIMIT 1) AS visit_status,
+              t.id AS tenancy_id, t.stage AS tenancy_stage
          FROM applications a
          JOIN properties p ON p.id = a.property_id
          JOIN users u ON u.id = a.tenant_user_id
          LEFT JOIN user_profiles tp ON tp.user_id = u.id
+         LEFT JOIN tenancies t ON t.application_id = a.id
         WHERE ${where.join(' AND ')}
         ORDER BY a.created_at DESC`,
       params,
     );
+  }
+
+  async adminListApplications(
+    user: AuthUser,
+    filters?: { status?: string; propertyId?: number; applicationId?: number; q?: string },
+  ) {
+    if (!this.isManagementStaff(user)) {
+      throw new ForbiddenException('Only Odibrick Management can access platform-wide applications.');
+    }
+
+    const where: string[] = ['p.deleted_at IS NULL'];
+    const params: unknown[] = [];
+
+    if (filters?.status && filters.status !== 'ALL') {
+      where.push('a.status = ?');
+      params.push(filters.status);
+    }
+    if (filters?.propertyId) {
+      where.push('a.property_id = ?');
+      params.push(filters.propertyId);
+    }
+    if (filters?.applicationId) {
+      where.push('a.id = ?');
+      params.push(filters.applicationId);
+    }
+    if (filters?.q?.trim()) {
+      const like = `%${filters.q.trim()}%`;
+      where.push('(p.title LIKE ? OR ten.full_name LIKE ? OR lister.full_name LIKE ? OR a.public_id LIKE ?)');
+      params.push(like, like, like, like);
+    }
+
+    return this.db.query(
+      `SELECT a.id, a.public_id, a.status, a.occupants, a.household_type, a.move_in_date,
+              a.tenure_months, a.offered_rent, a.offered_deposit, a.message, a.enquiry_id,
+              a.created_at, a.updated_at, a.decided_by, a.decided_at, a.decision_note,
+              p.id AS property_id, p.slug AS property_slug, p.title AS property_title,
+              p.locality, p.city, p.rent_amount, p.listed_by_role, p.owner_id,
+              p.listed_by_user_id AS lister_user_id, lister.full_name AS lister_name,
+              ow.user_id AS owner_user_id, owner_u.full_name AS owner_name,
+              ten.id AS tenant_user_id, ten.full_name AS tenant_name, ten.public_id AS tenant_public_id,
+              (SELECT k.status FROM kyc_records k WHERE k.user_id = ten.id ORDER BY k.id DESC LIMIT 1) AS tenant_kyc,
+              (SELECT k.status FROM kyc_records k WHERE k.user_id = ten.id ORDER BY k.id DESC LIMIT 1) AS tenant_kyc_status,
+              (SELECT pv.id FROM property_visits pv
+                WHERE pv.property_id = a.property_id AND pv.customer_user_id = a.tenant_user_id
+                ORDER BY pv.id DESC LIMIT 1) AS visit_id,
+              (SELECT pv.status FROM property_visits pv
+                WHERE pv.property_id = a.property_id AND pv.customer_user_id = a.tenant_user_id
+                ORDER BY pv.id DESC LIMIT 1) AS visit_status,
+              t.id AS tenancy_id, t.stage AS tenancy_stage,
+              lc.id AS legal_case_id, lc.case_number AS legal_case_number, lc.status AS legal_case_status
+         FROM applications a
+         JOIN properties p ON p.id = a.property_id
+         JOIN users ten ON ten.id = a.tenant_user_id
+         JOIN users lister ON lister.id = p.listed_by_user_id
+         LEFT JOIN owners ow ON ow.id = p.owner_id
+         LEFT JOIN users owner_u ON owner_u.id = ow.user_id
+         LEFT JOIN tenancies t ON t.application_id = a.id
+         LEFT JOIN legal_cases lc ON lc.tenancy_id = t.id AND lc.case_type = 'NEW_AGREEMENT'
+        WHERE ${where.join(' AND ')}
+        ORDER BY a.created_at DESC`,
+      params,
+    );
+  }
+
+  async updateApplication(user: AuthUser, applicationId: number, dto: UpdateApplicationDto, req?: Request) {
+    this.assertContactVerifiedUser(user);
+    const app = await this.db.one<any>(
+      `SELECT a.*, p.title AS property_title, p.listed_by_user_id
+         FROM applications a
+         JOIN properties p ON p.id = a.property_id
+        WHERE a.id = ?`,
+      [applicationId],
+    );
+    if (!app) throw new NotFoundException('Application not found.');
+    if (app.tenant_user_id !== user.id) {
+      throw new ForbiddenException('You can only edit your own rental application.');
+    }
+    if (!['SUBMITTED', 'UNDER_REVIEW', 'SHORTLISTED'].includes(app.status)) {
+      throw new BadRequestException(`Cannot edit an application that is already ${app.status.toLowerCase()}.`);
+    }
+
+    const patch: Record<string, unknown> = {};
+    if (dto.moveInDate !== undefined) {
+      patch.move_in_date = this.assertFutureOrTodayMoveInDate(dto.moveInDate, true);
+    }
+    if (dto.occupants !== undefined) patch.occupants = dto.occupants;
+    if (dto.householdType !== undefined) patch.household_type = dto.householdType;
+    if (dto.tenureMonths !== undefined) patch.tenure_months = dto.tenureMonths;
+    if (dto.offeredRent !== undefined) patch.offered_rent = dto.offeredRent;
+    if (dto.offeredDeposit !== undefined) patch.offered_deposit = dto.offeredDeposit;
+    if (dto.message !== undefined) patch.message = dto.message.trim() || null;
+
+    if (Object.keys(patch).length === 0) {
+      throw new BadRequestException('Provide at least one application field to update.');
+    }
+
+    await this.db.update('applications', applicationId, patch);
+
+    await this.audit.record({
+      actor: user,
+      action: 'application.updated',
+      objectType: 'application',
+      objectId: applicationId,
+      metadata: { updatedFields: Object.keys(patch), previousStatus: app.status },
+      req,
+    });
+
+    await this.notifySafe(
+      () =>
+        this.notify.send(app.listed_by_user_id, 'APPLICATION_UPDATED', {
+          title: 'Application updated',
+          body: `${user.fullName} updated their application details for ${app.property_title}.`,
+          actionUrl: `/dashboard/applications?applicationId=${applicationId}`,
+          severity: 'INFO',
+        }),
+      `application #${applicationId} updated notification`,
+    );
+
+    return { id: applicationId, status: app.status, updated: patch };
+  }
+
+  async withdrawApplication(user: AuthUser, applicationId: number, dto?: WithdrawApplicationDto, req?: Request) {
+    this.assertContactVerifiedUser(user);
+    const app = await this.db.one<any>(
+      `SELECT a.*, p.title AS property_title, p.listed_by_user_id
+         FROM applications a
+         JOIN properties p ON p.id = a.property_id
+        WHERE a.id = ?`,
+      [applicationId],
+    );
+    if (!app) throw new NotFoundException('Application not found.');
+    if (app.tenant_user_id !== user.id) {
+      throw new ForbiddenException('You can only withdraw your own rental application.');
+    }
+    if (app.status === 'WITHDRAWN') {
+      return { id: applicationId, status: 'WITHDRAWN', alreadyWithdrawn: true };
+    }
+    if (!['SUBMITTED', 'UNDER_REVIEW', 'SHORTLISTED'].includes(app.status)) {
+      throw new BadRequestException(`Cannot withdraw an application that is already ${app.status.toLowerCase()}.`);
+    }
+
+    const note = dto?.reason?.trim() ? `Withdrawn by applicant: ${dto.reason.trim()}`.slice(0, 500) : 'Withdrawn by applicant.';
+    const res = await this.db.execute(
+      `UPDATE applications
+          SET status = 'WITHDRAWN', decided_by = ?, decided_at = NOW(), decision_note = ?
+        WHERE id = ? AND status IN ('SUBMITTED', 'UNDER_REVIEW', 'SHORTLISTED')`,
+      [user.id, note, applicationId],
+    );
+    if (!res.affectedRows) {
+      throw new ConflictException('This application can no longer be withdrawn.');
+    }
+
+    await this.audit.record({
+      actor: user,
+      action: 'application.withdrawn',
+      objectType: 'application',
+      objectId: applicationId,
+      metadata: { previousStatus: app.status, reason: dto?.reason?.trim() ?? null },
+      req,
+    });
+
+    await this.notifySafe(
+      () =>
+        this.notify.send(app.listed_by_user_id, 'APPLICATION_WITHDRAWN', {
+          title: 'Application withdrawn',
+          body: `${user.fullName} withdrew their application for ${app.property_title}.`,
+          actionUrl: `/dashboard/applications?applicationId=${applicationId}`,
+          severity: 'INFO',
+        }),
+      `application #${applicationId} withdrawn notification`,
+    );
+
+    return { id: applicationId, status: 'WITHDRAWN' };
   }
 
   /**
@@ -303,35 +601,126 @@ export class RentalService {
    */
   async decide(user: AuthUser, applicationId: number, dto: ApplicationDecisionDto, req?: Request) {
     const application = await this.db.one<any>(
-      `SELECT a.*, p.listed_by_user_id, p.title, p.city, p.state, p.rent_amount, p.security_deposit,
-              p.maintenance_amount, p.lock_in_months, p.notice_period_days, p.owner_id, p.id AS prop_id
-         FROM applications a JOIN properties p ON p.id = a.property_id WHERE a.id = ?`,
+      `SELECT a.*, p.listed_by_user_id, p.listed_by_role, p.status AS property_status,
+              p.title, p.city, p.state, p.rent_amount, p.security_deposit,
+              p.maintenance_amount, p.lock_in_months, p.notice_period_days,
+              p.owner_id, p.agent_id, p.id AS prop_id,
+              ow.user_id AS legal_owner_user_id
+         FROM applications a
+         JOIN properties p ON p.id = a.property_id
+         LEFT JOIN owners ow ON ow.id = p.owner_id
+        WHERE a.id = ?`,
       [applicationId],
     );
     if (!application) throw new NotFoundException('Application not found.');
-    if (application.listed_by_user_id !== user.id && !user.permissions.includes('application.decide')) {
-      throw new ForbiddenException('Only the lister can decide on this application.');
+
+    const isLister = application.listed_by_user_id === user.id;
+    const isStaffOverride = this.canAdminOverrideApplication(user);
+    if (!isLister && !isStaffOverride) {
+      throw new ForbiddenException('Only the listing owner/agent or authorized Odibrick staff can decide on this application.');
     }
     if (application.status !== 'SUBMITTED' && application.status !== 'UNDER_REVIEW' && application.status !== 'SHORTLISTED') {
       throw new BadRequestException('This application has already been decided.');
     }
 
+    const decisionNote = dto.note?.trim() || null;
+
     if (dto.decision === 'REJECT') {
-      await this.db.update('applications', applicationId, {
-        status: 'REJECTED', decided_by: user.id, decided_at: new Date(), decision_note: dto.note ?? null,
+      const updateRes = await this.db.execute(
+        `UPDATE applications
+            SET status = 'REJECTED', decided_by = ?, decided_at = NOW(), decision_note = ?
+          WHERE id = ? AND status IN ('SUBMITTED', 'UNDER_REVIEW', 'SHORTLISTED')`,
+        [user.id, decisionNote, applicationId],
+      );
+      if (!updateRes.affectedRows) {
+        throw new ConflictException('This application has already been decided.');
+      }
+      await this.audit.record({
+        actor: user,
+        action: 'application.rejected',
+        objectType: 'application',
+        objectId: applicationId,
+        metadata: { previousStatus: application.status, note: decisionNote },
+        req,
       });
-      await this.notify.send(application.tenant_user_id, 'APPLICATION_ACCEPTED', {
-        title: 'Application update',
-        body: `The owner could not proceed with your application for ${application.title}.`,
-        actionUrl: '/dashboard/applications',
-      });
-      await this.audit.record({ actor: user, action: 'application.rejected', objectType: 'application', objectId: applicationId, req });
+      await this.notifySafe(
+        () =>
+          this.notify.send(application.tenant_user_id, 'APPLICATION_REJECTED', {
+            title: 'Application declined',
+            body: decisionNote
+              ? `Your application for ${application.title} was not accepted. Note: ${decisionNote}`
+              : `The lister could not proceed with your application for ${application.title}.`,
+            actionUrl: `/dashboard/applications?applicationId=${applicationId}`,
+            severity: 'INFO',
+          }),
+        `application #${applicationId} rejected notification`,
+      );
       return { status: 'REJECTED' };
     }
 
     if (dto.decision === 'SHORTLIST') {
-      await this.db.update('applications', applicationId, { status: 'SHORTLISTED' });
+      if (application.status === 'SHORTLISTED') {
+        return { status: 'SHORTLISTED', alreadyShortlisted: true };
+      }
+      const updateRes = await this.db.execute(
+        `UPDATE applications
+            SET status = 'SHORTLISTED', decision_note = COALESCE(?, decision_note)
+          WHERE id = ? AND status IN ('SUBMITTED', 'UNDER_REVIEW')`,
+        [decisionNote, applicationId],
+      );
+      if (!updateRes.affectedRows) {
+        throw new ConflictException('This application has already been decided.');
+      }
+      await this.audit.record({
+        actor: user,
+        action: 'application.shortlisted',
+        objectType: 'application',
+        objectId: applicationId,
+        metadata: { previousStatus: application.status, note: decisionNote },
+        req,
+      });
+      await this.notifySafe(
+        () =>
+          this.notify.send(application.tenant_user_id, 'APPLICATION_SHORTLISTED', {
+            title: 'Application shortlisted',
+            body: `Your application for ${application.title} has been shortlisted.`,
+            actionUrl: `/dashboard/applications?applicationId=${applicationId}`,
+            severity: 'INFO',
+          }),
+        `application #${applicationId} shortlisted notification`,
+      );
       return { status: 'SHORTLISTED' };
+    }
+
+    // ---- ACCEPT safeguards ----
+    // 1. Validate move-in date in business timezone (must not be missing or in the past)
+    const validatedMoveInDate = this.assertFutureOrTodayMoveInDate(application.move_in_date, true);
+
+    // 2. Recheck tenant KYC before ACCEPT
+    const tenantKyc = await this.db.one<any>(
+      'SELECT status FROM kyc_records WHERE user_id = ? ORDER BY id DESC LIMIT 1',
+      [application.tenant_user_id],
+    );
+    if (!tenantKyc || tenantKyc.status !== 'VERIFIED') {
+      throw new BadRequestException(
+        'Tenant identity verification (KYC) must be VERIFIED before accepting this application.',
+      );
+    }
+
+    // 3. Verify legally correct landlord/owner identity (never blindly equate listing agent with property owner)
+    let tenancyOwnerUserId: number;
+    let managedByAgentId: number | null = null;
+    if (application.listed_by_role === 'AGENT') {
+      if (!application.legal_owner_user_id) {
+        throw new BadRequestException(
+          'Cannot accept application for an agent-listed property until a verified property owner is linked to the listing.',
+        );
+      }
+      tenancyOwnerUserId = Number(application.legal_owner_user_id);
+      managedByAgentId = application.agent_id ? Number(application.agent_id) : null;
+    } else {
+      tenancyOwnerUserId = Number(application.legal_owner_user_id ?? application.listed_by_user_id);
+      managedByAgentId = application.agent_id ? Number(application.agent_id) : null;
     }
 
     const result = await this.db.transaction(async (conn) => {
@@ -342,6 +731,11 @@ export class RentalService {
       );
       if (!propRows.length) {
         throw new NotFoundException('Property not found.');
+      }
+      if (propRows[0].status !== 'ACTIVE') {
+        throw new ConflictException(
+          `Property is not currently available for acceptance (status: ${propRows[0].status}).`,
+        );
       }
 
       // 2. Lock and re-verify the application row
@@ -367,31 +761,32 @@ export class RentalService {
       await conn.execute(
         `UPDATE applications SET status = 'ACCEPTED', decided_by = ?, decided_at = NOW(), decision_note = ?
           WHERE id = ?`,
-        [user.id, dto.note ?? null, applicationId],
+        [user.id, decisionNote, applicationId],
       );
       await conn.execute(
-        `UPDATE applications SET status = 'REJECTED', decision_note = 'Another applicant was selected.'
+        `UPDATE applications SET status = 'REJECTED', decided_by = ?, decided_at = NOW(), decision_note = 'Another applicant was selected.'
           WHERE property_id = ? AND id <> ? AND status IN ('SUBMITTED','UNDER_REVIEW','SHORTLISTED')`,
-        [application.property_id, applicationId],
+        [user.id, application.property_id, applicationId],
       );
 
       const tenancyPublicId = newPublicId();
       const [tenancyRes]: any = await conn.execute(
         `INSERT INTO tenancies (public_id, property_id, application_id, owner_user_id, tenant_user_id,
-           stage, service_plan, rent_amount, deposit_amount, maintenance_amount, start_date,
+           managed_by_agent_id, stage, service_plan, rent_amount, deposit_amount, maintenance_amount, start_date,
            lock_in_months, notice_period_days)
-         VALUES (?, ?, ?, ?, ?, 'LEGAL_REVIEW', ?, ?, ?, ?, ?, ?, ?)`,
+         VALUES (?, ?, ?, ?, ?, ?, 'LEGAL_REVIEW', ?, ?, ?, ?, ?, ?, ?)`,
         [
           tenancyPublicId,
           application.property_id,
           applicationId,
-          application.listed_by_user_id,
+          tenancyOwnerUserId,
           application.tenant_user_id,
+          managedByAgentId,
           dto.servicePlan ?? 'STANDARD',
           application.offered_rent ?? application.rent_amount,
           application.offered_deposit ?? application.security_deposit ?? 0,
           application.maintenance_amount,
-          application.move_in_date,
+          validatedMoveInDate,
           application.lock_in_months,
           application.notice_period_days,
         ],
@@ -412,19 +807,40 @@ export class RentalService {
          VALUES (?, ?, 'TENANT_SELECTED', 'Tenant selected', ?, ?)`,
         [application.property_id, tenancyId, `Application ${application.public_id} accepted`, user.id],
       );
-      return { tenancyId, caseNumber };
+      return { tenancyId, caseNumber, ownerUserId: tenancyOwnerUserId, managedByAgentId };
     });
 
-    await this.notify.send(application.tenant_user_id, 'APPLICATION_ACCEPTED', {
-      title: 'Application accepted',
-      body: `You have been selected for ${application.title}. Legal review starts next.`,
-      actionUrl: '/dashboard/tenancy',
-      severity: 'ACTION',
-    });
     await this.audit.record({
-      actor: user, action: 'application.accepted', objectType: 'application', objectId: applicationId,
-      metadata: result, req,
+      actor: user,
+      action: 'application.accepted',
+      objectType: 'application',
+      objectId: applicationId,
+      metadata: { ...result, note: decisionNote },
+      req,
     });
+
+    await this.notifySafe(
+      () =>
+        this.notify.send(application.tenant_user_id, 'APPLICATION_ACCEPTED', {
+          title: 'Application accepted',
+          body: `You have been selected for ${application.title}. Legal review (${result.caseNumber}) starts next.`,
+          actionUrl: `/dashboard/tenancy/${result.tenancyId}`,
+          severity: 'ACTION',
+        }),
+      `application #${applicationId} accepted tenant notification`,
+    );
+
+    await this.notifyOpsAndLegalStaff(
+      'LEGAL_CASE_OPENED',
+      {
+        title: `New legal case ${result.caseNumber}`,
+        body: `Application #${applicationId} for ${application.title} was accepted. Tenancy #${result.tenancyId} is queued for legal review.`,
+        actionUrl: `/dashboard/applications?applicationId=${applicationId}`,
+        severity: 'ACTION',
+      },
+      user.id,
+    );
+
     return { status: 'ACCEPTED', ...result };
   }
 
@@ -1803,7 +2219,7 @@ export class RentalService {
   }
 
   async adminDecideApplication(user: AuthUser, applicationId: number, dto: AdminApplicationDecideDto, req?: Request) {
-    if (!user.permissions.includes('application.decide') && !user.permissions.includes('user.manage')) {
+    if (!this.canAdminOverrideApplication(user)) {
       throw new ForbiddenException('You do not have administrative authority to decide applications.');
     }
     const app = await this.db.one<any>(
@@ -1818,18 +2234,16 @@ export class RentalService {
     }
 
     const newStatus = dto.action === 'CANCEL' ? 'WITHDRAWN' : 'REJECTED';
-    await this.db.update('applications', applicationId, {
-      status: newStatus,
-      decision_note: `[Management Intervention] ${dto.reason}`.slice(0, 500),
-      decided_by: user.id,
-      decided_at: new Date(),
-    });
-
-    await this.notify.sendMany([app.tenant_user_id, app.listed_by_user_id], 'INFO', {
-      title: `Application ${newStatus.toLowerCase()} by management`,
-      body: `Application for ${app.property_title} was marked ${newStatus.toLowerCase()} by Odibrick Management. Reason: ${dto.reason}`,
-      actionUrl: `/dashboard/applications`,
-    });
+    const note = `[Management Intervention] ${dto.reason}`.slice(0, 500);
+    const updateRes = await this.db.execute(
+      `UPDATE applications
+          SET status = ?, decision_note = ?, decided_by = ?, decided_at = NOW()
+        WHERE id = ? AND status IN ('SUBMITTED', 'UNDER_REVIEW', 'SHORTLISTED')`,
+      [newStatus, note, user.id, applicationId],
+    );
+    if (!updateRes.affectedRows) {
+      throw new ConflictException('Application has already been decided.');
+    }
 
     await this.audit.record({
       actor: user,
@@ -1839,6 +2253,16 @@ export class RentalService {
       metadata: { previousStatus: app.status, newStatus, reason: dto.reason },
       req,
     });
+
+    await this.notifySafe(
+      () =>
+        this.notify.sendMany([app.tenant_user_id, app.listed_by_user_id], newStatus === 'REJECTED' ? 'APPLICATION_REJECTED' : 'APPLICATION_WITHDRAWN', {
+          title: `Application ${newStatus.toLowerCase()} by management`,
+          body: `Application for ${app.property_title} was marked ${newStatus.toLowerCase()} by Odibrick Management. Reason: ${dto.reason}`,
+          actionUrl: `/dashboard/applications?applicationId=${applicationId}`,
+        }),
+      `admin decide application #${applicationId} notification`,
+    );
 
     return { id: applicationId, status: newStatus, reason: dto.reason };
   }

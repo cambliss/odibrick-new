@@ -38,6 +38,20 @@ export class ApplicationDecisionDto {
   @IsOptional() @IsIn(['STANDARD','PROTECTED','MANAGED']) servicePlan?: string;
 }
 
+export class UpdateApplicationDto {
+  @IsOptional() @Type(() => Number) @IsInt() @Min(1) occupants?: number;
+  @IsOptional() @IsIn(['FAMILY','BACHELOR','COUPLE','COMPANY_LEASE','STUDENT']) householdType?: string;
+  @IsOptional() @IsDateString() moveInDate?: string;
+  @IsOptional() @Type(() => Number) @IsInt() @Min(1) tenureMonths?: number;
+  @IsOptional() @Type(() => Number) @IsNumber() @Min(1) offeredRent?: number;
+  @IsOptional() @Type(() => Number) @IsNumber() @Min(0) offeredDeposit?: number;
+  @IsOptional() @IsString() @MaxLength(1000) message?: string;
+}
+
+export class WithdrawApplicationDto {
+  @IsOptional() @IsString() @MaxLength(500) reason?: string;
+}
+
 export class ProposeRenewalDto {
   @IsOptional() @Type(() => Number) @IsNumber() @Min(1) proposedRent?: number;
   @IsOptional() @IsDateString() proposedStartDate?: string;

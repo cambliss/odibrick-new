@@ -21,7 +21,7 @@ export function ApplicationDecision({
 }) {
   const router = useRouter();
   const [confirming, setConfirming] = useState<'ACCEPT' | 'REJECT' | null>(null);
-  const [reason, setReason] = useState('');
+  const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -41,10 +41,11 @@ export function ApplicationDecision({
     try {
       await api(`/applications/${applicationId}/decision`, {
         method: 'POST',
-        body: JSON.stringify({ decision, reason: reason || undefined }),
+        body: JSON.stringify({ decision, note: note.trim() || undefined }),
       });
       router.refresh();
       setConfirming(null);
+      setNote('');
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Could not record the decision.');
     } finally {
@@ -57,8 +58,8 @@ export function ApplicationDecision({
       <div className="w-full max-w-sm rounded-card border border-seal/30 bg-seal-soft/50 p-4">
         <p className="font-medium">Accept this application?</p>
         <p className="mt-1.5 text-[14px] text-muted">
-          This creates the tenancy, opens a legal case for the agreement and pauses the listing so no one
-          else applies. The other applicants are not rejected automatically.
+          This creates the tenancy, opens a legal case for the agreement, pauses the listing, and
+          automatically rejects all other pending applications for this property.
         </p>
         {error ? <div className="mt-3">{<ErrorNote>{error}</ErrorNote>}</div> : null}
         <div className="mt-4 flex gap-2">
@@ -76,15 +77,15 @@ export function ApplicationDecision({
   if (confirming === 'REJECT') {
     return (
       <div className="w-full max-w-sm rounded-card border border-line p-4">
-        <label className="label" htmlFor={`reason-${applicationId}`}>
+        <label className="label" htmlFor={`note-${applicationId}`}>
           Reason (shared with the applicant)
         </label>
         <textarea
-          id={`reason-${applicationId}`}
+          id={`note-${applicationId}`}
           rows={2}
           className="field"
-          value={reason}
-          onChange={(event) => setReason(event.target.value)}
+          value={note}
+          onChange={(event) => setNote(event.target.value)}
           placeholder="Already committed to another applicant."
         />
         {error ? <div className="mt-3">{<ErrorNote>{error}</ErrorNote>}</div> : null}
