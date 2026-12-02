@@ -5,19 +5,21 @@ import {
   Injectable,
   Logger,
   NotFoundException,
+  Optional,
   UnauthorizedException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
-import * as argon2 from 'argon2';
 import { createHash, randomInt, randomUUID } from 'crypto';
 import { Request } from 'express';
 import { DatabaseService } from '../../common/database/database.service';
 import { AuditService } from '../../common/audit/audit.service';
 import { createHmac } from 'crypto';
 import { AccessTokenPayload, AuthUser, OtpChannel, RoleCode, STAFF_ROLES } from '../../common/auth/auth.types';
+import { PartnerOnboardingAuthService } from '../../common/auth/partner-onboarding-auth.service';
 import { newPublicId } from '../../common/util/ids';
 import { decryptField, encryptField, randomToken, safeEqual, sha256 } from '../../common/util/crypto';
+import { hashPasswordWithPepper, verifyPasswordWithPepper } from '../../common/util/password';
 import { GoogleAuthDto, LoginDto, RegisterDto, SendOtpDto, VerifyOtpDto } from './auth.dto';
 
 const SELF_SERVICE_ROLES: RoleCode[] = ['TENANT', 'OWNER', 'AGENT', 'BUILDER'];
@@ -48,6 +50,7 @@ export class AuthService {
     private readonly jwt: JwtService,
     private readonly config: ConfigService,
     private readonly audit: AuditService,
+    @Optional() private readonly partnerAuth?: PartnerOnboardingAuthService,
   ) {}
 
   // ------------------------------------------------------------------ register
@@ -55,6 +58,10 @@ export class AuthService {
     dto: RegisterDto,
     req?: Request,
   ): Promise<{ user: AuthUser; verificationRequired: boolean } & TokenPair> {
+    if (this.partnerAuth?.isPartnerOnboardingMode()) {
+      // Defence in depth: the portal guard already blocks this route.
+      throw new ForbiddenException('Registration is not available.');
+    }
     if (!SELF_SERVICE_ROLES.includes(dto.role)) {
       throw new ForbiddenException('Staff accounts are created by an administrator.');
     }
@@ -145,14 +152,19 @@ export class AuthService {
 
     // Same message for unknown email and wrong password: no account enumeration.
     const genericFailure = new UnauthorizedException('Email or password is incorrect.');
+    // Restricted partner portal (Phase 8C): every refusal is the same generic failure so
+    // account existence, status, lockout and role information are never revealed.
+    const partnerPortal = this.partnerAuth?.isPartnerOnboardingMode() === true;
     if (!row) throw genericFailure;
 
     if (row.locked_until && new Date(row.locked_until) > new Date()) {
+      if (partnerPortal) throw genericFailure;
       throw new UnauthorizedException(
         `Too many attempts. Try again after ${new Date(row.locked_until).toLocaleTimeString('en-IN')}.`,
       );
     }
     if (row.status === 'SUSPENDED' || row.status === 'DISABLED') {
+      if (partnerPortal) throw genericFailure;
       throw new ForbiddenException('This account is not active. Contact Odibrick support.');
     }
 
@@ -173,16 +185,46 @@ export class AuthService {
       throw genericFailure;
     }
 
-    await this.db.execute(
-      `UPDATE users SET failed_attempts = 0, locked_until = NULL, last_login_at = NOW(), last_login_ip = ?
-         WHERE id = ?`,
-      [this.ipOf(req), row.id],
-    );
+    // Acquire row lock on `users` inside a transaction AFTER Argon2id verification so
+    // concurrent password resets, suspensions, or grant revocations cannot race with login.
+    const { user, tokens } = await this.db.transaction(async (conn) => {
+      const [lockedRows] = await conn.query<any[]>(
+        `SELECT id, status, password_hash, session_version
+           FROM users
+          WHERE id = ? AND deleted_at IS NULL
+          FOR UPDATE`,
+        [row.id],
+      );
+      const locked = lockedRows?.[0];
+      if (!locked || locked.status !== 'ACTIVE' || locked.password_hash !== row.password_hash) {
+        throw genericFailure;
+      }
 
-    const user = await this.loadAuthUser(row.id);
+      if (partnerPortal) {
+        const eligible = await this.isPartnerEligibleOnConn(conn, row.id);
+        if (!eligible) {
+          await this.audit.record({
+            action: 'auth.partner_portal_denied', objectType: 'user', objectId: row.id, result: 'DENIED', req,
+          });
+          throw genericFailure;
+        }
+      }
+
+      await conn.execute(
+        `UPDATE users SET failed_attempts = 0, locked_until = NULL, last_login_at = NOW(), last_login_ip = ?
+           WHERE id = ?`,
+        [this.ipOf(req), row.id],
+      );
+
+      const loadedUser = await this.loadAuthUser(row.id, conn);
+      loadedUser.sessionVersion = Number(locked.session_version ?? 1);
+      const issued = await this.issueTokens(loadedUser, req, undefined, conn);
+      return { user: loadedUser, tokens: issued };
+    });
+
     await this.audit.record({ actor: user, action: 'auth.login', objectType: 'user', objectId: row.id, req });
-    const tokens = await this.issueTokens(user, req);
-    return { user, verificationRequired: !user.contactVerified, ...tokens };
+    const bypassContactRedirect = user.partnerOnboarding?.canBypassContactOtpForListing === true;
+    return { user, verificationRequired: !user.contactVerified && !bypassContactRedirect, ...tokens };
   }
 
   // ------------------------------------------------------------------- refresh
@@ -212,19 +254,158 @@ export class AuthService {
       throw new UnauthorizedException('Session expired. Sign in again.');
     }
 
-    const user = await this.loadAuthUser(stored.user_id);
-    const tokens = await this.issueTokens(user, req, stored.family_id);
-    await this.db.execute(
-      `UPDATE refresh_tokens SET revoked_at = NOW(), replaced_by =
-         (SELECT id FROM (SELECT id FROM refresh_tokens WHERE token_hash = ?) t)
-       WHERE id = ?`,
-      [sha256(tokens.refreshToken), stored.id],
-    );
-    return { user, ...tokens };
+    const partnerPortal = this.partnerAuth?.isPartnerOnboardingMode() === true;
+
+    // Transaction-safe refresh rotation with consistent lock ordering:
+    // lock `users` FIRST, then `refresh_tokens`, matching password-reset/suspend/revoke.
+    return this.db.transaction(async (conn) => {
+      const [userRows] = await conn.query<any[]>(
+        `SELECT id, status, session_version
+           FROM users
+          WHERE id = ? AND deleted_at IS NULL
+          FOR UPDATE`,
+        [stored.user_id],
+      );
+      const lockedUser = userRows?.[0];
+      if (!lockedUser || lockedUser.status !== 'ACTIVE') {
+        await conn.execute(
+          `UPDATE refresh_tokens SET revoked_at = NOW() WHERE family_id = ? AND revoked_at IS NULL`,
+          [stored.family_id],
+        );
+        throw new UnauthorizedException('Session expired. Sign in again.');
+      }
+
+      const [tokenRows] = await conn.query<any[]>(
+        `SELECT id, user_id, family_id, expires_at, revoked_at
+           FROM refresh_tokens
+          WHERE id = ?
+          FOR UPDATE`,
+        [stored.id],
+      );
+      const lockedToken = tokenRows?.[0];
+      if (!lockedToken || lockedToken.revoked_at || new Date(lockedToken.expires_at) < new Date()) {
+        if (lockedToken?.revoked_at) {
+          await conn.execute(
+            `UPDATE refresh_tokens SET revoked_at = NOW() WHERE family_id = ? AND revoked_at IS NULL`,
+            [stored.family_id],
+          );
+        }
+        throw new UnauthorizedException('Session expired. Sign in again.');
+      }
+
+      // Restricted partner portal: a refresh token never outlives the administrator grant.
+      if (partnerPortal) {
+        const eligible = await this.isPartnerEligibleOnConn(conn, stored.user_id);
+        if (!eligible) {
+          await conn.execute(
+            `UPDATE refresh_tokens SET revoked_at = NOW() WHERE family_id = ? AND revoked_at IS NULL`,
+            [stored.family_id],
+          );
+          await this.audit.record({
+            action: 'auth.partner_portal_denied', objectType: 'user', objectId: stored.user_id,
+            result: 'DENIED', metadata: { stage: 'refresh' }, req,
+          });
+          throw new UnauthorizedException('Session expired. Sign in again.');
+        }
+      }
+
+      const user = await this.loadAuthUser(stored.user_id, conn);
+      user.sessionVersion = Number(lockedUser.session_version ?? 1);
+      const tokens = await this.issueTokens(user, req, stored.family_id, conn);
+      await conn.execute(
+        `UPDATE refresh_tokens SET revoked_at = NOW(), replaced_by =
+           (SELECT id FROM (SELECT id FROM refresh_tokens WHERE token_hash = ?) t)
+         WHERE id = ?`,
+        [sha256(tokens.refreshToken), stored.id],
+      );
+      return { user, ...tokens };
+    });
   }
 
   // -------------------------------------------------------------------- logout
   async logout(refreshToken: string | undefined, user?: AuthUser, req?: Request): Promise<void> {
+    const partnerPortal = this.partnerAuth?.isPartnerOnboardingMode() === true;
+
+    if (partnerPortal) {
+      // SEC-8F2-04: Account-wide partner logout using monotonic users.session_version.
+      // Never trusts client-supplied user IDs and never allows a stale, expired, or
+      // already-revoked token to invalidate a newer valid session.
+      const rtHash = refreshToken ? sha256(refreshToken) : null;
+      let candidateUserId: number | null = user?.id ?? null;
+
+      if (!candidateUserId && rtHash) {
+        const storedRt = await this.db.one<{ user_id: number; revoked_at: Date | null; expires_at: Date }>(
+          'SELECT user_id, revoked_at, expires_at FROM refresh_tokens WHERE token_hash = ? LIMIT 1',
+          [rtHash],
+        );
+        if (storedRt && !storedRt.revoked_at && new Date(storedRt.expires_at) >= new Date()) {
+          candidateUserId = Number(storedRt.user_id);
+        }
+      }
+
+      if (!candidateUserId) {
+        return; // Idempotent logout for already logged-out or stale callers.
+      }
+
+      const invalidated = await this.db.transaction(async (conn) => {
+        // Consistent lock ordering: lock `users` FIRST, then `refresh_tokens`.
+        const [userRows] = await conn.query<any[]>(
+          'SELECT id, status, session_version FROM users WHERE id = ? AND deleted_at IS NULL FOR UPDATE',
+          [candidateUserId],
+        );
+        const lockedUser = userRows?.[0];
+        if (!lockedUser) return false;
+
+        let authenticatedCurrentSession =
+          user?.id === Number(lockedUser.id) &&
+          Number.isInteger(user.sessionVersion) &&
+          user.sessionVersion === Number(lockedUser.session_version ?? 1);
+
+        if (!authenticatedCurrentSession && rtHash) {
+          const [rtRows] = await conn.query<any[]>(
+            'SELECT id, user_id, revoked_at, expires_at FROM refresh_tokens WHERE token_hash = ? FOR UPDATE',
+            [rtHash],
+          );
+          const lockedRt = rtRows?.[0];
+          if (
+            lockedRt &&
+            Number(lockedRt.user_id) === Number(lockedUser.id) &&
+            !lockedRt.revoked_at &&
+            new Date(lockedRt.expires_at) >= new Date()
+          ) {
+            authenticatedCurrentSession = true;
+          }
+        }
+
+        if (!authenticatedCurrentSession) {
+          // Stale/revoked token must NEVER invalidate a newer valid session.
+          return false;
+        }
+
+        await conn.execute(
+          'UPDATE users SET session_version = session_version + 1 WHERE id = ?',
+          [lockedUser.id],
+        );
+        await conn.execute(
+          'UPDATE refresh_tokens SET revoked_at = NOW() WHERE user_id = ? AND revoked_at IS NULL',
+          [lockedUser.id],
+        );
+        return true;
+      });
+
+      if (invalidated) {
+        await this.audit.record({
+          actor: user,
+          action: 'auth.logout',
+          objectType: 'user',
+          objectId: candidateUserId,
+          metadata: { partnerPortalAccountWideLogout: true },
+          req,
+        });
+      }
+      return;
+    }
+
     if (refreshToken) {
       await this.db.execute(
         'UPDATE refresh_tokens SET revoked_at = NOW() WHERE token_hash = ? AND revoked_at IS NULL',
@@ -241,11 +422,22 @@ export class AuthService {
     if (!row || !(await this.verifyPassword(row.password_hash, currentPassword))) {
       throw new BadRequestException('Current password is incorrect.');
     }
-    await this.db.update('users', user.id, { password_hash: await this.hashPassword(newPassword) });
-    await this.db.execute(
-      'UPDATE refresh_tokens SET revoked_at = NOW() WHERE user_id = ? AND revoked_at IS NULL',
-      [user.id],
-    );
+    const newHash = await this.hashPassword(newPassword);
+    await this.db.transaction(async (conn) => {
+      await conn.query(`SELECT id FROM users WHERE id = ? AND deleted_at IS NULL FOR UPDATE`, [user.id]);
+      await conn.execute(
+        `UPDATE users
+            SET password_hash = ?,
+                password_changed_at = NOW(),
+                session_version = session_version + 1
+          WHERE id = ?`,
+        [newHash, user.id],
+      );
+      await conn.execute(
+        'UPDATE refresh_tokens SET revoked_at = NOW() WHERE user_id = ? AND revoked_at IS NULL',
+        [user.id],
+      );
+    });
     await this.audit.record({ actor: user, action: 'auth.password_changed', objectType: 'user', objectId: user.id, req });
   }
 
@@ -282,6 +474,9 @@ export class AuthService {
   }
 
   getGoogleConfig(): { enabled: boolean; clientId?: string } {
+    if (this.partnerAuth?.isPartnerOnboardingMode()) {
+      return { enabled: false };
+    }
     const enabled = this.isGoogleConfigured();
     const clientId = (this.config.get<string>('auth.googleClientId') ?? '').trim();
     return {
@@ -291,6 +486,9 @@ export class AuthService {
   }
 
   createGoogleAuthRequest(role?: string, next?: string): { url: string; nonce: string } {
+    if (this.partnerAuth?.isPartnerOnboardingMode()) {
+      throw new ForbiddenException('Google sign-in is not available in the partner portal.');
+    }
     if (!this.isGoogleConfigured()) {
       throw new BadRequestException(
         'Google OAuth is not configured. Please set GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET.',
@@ -381,6 +579,9 @@ export class AuthService {
     cookieNonce?: string,
     req?: Request,
   ): Promise<{ user: AuthUser; verificationRequired: boolean; nextUrl: string } & TokenPair> {
+    if (this.partnerAuth?.isPartnerOnboardingMode()) {
+      throw new ForbiddenException('Google sign-in is not available in the partner portal.');
+    }
     if (!this.isGoogleConfigured()) {
       throw new BadRequestException('Google authentication credentials are not configured on the server.');
     }
@@ -455,6 +656,9 @@ export class AuthService {
     dto: GoogleAuthDto,
     req?: Request,
   ): Promise<{ user: AuthUser; verificationRequired: boolean } & TokenPair> {
+    if (this.partnerAuth?.isPartnerOnboardingMode()) {
+      throw new ForbiddenException('Google sign-in is not available in the partner portal.');
+    }
     if (!this.isGoogleConfigured()) {
       throw new BadRequestException('Google OAuth is not configured on the server.');
     }
@@ -1040,31 +1244,85 @@ export class AuthService {
     );
   }
 
-  // ------------------------------------------------------------------ internals
-  async loadAuthUser(userId: number): Promise<AuthUser> {
-    const user = await this.db.one<any>(
-      `SELECT id, public_id, email, phone, full_name, status,
-              email_verified_at, phone_verified_at, terms_accepted_at
-         FROM users WHERE id = ? AND deleted_at IS NULL`,
+  /**
+   * Authoritative partner eligibility check executed inside an active DB transaction
+   * (on the same connection holding `FOR UPDATE` on `users`), preventing races between
+   * concurrent login/refresh and administrative suspend/revoke/reset operations.
+   */
+  private async isPartnerEligibleOnConn(conn: any, userId: number): Promise<boolean> {
+    const [grantRows] = await conn.query(
+      `SELECT pog.role_code
+         FROM users u
+         JOIN partner_onboarding_grants pog ON pog.user_id = u.id
+         JOIN user_roles ur ON ur.user_id = u.id
+         JOIN roles r ON r.id = ur.role_id AND r.code = pog.role_code
+        WHERE u.id = ?
+          AND u.deleted_at IS NULL
+          AND u.status = 'ACTIVE'
+          AND pog.status = 'ACTIVE'
+          AND pog.role_code IN ('AGENT', 'BUILDER')
+        LIMIT 1`,
       [userId],
     );
+    if (!grantRows || grantRows.length === 0) return false;
+
+    const [roleRows] = await conn.query(
+      `SELECT r.code FROM user_roles ur JOIN roles r ON r.id = ur.role_id WHERE ur.user_id = ?`,
+      [userId],
+    );
+    const codes: string[] = (roleRows ?? []).map((r: any) => r.code);
+    return codes.length > 0 && codes.every((c) => c === 'AGENT' || c === 'BUILDER');
+  }
+
+  // ------------------------------------------------------------------ internals
+  async loadAuthUser(userId: number, conn?: any): Promise<AuthUser> {
+    const user = conn
+      ? ((await conn.query(
+          `SELECT id, public_id, email, phone, full_name, status, session_version,
+                  email_verified_at, phone_verified_at, terms_accepted_at
+             FROM users WHERE id = ? AND deleted_at IS NULL`,
+          [userId],
+        ))[0]?.[0] ?? null)
+      : await this.db.one<any>(
+          `SELECT id, public_id, email, phone, full_name, status, session_version,
+                  email_verified_at, phone_verified_at, terms_accepted_at
+             FROM users WHERE id = ? AND deleted_at IS NULL`,
+          [userId],
+        );
     if (!user) throw new UnauthorizedException('Account not found.');
 
-    const roles = await this.db.query<{ code: RoleCode }>(
-      'SELECT r.code FROM user_roles ur JOIN roles r ON r.id = ur.role_id WHERE ur.user_id = ?',
-      [userId],
-    );
-    const perms = await this.db.query<{ code: string }>(
-      `SELECT DISTINCT p.code
-         FROM user_roles ur
-         JOIN role_permissions rp ON rp.role_id = ur.role_id
-         JOIN permissions p ON p.id = rp.permission_id
-        WHERE ur.user_id = ?`,
-      [userId],
-    );
+    const roles: { code: RoleCode }[] = conn
+      ? ((await conn.query(
+          'SELECT r.code FROM user_roles ur JOIN roles r ON r.id = ur.role_id WHERE ur.user_id = ?',
+          [userId],
+        ))[0] ?? [])
+      : await this.db.query<{ code: RoleCode }>(
+          'SELECT r.code FROM user_roles ur JOIN roles r ON r.id = ur.role_id WHERE ur.user_id = ?',
+          [userId],
+        );
+    const perms: { code: string }[] = conn
+      ? ((await conn.query(
+          `SELECT DISTINCT p.code
+             FROM user_roles ur
+             JOIN role_permissions rp ON rp.role_id = ur.role_id
+             JOIN permissions p ON p.id = rp.permission_id
+            WHERE ur.user_id = ?`,
+          [userId],
+        ))[0] ?? [])
+      : await this.db.query<{ code: string }>(
+          `SELECT DISTINCT p.code
+             FROM user_roles ur
+             JOIN role_permissions rp ON rp.role_id = ur.role_id
+             JOIN permissions p ON p.id = rp.permission_id
+            WHERE ur.user_id = ?`,
+          [userId],
+        );
 
     const emailVerified = Boolean(user.email_verified_at);
     const phoneVerified = Boolean(user.phone_verified_at);
+    const partnerOnboarding = this.partnerAuth
+      ? await this.partnerAuth.evaluateUser(userId)
+      : undefined;
 
     return {
       id: user.id,
@@ -1073,12 +1331,14 @@ export class AuthService {
       phone: user.phone ?? null,
       fullName: user.full_name,
       status: user.status,
+      sessionVersion: Number(user.session_version ?? 1),
       emailVerified,
       phoneVerified,
       contactVerified: emailVerified && phoneVerified,
       termsAccepted: Boolean(user.terms_accepted_at),
       roles: roles.map((r) => r.code),
       permissions: perms.map((p) => p.code),
+      ...(partnerOnboarding ? { partnerOnboarding } : {}),
     };
   }
 
@@ -1153,7 +1413,7 @@ export class AuthService {
     return `${'*'.repeat(Math.max(4, clean.length - 4))}${clean.slice(-4)}`;
   }
 
-  private async issueTokens(user: AuthUser, req?: Request, familyId?: string): Promise<TokenPair> {
+  private async issueTokens(user: AuthUser, req?: Request, familyId?: string, conn?: any): Promise<TokenPair> {
     const ttl = this.config.get<number>('auth.accessTtl')!;
     const payload: AccessTokenPayload = {
       sub: user.id,
@@ -1164,6 +1424,7 @@ export class AuthService {
       perms: user.permissions,
       ev: Boolean(user.emailVerified),
       pv: Boolean(user.phoneVerified),
+      sv: user.sessionVersion ?? 1,
     };
     const accessToken = await this.jwt.signAsync(payload, {
       secret: this.config.get('auth.accessSecret'),
@@ -1172,33 +1433,38 @@ export class AuthService {
 
     const refreshToken = randomToken(48);
     const days = this.config.get<number>('auth.refreshTtlDays')!;
-    await this.db.insert('refresh_tokens', {
-      user_id: user.id,
-      token_hash: sha256(refreshToken),
-      family_id: familyId ?? randomUUID(),
-      user_agent: req?.headers['user-agent']?.slice(0, 250) ?? null,
-      ip: this.ipOf(req),
-      expires_at: new Date(Date.now() + days * 86_400_000),
-    });
+    const tokenHash = sha256(refreshToken);
+    const resolvedFamilyId = familyId ?? randomUUID();
+    const userAgent = req?.headers['user-agent']?.slice(0, 250) ?? null;
+    const ip = this.ipOf(req);
+    const expiresAt = new Date(Date.now() + days * 86_400_000);
+
+    if (conn) {
+      await conn.execute(
+        `INSERT INTO refresh_tokens (user_id, token_hash, family_id, user_agent, ip, expires_at)
+         VALUES (?, ?, ?, ?, ?, ?)`,
+        [user.id, tokenHash, resolvedFamilyId, userAgent, ip, expiresAt],
+      );
+    } else {
+      await this.db.insert('refresh_tokens', {
+        user_id: user.id,
+        token_hash: tokenHash,
+        family_id: resolvedFamilyId,
+        user_agent: userAgent,
+        ip,
+        expires_at: expiresAt,
+      });
+    }
 
     return { accessToken, refreshToken, expiresIn: ttl };
   }
 
   private async hashPassword(password: string): Promise<string> {
-    return argon2.hash(password + this.config.get('auth.pepper'), {
-      type: argon2.argon2id,
-      memoryCost: 19456,
-      timeCost: 2,
-      parallelism: 1,
-    });
+    return hashPasswordWithPepper(password, this.config.get<string>('auth.pepper') ?? '');
   }
 
   private async verifyPassword(hash: string, password: string): Promise<boolean> {
-    try {
-      return await argon2.verify(hash, password + this.config.get('auth.pepper'));
-    } catch {
-      return false;
-    }
+    return verifyPasswordWithPepper(hash, password, this.config.get<string>('auth.pepper') ?? '');
   }
 
   private ipOf(req?: Request): string | null {

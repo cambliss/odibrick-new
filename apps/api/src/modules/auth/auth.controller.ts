@@ -12,7 +12,13 @@ import {
   SendOtpDto,
   VerifyOtpDto,
 } from './auth.dto';
-import { AllowUnverifiedContact, CurrentUser, Public } from '../../common/auth/decorators';
+import {
+  AllowUnverifiedContact,
+  CurrentUser,
+  PartnerPortalPublic,
+  PartnerPortalSession,
+  Public,
+} from '../../common/auth/decorators';
 import { AuthUser } from '../../common/auth/auth.types';
 
 const REFRESH_COOKIE = 'odb_rt';
@@ -37,7 +43,8 @@ export class AuthController {
   }
 
   @Public()
-  @Throttle({ default: { limit: process.env.AUTH_THROTTLE_LIMIT ? Number(process.env.AUTH_THROTTLE_LIMIT) : 60, ttl: 60_000 } })
+  @PartnerPortalPublic()
+  @Throttle({ default: { limit: process.env.AUTH_THROTTLE_LIMIT ? Number(process.env.AUTH_THROTTLE_LIMIT) : 15, ttl: 60_000 } })
   @HttpCode(200)
   @Post('login')
   async login(@Body() dto: LoginDto, @Req() req: Request, @Res({ passthrough: true }) res: Response) {
@@ -132,6 +139,7 @@ export class AuthController {
   }
 
   @Public()
+  @PartnerPortalPublic()
   @HttpCode(200)
   @Post('refresh')
   async refresh(@Body() dto: RefreshDto, @Req() req: Request, @Res({ passthrough: true }) res: Response) {
@@ -142,15 +150,18 @@ export class AuthController {
   }
 
   @Public()
+  @PartnerPortalPublic()
   @HttpCode(204)
   @Post('logout')
   async logout(@Req() req: Request, @Res({ passthrough: true }) res: Response, @CurrentUser() user?: AuthUser) {
     await this.auth.logout((req as any).cookies?.[REFRESH_COOKIE], user, req);
-    res.clearCookie(ACCESS_COOKIE, { path: '/' });
-    res.clearCookie(REFRESH_COOKIE, { path: '/' });
+    const clearOpts = this.baseCookieOptions();
+    res.clearCookie(ACCESS_COOKIE, clearOpts);
+    res.clearCookie(REFRESH_COOKIE, clearOpts);
   }
 
   @AllowUnverifiedContact()
+  @PartnerPortalSession()
   @Get('me')
   async me(@CurrentUser() user: AuthUser) {
     return this.auth.loadAuthUser(user.id);
@@ -204,9 +215,13 @@ export class AuthController {
     return this.auth.getSandboxOtpCodes(user, req);
   }
 
-  private setCookies(res: Response, accessToken: string, refreshToken: string) {
+  private baseCookieOptions() {
     const secure = this.config.get('app.env') === 'production';
-    const base = { httpOnly: true as const, secure, sameSite: 'lax' as const, path: '/' };
+    return { httpOnly: true as const, secure, sameSite: 'lax' as const, path: '/' };
+  }
+
+  private setCookies(res: Response, accessToken: string, refreshToken: string) {
+    const base = this.baseCookieOptions();
     res.cookie(ACCESS_COOKIE, accessToken, { ...base, maxAge: this.config.get<number>('auth.accessTtl')! * 1000 });
     res.cookie(REFRESH_COOKIE, refreshToken, {
       ...base,

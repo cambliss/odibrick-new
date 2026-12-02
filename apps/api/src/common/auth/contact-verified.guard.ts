@@ -1,9 +1,14 @@
-import { CanActivate, ExecutionContext, ForbiddenException, Injectable } from '@nestjs/common';
+import { CanActivate, ExecutionContext, ForbiddenException, Injectable, Optional } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { Request } from 'express';
 import { DatabaseService } from '../database/database.service';
-import { ALLOW_UNVERIFIED_CONTACT_KEY, IS_PUBLIC_KEY } from './decorators';
+import {
+  ALLOW_UNVERIFIED_CONTACT_KEY,
+  IS_PUBLIC_KEY,
+  PARTNER_ONBOARDING_CONTACT_EXEMPT_KEY,
+} from './decorators';
 import { AuthUser, STAFF_ROLES } from './auth.types';
+import { PartnerOnboardingAuthService } from './partner-onboarding-auth.service';
 
 const EXEMPT_PATH_PATTERNS = [
   /^\/(?:api\/)?notifications\/read$/i,
@@ -14,6 +19,7 @@ export class ContactVerifiedGuard implements CanActivate {
   constructor(
     private readonly reflector: Reflector,
     private readonly db: DatabaseService,
+    @Optional() private readonly partnerAuth?: PartnerOnboardingAuthService,
   ) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
@@ -67,6 +73,25 @@ export class ContactVerifiedGuard implements CanActivate {
     user.emailVerified = emailVerified;
     user.phoneVerified = phoneVerified;
     user.contactVerified = emailVerified && phoneVerified;
+
+    if (user.contactVerified) {
+      return true;
+    }
+
+    // Narrowly scoped Phase 8B exception: only on explicitly marked private property
+    // inventory operations, only in PARTNER_ONBOARDING mode, and only for active
+    // AGENT/BUILDER accounts with a non-revoked administrator grant in DB.
+    const partnerOnboardingExempt = this.reflector.getAllAndOverride<boolean>(
+      PARTNER_ONBOARDING_CONTACT_EXEMPT_KEY,
+      [context.getHandler(), context.getClass()],
+    );
+    if (partnerOnboardingExempt && this.partnerAuth?.isPartnerOnboardingMode()) {
+      const capability = await this.partnerAuth.evaluateUser(user.id);
+      user.partnerOnboarding = capability;
+      if (capability.canBypassContactOtpForListing) {
+        return true;
+      }
+    }
 
     if (!emailVerified && !phoneVerified) {
       throw new ForbiddenException(

@@ -1,8 +1,18 @@
-import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  ForbiddenException,
+  Injectable,
+  NotFoundException,
+  Optional,
+  UnauthorizedException,
+} from '@nestjs/common';
 import { Request } from 'express';
 import { DatabaseService } from '../../common/database/database.service';
 import { AuditService } from '../../common/audit/audit.service';
 import { AuthUser } from '../../common/auth/auth.types';
+import { PartnerOnboardingAuthService } from '../../common/auth/partner-onboarding-auth.service';
+import { validatePartnerCity } from '../../config/partner-cities';
 import { newPublicId, propertySlug } from '../../common/util/ids';
 import { pageParams, paginate, Paginated } from '../../common/util/pagination';
 import { CreatePropertyDto, PropertySearchDto, UpdatePropertyDto } from './properties.dto';
@@ -18,6 +28,7 @@ export class PropertiesService {
     private readonly audit: AuditService,
     private readonly notifications: NotificationsService,
     private readonly storage: StorageService,
+    @Optional() private readonly partnerAuth?: PartnerOnboardingAuthService,
   ) {}
 
   // -------------------------------------------------------------- search (public)
@@ -127,17 +138,17 @@ export class PropertiesService {
     const [localities, types, priceBand] = await Promise.all([
       this.db.query(
         `SELECT locality, COUNT(*) AS count FROM properties
-          WHERE status = 'ACTIVE' ${cityClause} GROUP BY locality ORDER BY count DESC LIMIT 24`,
+          WHERE status = 'ACTIVE' AND deleted_at IS NULL ${cityClause} GROUP BY locality ORDER BY count DESC LIMIT 24`,
         params,
       ),
       this.db.query(
         `SELECT property_type, COUNT(*) AS count FROM properties
-          WHERE status = 'ACTIVE' ${cityClause} GROUP BY property_type ORDER BY count DESC`,
+          WHERE status = 'ACTIVE' AND deleted_at IS NULL ${cityClause} GROUP BY property_type ORDER BY count DESC`,
         params,
       ),
       this.db.one(
         `SELECT MIN(rent_amount) AS min_rent, MAX(rent_amount) AS max_rent
-           FROM properties WHERE status = 'ACTIVE' AND listing_type = 'RENT' ${cityClause}`,
+           FROM properties WHERE status = 'ACTIVE' AND deleted_at IS NULL AND listing_type = 'RENT' ${cityClause}`,
         params,
       ),
     ]);
@@ -196,7 +207,26 @@ export class PropertiesService {
     await this.db.execute('UPDATE properties SET view_count = view_count + 1 WHERE id = ?', [propertyId]);
   }
 
-  private assertContactVerifiedUser(user: AuthUser): void {
+  private async assertContactVerifiedUser(
+    user: AuthUser,
+    allowPartnerOnboarding = false,
+  ): Promise<void> {
+    const needsContactVerification =
+      user.emailVerified === false ||
+      user.phoneVerified === false ||
+      user.contactVerified === false;
+
+    if (!needsContactVerification) {
+      return;
+    }
+
+    if (allowPartnerOnboarding && this.partnerAuth?.isPartnerOnboardingMode()) {
+      const capability = await this.partnerAuth.evaluateUser(user.id);
+      if (capability.canBypassContactOtpForListing) {
+        return;
+      }
+    }
+
     if (user.emailVerified === false && user.phoneVerified === false) {
       throw new ForbiddenException(
         'Verify both your email address and mobile number via OTP before performing this action.',
@@ -215,22 +245,133 @@ export class PropertiesService {
     }
   }
 
+  private isPartnerArchiveOnlyEnforced(user: AuthUser): boolean {
+    return Boolean(
+      this.partnerAuth?.isPartnerOnboardingMode() &&
+        !user.permissions.includes('property.moderate'),
+    );
+  }
+
+  private resolveCityForPartnerMode(
+    rawCity: string | null | undefined,
+    rawState: string | null | undefined,
+    required: boolean,
+  ): { city: string | undefined; state: string | undefined } {
+    if (!this.partnerAuth?.isPartnerOnboardingMode()) {
+      return { city: rawCity ?? undefined, state: rawState ?? undefined };
+    }
+    const trimmedCity = (rawCity ?? '').trim();
+    if (!trimmedCity && !required) {
+      return { city: rawCity ?? undefined, state: rawState ?? undefined };
+    }
+    const allowedCities = this.partnerAuth.getPartnerAllowedCities();
+    const check = validatePartnerCity(trimmedCity, allowedCities);
+    if (!check.ok) {
+      throw new BadRequestException(check.message);
+    }
+    const trimmedState = (rawState ?? '').trim();
+    if (trimmedState && check.defaultState && trimmedState.toLowerCase() !== check.defaultState.toLowerCase()) {
+      throw new BadRequestException(
+        `State "${trimmedState}" does not match city "${check.city}". Expected "${check.defaultState}".`,
+      );
+    }
+    const resolvedState = trimmedState || check.defaultState;
+    return { city: check.city, state: resolvedState };
+  }
+
+  private assertPropertyMutable(property: { status: string }, user: AuthUser): void {
+    if (['RENTED', 'SOLD'].includes(property.status)) {
+      throw new BadRequestException('This property has an active tenancy and cannot be edited.');
+    }
+    if (
+      this.partnerAuth?.isPartnerOnboardingMode() &&
+      !user.permissions.includes('property.moderate') &&
+      ['ARCHIVED', 'SUSPENDED'].includes(property.status)
+    ) {
+      throw new BadRequestException('Archived or inactive properties cannot be modified.');
+    }
+  }
+
+  /**
+   * SEC-8F2-02: Validates builder project association.
+   * - In PARTNER_ONBOARDING mode: rejects any non-null client-supplied projectId.
+   * - In FULL mode: verifies project existence and ownership (owned by the calling
+   *   BUILDER's builders.id, or an authorized staff moderator/admin).
+   */
+  private async resolveAuthorizedProjectId(
+    user: AuthUser,
+    listerRole: 'OWNER' | 'AGENT' | 'BUILDER',
+    builderId: number | null,
+    projectId: number | null | undefined,
+  ): Promise<number | null> {
+    if (projectId === undefined || projectId === null) {
+      return null;
+    }
+    if (this.partnerAuth?.isPartnerOnboardingMode()) {
+      throw new BadRequestException(
+        'Builder project association is not available in the private partner onboarding portal.',
+      );
+    }
+    if (!Number.isInteger(projectId) || projectId <= 0) {
+      throw new BadRequestException('Invalid projectId.');
+    }
+
+    const isStaff =
+      user.permissions?.includes('property.moderate') ||
+      user.roles?.some((r) => ['ADMIN', 'SUPER_ADMIN'].includes(r));
+
+    if (isStaff) {
+      const project = await this.db.one<{ id: number }>(
+        'SELECT id FROM builder_projects WHERE id = ? LIMIT 1',
+        [projectId],
+      );
+      if (!project) {
+        throw new NotFoundException('Builder project not found.');
+      }
+      return Number(project.id);
+    }
+
+    if (listerRole !== 'BUILDER' || !builderId) {
+      throw new ForbiddenException('Only an authorized builder account may associate a listing with a project.');
+    }
+
+    const ownedProject = await this.db.one<{ id: number }>(
+      'SELECT id FROM builder_projects WHERE id = ? AND builder_id = ? LIMIT 1',
+      [projectId, builderId],
+    );
+    if (!ownedProject) {
+      throw new ForbiddenException('You are not authorized to associate a listing with this builder project.');
+    }
+    return Number(ownedProject.id);
+  }
+
   // --------------------------------------------------------- create / wizard
   async create(user: AuthUser, dto: CreatePropertyDto, req?: Request) {
-    this.assertContactVerifiedUser(user);
+    await this.assertContactVerifiedUser(user, true);
     const listerRole = this.resolveListerRole(user);
     const partyIds = await this.partyIds(user.id);
+    const authorizedProjectId = await this.resolveAuthorizedProjectId(
+      user,
+      listerRole,
+      listerRole === 'BUILDER' ? partyIds.builderId : null,
+      dto.projectId,
+    );
+    const { city: normalizedCity, state: normalizedState } = this.resolveCityForPartnerMode(
+      dto.city,
+      dto.state,
+      false,
+    );
 
     const publicId = newPublicId();
     const slug = propertySlug({
-      city: dto.city ?? '',
+      city: normalizedCity ?? '',
       locality: dto.locality ?? '',
       bedrooms: dto.bedrooms,
       propertyType: dto.propertyType,
       publicId,
     });
 
-    const id = await this.db.insert('properties', {
+    const insertRow: Record<string, unknown> = {
       public_id: publicId,
       slug,
       listed_by_user_id: user.id,
@@ -238,7 +379,7 @@ export class PropertiesService {
       owner_id: listerRole === 'OWNER' ? partyIds.ownerId : null,
       agent_id: listerRole === 'AGENT' ? partyIds.agentId : null,
       builder_id: listerRole === 'BUILDER' ? partyIds.builderId : null,
-      project_id: dto.projectId ?? null,
+      project_id: authorizedProjectId,
       title: dto.title ?? '',
       listing_type: dto.listingType,
       property_type: dto.propertyType,
@@ -264,8 +405,8 @@ export class PropertiesService {
       address_line1: dto.addressLine1 ?? '',
       address_line2: dto.addressLine2 ?? null,
       locality: dto.locality ?? '',
-      city: dto.city ?? '',
-      state: dto.state ?? '',
+      city: normalizedCity ?? '',
+      state: normalizedState ?? '',
       pincode: dto.pincode ?? '',
       latitude: dto.latitude ?? null,
       longitude: dto.longitude ?? null,
@@ -276,29 +417,149 @@ export class PropertiesService {
       house_rules: dto.houseRules ?? null,
       status: 'DRAFT',
       wizard_step: dto.wizardStep ?? 1,
-    });
+    };
 
     const amenityCodes = dto.amenityCodes ?? dto.amenities;
-    if (amenityCodes?.length) await this.setAmenities(id, amenityCodes);
+    const inPartnerMode = this.partnerAuth?.isPartnerOnboardingMode() === true;
+    let id: number;
 
-    await this.db.insert('property_timeline', {
-      property_id: id,
-      event_code: 'PROPERTY_CREATED',
-      title: 'Listing created',
-      detail: `Draft started by ${user.fullName}`,
-      actor_id: user.id,
-    });
-    await this.recalculateQuality(id);
-    await this.audit.record({ actor: user, action: 'property.created', objectType: 'property', objectId: id, req });
+    if (inPartnerMode && typeof this.db.transaction === 'function') {
+      const cols = Object.keys(insertRow);
+      const placeholders = cols.map(() => '?').join(', ');
+      const vals = cols.map((c) => insertRow[c]);
+      id = await this.db.transaction(async (conn) => {
+        await this.assertActivePartnerInTx(conn, user);
+        const [ins]: any = await conn.execute(
+          `INSERT INTO properties (${cols.join(', ')}) VALUES (${placeholders})`,
+          vals as any[],
+        );
+        const newId = Number(ins.insertId);
+        if (amenityCodes?.length) {
+          await this.setAmenitiesOnConn(conn, newId, amenityCodes);
+        }
+        await conn.execute(
+          `INSERT INTO property_timeline (property_id, event_code, title, detail, actor_id)
+           VALUES (?, 'PROPERTY_CREATED', 'Listing created', ?, ?)`,
+          [newId, `Draft started by ${user.fullName}`, user.id],
+        );
+        await conn.execute(
+          `INSERT INTO audit_logs (actor_id, actor_role, action, object_type, object_id, result)
+           VALUES (?, ?, 'property.created', 'property', ?, 'SUCCESS')`,
+          [user.id, listerRole, newId],
+        );
+        return newId;
+      });
+      await this.recalculateQuality(id);
+    } else {
+      id = await this.db.insert('properties', insertRow);
+      if (amenityCodes?.length) await this.setAmenities(id, amenityCodes);
+      await this.db.insert('property_timeline', {
+        property_id: id,
+        event_code: 'PROPERTY_CREATED',
+        title: 'Listing created',
+        detail: `Draft started by ${user.fullName}`,
+        actor_id: user.id,
+      });
+      await this.recalculateQuality(id);
+      await this.audit.record({ actor: user, action: 'property.created', objectType: 'property', objectId: id, req });
+    }
 
     return this.findOwned(user, id);
   }
 
+  /**
+   * SEC-8F2-06 / SEC-8F3D-02: Authoritative partner revalidation inside a mutating transaction.
+   * Consistent lock ordering: locks `users` FIRST (matching AuthService and
+   * PartnerProvisioningService) before locking `properties` and `property_images`.
+   * Rejects any in-flight mutation if the partner's account was suspended/disabled,
+   * grant was revoked, eligible partner role was removed, or session_version was incremented.
+   */
+  private async assertActivePartnerInTx(conn: any, user: AuthUser): Promise<void> {
+    if (!this.partnerAuth?.isPartnerOnboardingMode()) return;
+    const [rows] = await conn.query(
+      `SELECT u.id, u.status AS user_status, u.session_version, pog.status AS grant_status, pog.role_code
+         FROM users u
+         JOIN partner_onboarding_grants pog ON pog.user_id = u.id
+        WHERE u.id = ? AND u.deleted_at IS NULL
+        FOR UPDATE`,
+      [user.id],
+    );
+    const row = rows?.[0];
+    if (!row || row.user_status !== 'ACTIVE' || row.grant_status !== 'ACTIVE') {
+      throw new UnauthorizedException('Your session is no longer authorized for this portal. Sign in again.');
+    }
+    if (
+      user.sessionVersion !== undefined &&
+      (!Number.isInteger(user.sessionVersion) || Number(row.session_version ?? 1) !== user.sessionVersion)
+    ) {
+      throw new UnauthorizedException('Your session is no longer authorized for this portal. Sign in again.');
+    }
+    const [roleRows] = await conn.query(
+      `SELECT r.code
+         FROM user_roles ur
+         JOIN roles r ON r.id = ur.role_id
+        WHERE ur.user_id = ?`,
+      [user.id],
+    );
+    const liveRoles = (roleRows ?? []).map((r: any) => String(r.code));
+    // SEC-8F3F-03: Apply exact PartnerOnboardingAuthService / PartnerPortalGuard role policy:
+    // every live role held by the account MUST be AGENT or BUILDER (no OWNER/TENANT/staff)
+    // AND the account must still hold the role matching its active grant.
+    const onlyPartnerRoles =
+      liveRoles.length > 0 && liveRoles.every((code: string) => code === 'AGENT' || code === 'BUILDER');
+    const matchesGrantRole = row.role_code ? liveRoles.includes(String(row.role_code)) : true;
+    if (!onlyPartnerRoles || !matchesGrantRole) {
+      throw new UnauthorizedException('Your session is no longer authorized for this portal. Sign in again.');
+    }
+  }
+
+  /**
+   * SEC-8F3F-03: Revalidates ownership against the locked `properties` row inside a
+   * mutating transaction so authorization never relies solely on a pre-transaction read.
+   */
+  private async assertLockedPropertyOwnedInTx(
+    conn: any,
+    lockedProp: { listed_by_user_id?: number; owner_id?: number | null; agent_id?: number | null; builder_id?: number | null },
+    user: AuthUser,
+  ): Promise<void> {
+    if (user.permissions.includes('property.moderate')) return;
+    if (Number(lockedProp.listed_by_user_id) === user.id) return;
+    const [[ownerRows], [agentRows], [builderRows]] = await Promise.all([
+      conn.query('SELECT id FROM owners WHERE user_id = ? LIMIT 1', [user.id]),
+      conn.query('SELECT id FROM agents WHERE user_id = ? LIMIT 1', [user.id]),
+      conn.query('SELECT id FROM builders WHERE user_id = ? LIMIT 1', [user.id]),
+    ]);
+    const ownerId = ownerRows?.[0]?.id ?? null;
+    const agentId = agentRows?.[0]?.id ?? null;
+    const builderId = builderRows?.[0]?.id ?? null;
+    const owns =
+      (ownerId !== null && Number(lockedProp.owner_id) === Number(ownerId)) ||
+      (agentId !== null && Number(lockedProp.agent_id) === Number(agentId)) ||
+      (builderId !== null && Number(lockedProp.builder_id) === Number(builderId));
+    if (!owns) {
+      throw new ForbiddenException('This listing belongs to another account.');
+    }
+  }
+
   async update(user: AuthUser, id: number, dto: UpdatePropertyDto, req?: Request) {
     const property = await this.assertCanEdit(user, id);
-    if (['RENTED', 'SOLD'].includes(property.status)) {
-      throw new BadRequestException('This property has an active tenancy and cannot be edited.');
+    this.assertPropertyMutable(property, user);
+
+    if (dto.projectId !== undefined) {
+      const listerRole = this.resolveListerRole(user);
+      const partyIds = await this.partyIds(user.id);
+      await this.resolveAuthorizedProjectId(
+        user,
+        listerRole,
+        listerRole === 'BUILDER' ? partyIds.builderId : null,
+        dto.projectId,
+      );
     }
+
+    const { city: normalizedCity, state: normalizedState } =
+      dto.city !== undefined
+        ? this.resolveCityForPartnerMode(dto.city, dto.state, false)
+        : { city: undefined, state: dto.state };
 
     const map: Record<string, unknown> = {
       title: dto.title,
@@ -327,8 +588,8 @@ export class PropertiesService {
       address_line1: dto.addressLine1,
       address_line2: dto.addressLine2,
       locality: dto.locality,
-      city: dto.city,
-      state: dto.state,
+      city: normalizedCity,
+      state: normalizedState,
       pincode: dto.pincode,
       latitude: dto.latitude,
       longitude: dto.longitude,
@@ -339,9 +600,9 @@ export class PropertiesService {
       description: dto.description,
       house_rules: dto.houseRules,
       wizard_step: dto.wizardStep,
-      slug: (dto.city !== undefined || dto.locality !== undefined || dto.bedrooms !== undefined || dto.propertyType !== undefined)
+      slug: (normalizedCity !== undefined || dto.locality !== undefined || dto.bedrooms !== undefined || dto.propertyType !== undefined)
         ? propertySlug({
-            city: dto.city !== undefined ? dto.city : property.city,
+            city: normalizedCity !== undefined ? normalizedCity : property.city,
             locality: dto.locality !== undefined ? dto.locality : property.locality,
             bedrooms: dto.bedrooms !== undefined ? dto.bedrooms : property.bedrooms,
             propertyType: dto.propertyType !== undefined ? dto.propertyType : property.property_type,
@@ -350,17 +611,48 @@ export class PropertiesService {
         : undefined,
     };
 
-    await this.db.update('properties', id, map);
     const amenityCodes = dto.amenityCodes ?? dto.amenities;
-    if (amenityCodes) await this.setAmenities(id, amenityCodes);
-    await this.recalculateQuality(id);
-    await this.audit.record({ actor: user, action: 'property.updated', objectType: 'property', objectId: id, req });
+    const inPartnerMode = this.partnerAuth?.isPartnerOnboardingMode() === true;
+    if (inPartnerMode && typeof this.db.transaction === 'function') {
+      const entries = Object.entries(map).filter(([, v]) => v !== undefined);
+      await this.db.transaction(async (conn) => {
+        await this.assertActivePartnerInTx(conn, user);
+        const [propRows]: any = await conn.query(
+          'SELECT id, status, listed_by_user_id, owner_id, agent_id, builder_id FROM properties WHERE id = ? AND deleted_at IS NULL FOR UPDATE',
+          [id],
+        );
+        const lockedProp = propRows?.[0];
+        if (!lockedProp) throw new NotFoundException('Listing not found.');
+        await this.assertLockedPropertyOwnedInTx(conn, lockedProp, user);
+        this.assertPropertyMutable(lockedProp, user);
+
+        if (entries.length > 0) {
+          const setClause = entries.map(([k]) => `${k} = ?`).join(', ');
+          const values = entries.map(([, v]) => v);
+          await conn.execute(`UPDATE properties SET ${setClause} WHERE id = ?`, [...values, id] as any[]);
+        }
+        if (amenityCodes) {
+          await this.setAmenitiesOnConn(conn, id, amenityCodes);
+        }
+        await conn.execute(
+          `INSERT INTO audit_logs (actor_id, actor_role, action, object_type, object_id, result)
+           VALUES (?, ?, 'property.updated', 'property', ?, 'SUCCESS')`,
+          [user.id, user.roles?.[0] ?? null, id],
+        );
+      });
+      await this.recalculateQuality(id);
+    } else {
+      await this.db.update('properties', id, map);
+      if (amenityCodes) await this.setAmenities(id, amenityCodes);
+      await this.recalculateQuality(id);
+      await this.audit.record({ actor: user, action: 'property.updated', objectType: 'property', objectId: id, req });
+    }
     return this.findOwned(user, id);
   }
 
   /** Wizard step 10: hand the listing to the verification team. */
   async submitForVerification(user: AuthUser, id: number, req?: Request) {
-    this.assertContactVerifiedUser(user);
+    await this.assertContactVerifiedUser(user, false);
     const property = await this.assertCanEdit(user, id);
     const missing = this.missingForPublish(property);
     if (missing.length) {
@@ -385,6 +677,169 @@ export class PropertiesService {
     }
     await this.audit.record({ actor: user, action: 'property.submitted', objectType: 'property', objectId: id, req });
     return { status: 'PENDING_VERIFICATION', message: 'Sent to the verification team. Most listings are reviewed within 24 hours.' };
+  }
+
+  /**
+   * Phase 8B: Direct private listing completion (DRAFT -> LISTED_PRIVATELY).
+   * - Requires PARTNER_ONBOARDING mode and an authoritative active partner grant.
+   * - Requires no administrative approval, creates no VERIFIED checks, sends no
+   *   email/SMS notifications, and leaves the listing private (excluded from all
+   *   public search, detail, sitemap, and facet queries).
+   */
+  async completePrivateListing(user: AuthUser, id: number, req?: Request) {
+    if (!this.partnerAuth?.isPartnerOnboardingMode()) {
+      throw new ForbiddenException(
+        'Direct private listing completion is only available in partner onboarding mode.',
+      );
+    }
+
+    const capability = await this.partnerAuth.evaluateUser(user.id);
+    if (!capability.directPrivateListing) {
+      throw new ForbiddenException(
+        'Your account is not authorized for private partner property onboarding.',
+      );
+    }
+
+    const property = await this.assertCanEdit(user, id);
+    // Intended lifecycle is strictly DRAFT -> LISTED_PRIVATELY. Any other source state is refused:
+    // ACTIVE would silently unpublish a live listing, PENDING_VERIFICATION/REJECTED belong to the
+    // marketplace moderation workflow, and the rest are terminal or operational states.
+    if (property.status !== 'DRAFT') {
+      throw new BadRequestException(
+        `Only a draft can be listed. This property is currently ${property.status}.`,
+      );
+    }
+
+    const missing = this.missingForPublish(property);
+    if (missing.length) {
+      throw new BadRequestException(`Add the following before completing the listing: ${missing.join(', ')}.`);
+    }
+
+    // Enforce canonical partner city allowlist on completion (catches any pre-existing draft
+    // with an unsupported city such as Hyderabad or Mumbai).
+    const { city: canonicalCity, state: canonicalState } = this.resolveCityForPartnerMode(
+      property.city,
+      property.state,
+      true,
+    );
+
+    // SEC-8F2-10: Verify physical storage existence of attached photographs BEFORE
+    // acquiring database row locks (prevents network/storage I/O inside InnoDB locks).
+    let existingStorageKeys: Set<string> | null = null;
+    if (typeof this.db.transaction === 'function' && typeof this.storage?.exists === 'function') {
+      const candidateRows = await this.db.query<{ storage_key: string }>(
+        "SELECT DISTINCT storage_key FROM property_images WHERE property_id = ? AND (storage_key LIKE 'private-properties/%' OR storage_key LIKE 'properties/%')",
+        [id],
+      );
+      const uniqueKeys = (candidateRows ?? []).map((r) => r.storage_key);
+      if (uniqueKeys.length < 4) {
+        throw new BadRequestException('Add at least 4 photographs before completing the listing.');
+      }
+      const existence = await Promise.all(uniqueKeys.map(async (k) => ({ k, ok: await this.storage.exists(k) })));
+      existingStorageKeys = new Set(existence.filter((e) => e.ok).map((e) => e.k));
+      if (existingStorageKeys.size < 4) {
+        throw new BadRequestException(
+          'At least 4 valid uploaded photographs must exist in storage before completing the listing.',
+        );
+      }
+    }
+
+    const previousStatus = property.status;
+    if (typeof this.db.transaction === 'function') {
+      await this.db.transaction(async (conn) => {
+        await this.assertActivePartnerInTx(conn, user);
+        const [propRows]: any = await conn.query(
+          'SELECT id, status, city, state, listed_by_user_id, owner_id, agent_id, builder_id FROM properties WHERE id = ? AND deleted_at IS NULL FOR UPDATE',
+          [id],
+        );
+        const lockedProp = propRows?.[0];
+        if (!lockedProp) throw new NotFoundException('Listing not found.');
+        await this.assertLockedPropertyOwnedInTx(conn, lockedProp, user);
+        if (lockedProp.status !== 'DRAFT') {
+          throw new BadRequestException(
+            `Only a draft can be listed. This property is currently ${lockedProp.status}.`,
+          );
+        }
+
+        const [imgRows]: any = await conn.query(
+          "SELECT DISTINCT storage_key FROM property_images WHERE property_id = ? AND (storage_key LIKE 'private-properties/%' OR storage_key LIKE 'properties/%')",
+          [id],
+        );
+        const currentValidKeys = (imgRows ?? [])
+          .map((r: any) => r.storage_key)
+          .filter((k: string) => !existingStorageKeys || existingStorageKeys.has(k));
+        if (currentValidKeys.length < 4) {
+          throw new BadRequestException('Add at least 4 photographs before completing the listing.');
+        }
+
+        const updateFields: string[] = [
+          "status = 'LISTED_PRIVATELY'",
+          'published_at = NULL',
+          'rejection_reason = NULL',
+        ];
+        const updateVals: unknown[] = [];
+        if (canonicalCity && canonicalCity !== lockedProp.city) {
+          updateFields.push('city = ?');
+          updateVals.push(canonicalCity);
+        }
+        if (canonicalState && !lockedProp.state) {
+          updateFields.push('state = ?');
+          updateVals.push(canonicalState);
+        }
+        await conn.execute(`UPDATE properties SET ${updateFields.join(', ')} WHERE id = ?`, [...updateVals, id] as any[]);
+        await conn.execute(
+          `INSERT INTO property_timeline (property_id, event_code, title, detail, actor_id)
+           VALUES (?, 'PROPERTY_LISTED_PRIVATELY', 'Listing completed privately',
+                   'Saved directly to private inventory (unverified, not publicly discoverable).', ?)`,
+          [id, user.id],
+        );
+      });
+    } else {
+      const images = await this.db.one<{ c: number }>(
+        "SELECT COUNT(DISTINCT storage_key) AS c FROM property_images WHERE property_id = ? AND (storage_key LIKE 'private-properties/%' OR storage_key LIKE 'properties/%')",
+        [id],
+      );
+      if ((images?.c ?? 0) < 4) {
+        throw new BadRequestException('Add at least 4 photographs before completing the listing.');
+      }
+
+      await this.db.update('properties', id, {
+        status: 'LISTED_PRIVATELY',
+        published_at: null,
+        rejection_reason: null,
+        ...(canonicalCity && canonicalCity !== property.city ? { city: canonicalCity } : {}),
+        ...(canonicalState && !property.state ? { state: canonicalState } : {}),
+      });
+
+      await this.db.insert('property_timeline', {
+        property_id: id,
+        event_code: 'PROPERTY_LISTED_PRIVATELY',
+        title: 'Listing completed privately',
+        detail: 'Saved directly to private inventory (unverified, not publicly discoverable).',
+        actor_id: user.id,
+      });
+    }
+
+    await this.audit.record({
+      actor: user,
+      action: 'property.listed_privately',
+      objectType: 'property',
+      objectId: id,
+      metadata: {
+        previousStatus,
+        newStatus: 'LISTED_PRIVATELY',
+        partnerRole: capability.role,
+      },
+      req,
+    });
+
+    return {
+      id,
+      status: 'LISTED_PRIVATELY',
+      isPublic: false,
+      verified: false,
+      message: 'Property saved to private inventory.',
+    };
   }
 
   /** Verification team decision. Badges only ever come from verified check rows. */
@@ -526,14 +981,25 @@ export class PropertiesService {
     if (visits > 0) blockers.push(`Property has ${visits} scheduled visit(s)/viewing(s)`);
     if (maintenance > 0) blockers.push(`Property has ${maintenance} maintenance request(s)`);
 
-    const canHardDelete = totalProtectedDependencies === 0 && !hasFinancialOrLegalHistory;
+    const archiveOnlyEnforced = this.isPartnerArchiveOnlyEnforced(user);
+    if (archiveOnlyEnforced) {
+      blockers.push('Permanent deletion is disabled in partner onboarding mode');
+    }
+
+    const canHardDelete = !archiveOnlyEnforced && totalProtectedDependencies === 0 && !hasFinancialOrLegalHistory;
     const canArchive = property.status !== 'ARCHIVED';
 
     const action: 'DELETE' | 'ARCHIVE' = canHardDelete ? 'DELETE' : 'ARCHIVE';
-    const actionLabel = canHardDelete ? 'Delete permanently' : 'Archive and remove from marketplace';
+    const actionLabel = canHardDelete
+      ? 'Delete permanently'
+      : archiveOnlyEnforced
+        ? 'Archive property'
+        : 'Archive and remove from marketplace';
     const explanation = canHardDelete
       ? 'This property has no connected inquiries, applications, tenancies, or payment history. Removing it will permanently delete the property.'
-      : 'This property has protected rental, financial, or lifecycle history. Removing it will archive it from the public marketplace while 100% preserving all historical and financial records.';
+      : archiveOnlyEnforced
+        ? 'Permanent deletion is disabled during private partner onboarding. Archiving keeps the property stored for future review.'
+        : 'This property has protected rental, financial, or lifecycle history. Removing it will archive it from the public marketplace while 100% preserving all historical and financial records.';
 
     return {
       propertyId: id,
@@ -552,6 +1018,12 @@ export class PropertiesService {
   }
 
   async removeProperty(user: AuthUser, id: number, reason?: string, req?: Request) {
+    if (this.isPartnerArchiveOnlyEnforced(user)) {
+      throw new ForbiddenException(
+        'Permanent property removal is disabled in partner onboarding mode. Archive the property instead.',
+      );
+    }
+
     const eligibility = await this.getPropertyDeletionEligibility(user, id);
 
     if (eligibility.canHardDelete) {
@@ -563,6 +1035,12 @@ export class PropertiesService {
   }
 
   async deleteProperty(user: AuthUser, id: number, req?: Request) {
+    if (this.isPartnerArchiveOnlyEnforced(user)) {
+      throw new ForbiddenException(
+        'Permanent property deletion is disabled in partner onboarding mode. Archive the property instead.',
+      );
+    }
+
     const eligibility = await this.getPropertyDeletionEligibility(user, id);
 
     if (!eligibility.canHardDelete) {
@@ -616,18 +1094,41 @@ export class PropertiesService {
     }
 
     const previousStatus = property.status;
+    const inPartnerMode = this.partnerAuth?.isPartnerOnboardingMode() === true;
 
-    await this.db.update('properties', id, {
-      status: 'ARCHIVED',
-    });
+    if (inPartnerMode && typeof this.db.transaction === 'function') {
+      await this.db.transaction(async (conn) => {
+        await this.assertActivePartnerInTx(conn, user);
+        const [propRows]: any = await conn.query(
+          'SELECT id, status, listed_by_user_id, owner_id, agent_id, builder_id FROM properties WHERE id = ? AND deleted_at IS NULL FOR UPDATE',
+          [id],
+        );
+        const lockedProp = propRows?.[0];
+        if (!lockedProp) throw new NotFoundException('Listing not found.');
+        await this.assertLockedPropertyOwnedInTx(conn, lockedProp, user);
+        if (lockedProp.status === 'ARCHIVED') {
+          throw new BadRequestException('This property is already archived.');
+        }
+        await conn.execute("UPDATE properties SET status = 'ARCHIVED' WHERE id = ?", [id]);
+        await conn.execute(
+          `INSERT INTO property_timeline (property_id, event_code, title, detail, actor_id)
+           VALUES (?, 'PROPERTY_ARCHIVED', 'Property archived', ?, ?)`,
+          [id, `Archived by ${user.fullName}: ${reason.trim()}`, user.id],
+        );
+      });
+    } else {
+      await this.db.update('properties', id, {
+        status: 'ARCHIVED',
+      });
 
-    await this.db.insert('property_timeline', {
-      property_id: id,
-      event_code: 'PROPERTY_ARCHIVED',
-      title: 'Property archived',
-      detail: `Archived by ${user.fullName}: ${reason.trim()}`,
-      actor_id: user.id,
-    });
+      await this.db.insert('property_timeline', {
+        property_id: id,
+        event_code: 'PROPERTY_ARCHIVED',
+        title: 'Property archived',
+        detail: `Archived by ${user.fullName}: ${reason.trim()}`,
+        actor_id: user.id,
+      });
+    }
 
     await this.audit.record({
       actor: user,
@@ -772,7 +1273,7 @@ export class PropertiesService {
     const property = await this.db.one<any>('SELECT * FROM properties WHERE id = ? AND deleted_at IS NULL', [propertyId]);
     if (!property) throw new NotFoundException('Listing not found.');
 
-    if (!PUBLIC_STATUSES.includes(property.status)) {
+    if (this.partnerAuth?.isPartnerOnboardingMode() || !PUBLIC_STATUSES.includes(property.status)) {
       await this.assertCanEdit(user, propertyId);
     }
 
@@ -791,13 +1292,19 @@ export class PropertiesService {
     req?: Request,
   ) {
     const property = await this.assertCanEdit(user, propertyId);
+    this.assertPropertyMutable(property, user);
 
     if (!storageKey || typeof storageKey !== 'string') {
       throw new BadRequestException('A valid storageKey is required.');
     }
 
     const cleanKey = storageKey.trim().replace(/\\/g, '/');
-    if (cleanKey.includes('..') || cleanKey.startsWith('/')) {
+    if (
+      cleanKey.includes('..') ||
+      cleanKey.startsWith('/') ||
+      /%2e|%2f|%5c|%00/i.test(cleanKey) ||
+      cleanKey.includes('\0')
+    ) {
       throw new BadRequestException('Invalid storageKey path.');
     }
 
@@ -810,7 +1317,12 @@ export class PropertiesService {
       throw new ForbiddenException('Cannot attach private vault or compliance documents as property photos.');
     }
 
-    const isPropertiesNamespace = cleanKey.startsWith('properties/') || cleanKey.startsWith('demo/properties/');
+    const inPartnerMode = this.partnerAuth?.isPartnerOnboardingMode() === true;
+    const isPropertiesNamespace = inPartnerMode
+      ? cleanKey.startsWith('private-properties/') || cleanKey.startsWith('properties/')
+      : cleanKey.startsWith('private-properties/') ||
+        cleanKey.startsWith('properties/') ||
+        cleanKey.startsWith('demo/properties/');
     if (!isPropertiesNamespace) {
       throw new BadRequestException('Property images must reside within the permitted properties/ storage namespace.');
     }
@@ -820,23 +1332,36 @@ export class PropertiesService {
       user.roles.some((r) => ['ADMIN', 'SUPER_ADMIN', 'OPS_ADMIN'].includes(r));
 
     if (!isStaff) {
-      const allowedPrefixes = [`properties/${user.publicId}/`];
-      if (property.listed_by_user_id && property.listed_by_user_id !== user.id) {
+      const allowedPrefixes = [`private-properties/${user.publicId}/`, `properties/${user.publicId}/`];
+      if (!inPartnerMode && property.listed_by_user_id && property.listed_by_user_id !== user.id) {
         const lister = await this.db.one<{ public_id: string }>(
           'SELECT public_id FROM users WHERE id = ?',
           [property.listed_by_user_id],
         );
         if (lister?.public_id) {
-          allowedPrefixes.push(`properties/${lister.public_id}/`);
+          allowedPrefixes.push(`private-properties/${lister.public_id}/`, `properties/${lister.public_id}/`);
         }
       }
 
       const belongsToAuthorizedUser =
         allowedPrefixes.some((prefix) => cleanKey.startsWith(prefix)) ||
-        cleanKey.startsWith('demo/properties/');
+        (!inPartnerMode && cleanKey.startsWith('demo/properties/'));
 
       if (!belongsToAuthorizedUser) {
         throw new ForbiddenException('Image storage key does not belong to the authorized user or property.');
+      }
+    }
+
+    if (inPartnerMode) {
+      const existingAttachment = await this.db.one<{ property_id: number }>(
+        'SELECT property_id FROM property_images WHERE storage_key = ? LIMIT 1',
+        [cleanKey],
+      );
+      if (existingAttachment) {
+        if (Number(existingAttachment.property_id) !== Number(propertyId)) {
+          throw new ForbiddenException('This photograph is already attached to another listing.');
+        }
+        throw new ConflictException('This photograph is already attached to this listing.');
       }
     }
 
@@ -847,20 +1372,119 @@ export class PropertiesService {
       );
     }
 
-    const count = await this.db.one<{ c: number }>(
-      'SELECT COUNT(*) AS c FROM property_images WHERE property_id = ?',
-      [propertyId],
-    );
-    const isCover = (count?.c ?? 0) === 0 ? 1 : 0;
-    const sortOrder = count?.c ?? 0;
-    const id = await this.db.insert('property_images', {
-      property_id: propertyId,
-      storage_key: cleanKey,
-      caption: caption ?? null,
-      room_tag: roomTag ?? null,
-      is_cover: isCover,
-      sort_order: sortOrder,
-    });
+    // SEC-8F2-03: Serialize property image attachment inside a transaction locking the
+    // property row FOR UPDATE so cover/sort_order stay consistent, and map MySQL
+    // uq_property_images_storage_key (ER_DUP_ENTRY) to safe 403/409 responses.
+    let id: number;
+    let isCover: number;
+    let sortOrder: number;
+
+    const handleDupError = async (err: any): Promise<never> => {
+      if (err?.code === 'ER_DUP_ENTRY' || err?.errno === 1062) {
+        const existing = await this.db.one<{ property_id: number }>(
+          'SELECT property_id FROM property_images WHERE storage_key = ? LIMIT 1',
+          [cleanKey],
+        );
+        if (existing && Number(existing.property_id) !== Number(propertyId)) {
+          throw new ForbiddenException('This photograph is already attached to another listing.');
+        }
+        throw new ConflictException('This photograph is already attached to this listing.');
+      }
+      throw err;
+    };
+
+    if (typeof this.db.transaction === 'function') {
+      try {
+        const result = await this.db.transaction(async (conn) => {
+          await this.assertActivePartnerInTx(conn, user);
+          const [propRows]: any = await conn.query(
+            'SELECT id, status, listed_by_user_id, owner_id, agent_id, builder_id FROM properties WHERE id = ? AND deleted_at IS NULL FOR UPDATE',
+            [propertyId],
+          );
+          const lockedProp = propRows?.[0];
+          if (!lockedProp) {
+            throw new NotFoundException('Property not found.');
+          }
+          await this.assertLockedPropertyOwnedInTx(conn, lockedProp, user);
+          this.assertPropertyMutable(lockedProp, user);
+
+          // SEC-8F2-08 / SEC-8F3D-01: Validate & lock upload lifecycle record (prevents attaching
+          // unregistered, detached, or expired uploads or racing against orphan cleanup).
+          const [uploadRows]: any = await conn.query(
+            'SELECT id, uploader_user_id, status, expires_at FROM partner_media_uploads WHERE storage_key = ? FOR UPDATE',
+            [cleanKey],
+          );
+          const uploadRow = uploadRows?.[0];
+          if (!uploadRow && cleanKey.startsWith('private-properties/')) {
+            throw new ForbiddenException('This photograph upload is not registered or is no longer eligible for attachment.');
+          }
+          if (uploadRow) {
+            if (
+              uploadRow.status !== 'PENDING' ||
+              (!isStaff && Number(uploadRow.uploader_user_id) !== user.id) ||
+              new Date(uploadRow.expires_at).getTime() <= Date.now()
+            ) {
+              throw new ForbiddenException('This photograph upload has expired or is no longer eligible for attachment.');
+            }
+          }
+
+          const [statsRows]: any = await conn.query(
+            'SELECT COUNT(*) AS c, COALESCE(MAX(sort_order) + 1, 0) AS next_order FROM property_images WHERE property_id = ?',
+            [propertyId],
+          );
+          const cnt = Number(statsRows?.[0]?.c ?? 0);
+          const nextIsCover = cnt === 0 ? 1 : 0;
+          const nextSortOrder = cnt === 0 ? 0 : Number(statsRows?.[0]?.next_order ?? cnt);
+
+          const [ins]: any = await conn.execute(
+            `INSERT INTO property_images (property_id, storage_key, caption, room_tag, is_cover, sort_order)
+             VALUES (?, ?, ?, ?, ?, ?)`,
+            [propertyId, cleanKey, caption ?? null, roomTag ?? null, nextIsCover, nextSortOrder],
+          );
+
+          if (uploadRow) {
+            await conn.execute(
+              `UPDATE partner_media_uploads
+                  SET status = 'ATTACHED', attached_property_id = ?, attached_at = NOW()
+                WHERE id = ?`,
+              [propertyId, uploadRow.id],
+            );
+          }
+
+          return {
+            id: Number(ins.insertId),
+            isCover: nextIsCover,
+            sortOrder: nextSortOrder,
+          };
+        });
+        id = result.id;
+        isCover = result.isCover;
+        sortOrder = result.sortOrder;
+      } catch (err) {
+        await handleDupError(err);
+        throw err;
+      }
+    } else {
+      const count = await this.db.one<{ c: number }>(
+        'SELECT COUNT(*) AS c FROM property_images WHERE property_id = ?',
+        [propertyId],
+      );
+      isCover = (count?.c ?? 0) === 0 ? 1 : 0;
+      sortOrder = count?.c ?? 0;
+      try {
+        id = await this.db.insert('property_images', {
+          property_id: propertyId,
+          storage_key: cleanKey,
+          caption: caption ?? null,
+          room_tag: roomTag ?? null,
+          is_cover: isCover,
+          sort_order: sortOrder,
+        });
+      } catch (err) {
+        await handleDupError(err);
+        throw err;
+      }
+    }
     await this.recalculateQuality(propertyId);
     await this.audit.record({
       actor: user,
@@ -874,75 +1498,212 @@ export class PropertiesService {
   }
 
   async setCoverImage(user: AuthUser, propertyId: number, imageId: number, req?: Request) {
-    await this.assertCanEdit(user, propertyId);
-    const img = await this.db.one<any>(
-      'SELECT id FROM property_images WHERE id = ? AND property_id = ?',
-      [imageId, propertyId],
-    );
-    if (!img) throw new NotFoundException('Photograph not found on this listing.');
+    const property = await this.assertCanEdit(user, propertyId);
+    this.assertPropertyMutable(property, user);
 
-    await this.db.execute('UPDATE property_images SET is_cover = 0 WHERE property_id = ?', [propertyId]);
-    await this.db.execute('UPDATE property_images SET is_cover = 1 WHERE id = ? AND property_id = ?', [
-      imageId,
-      propertyId,
-    ]);
+    if (typeof this.db.transaction === 'function') {
+      await this.db.transaction(async (conn) => {
+        await this.assertActivePartnerInTx(conn, user);
+        const [propRows]: any = await conn.query(
+          'SELECT id, status, listed_by_user_id, owner_id, agent_id, builder_id FROM properties WHERE id = ? AND deleted_at IS NULL FOR UPDATE',
+          [propertyId],
+        );
+        const lockedProp = propRows?.[0];
+        if (!lockedProp) throw new NotFoundException('Listing not found.');
+        await this.assertLockedPropertyOwnedInTx(conn, lockedProp, user);
+        this.assertPropertyMutable(lockedProp, user);
 
-    await this.audit.record({
-      actor: user,
-      action: 'property.cover_image_set',
-      objectType: 'property',
-      objectId: propertyId,
-      metadata: { imageId },
-      req,
-    });
+        const [imgRows]: any = await conn.query(
+          'SELECT id FROM property_images WHERE property_id = ? FOR UPDATE',
+          [propertyId],
+        );
+        const ownedIds = new Set((imgRows ?? []).map((r: any) => Number(r.id)));
+        if (!ownedIds.has(Number(imageId))) {
+          throw new NotFoundException('Photograph not found on this listing.');
+        }
+
+        await conn.execute('UPDATE property_images SET is_cover = 0 WHERE property_id = ?', [propertyId]);
+        await conn.execute('UPDATE property_images SET is_cover = 1 WHERE id = ? AND property_id = ?', [
+          imageId,
+          propertyId,
+        ]);
+        await conn.execute(
+          `INSERT INTO audit_logs (actor_id, actor_role, action, object_type, object_id, result, metadata)
+           VALUES (?, ?, 'property.cover_image_set', 'property', ?, 'SUCCESS', ?)`,
+          [user.id, user.roles?.[0] ?? null, propertyId, JSON.stringify({ imageId })],
+        );
+      });
+    } else {
+      const img = await this.db.one<any>(
+        'SELECT id FROM property_images WHERE id = ? AND property_id = ?',
+        [imageId, propertyId],
+      );
+      if (!img) throw new NotFoundException('Photograph not found on this listing.');
+
+      await this.db.execute('UPDATE property_images SET is_cover = 0 WHERE property_id = ?', [propertyId]);
+      await this.db.execute('UPDATE property_images SET is_cover = 1 WHERE id = ? AND property_id = ?', [
+        imageId,
+        propertyId,
+      ]);
+
+      await this.audit.record({
+        actor: user,
+        action: 'property.cover_image_set',
+        objectType: 'property',
+        objectId: propertyId,
+        metadata: { imageId },
+        req,
+      });
+    }
 
     return { success: true, coverImageId: imageId };
   }
 
   async reorderImages(user: AuthUser, propertyId: number, imageIds: number[], req?: Request) {
-    await this.assertCanEdit(user, propertyId);
-    if (!Array.isArray(imageIds)) {
-      throw new BadRequestException('imageIds must be an array of image IDs.');
+    const property = await this.assertCanEdit(user, propertyId);
+    this.assertPropertyMutable(property, user);
+    if (!Array.isArray(imageIds) || imageIds.some((id) => !Number.isInteger(id) || id <= 0)) {
+      throw new BadRequestException('imageIds must be an array of valid image IDs.');
+    }
+    if (new Set(imageIds).size !== imageIds.length) {
+      throw new BadRequestException('imageIds must not contain duplicate IDs.');
     }
 
-    for (let i = 0; i < imageIds.length; i++) {
-      await this.db.execute(
-        'UPDATE property_images SET sort_order = ? WHERE id = ? AND property_id = ?',
-        [i, imageIds[i], propertyId],
-      );
-    }
+    if (typeof this.db.transaction === 'function') {
+      await this.db.transaction(async (conn) => {
+        await this.assertActivePartnerInTx(conn, user);
+        const [propRows]: any = await conn.query(
+          'SELECT id, status, listed_by_user_id, owner_id, agent_id, builder_id FROM properties WHERE id = ? AND deleted_at IS NULL FOR UPDATE',
+          [propertyId],
+        );
+        const lockedProp = propRows?.[0];
+        if (!lockedProp) throw new NotFoundException('Listing not found.');
+        await this.assertLockedPropertyOwnedInTx(conn, lockedProp, user);
+        this.assertPropertyMutable(lockedProp, user);
 
-    await this.audit.record({
-      actor: user,
-      action: 'property.images_reordered',
-      objectType: 'property',
-      objectId: propertyId,
-      metadata: { imageIds },
-      req,
-    });
+        const [ownedRows]: any = await conn.query(
+          'SELECT id FROM property_images WHERE property_id = ? FOR UPDATE',
+          [propertyId],
+        );
+        const ownedSet = new Set((ownedRows ?? []).map((r: any) => Number(r.id)));
+        if (imageIds.some((id) => !ownedSet.has(id))) {
+          throw new ForbiddenException('One or more photographs do not belong to this listing.');
+        }
+
+        for (let i = 0; i < imageIds.length; i++) {
+          await conn.execute(
+            'UPDATE property_images SET sort_order = ? WHERE id = ? AND property_id = ?',
+            [i, imageIds[i], propertyId],
+          );
+        }
+        await conn.execute(
+          `INSERT INTO audit_logs (actor_id, actor_role, action, object_type, object_id, result, metadata)
+           VALUES (?, ?, 'property.images_reordered', 'property', ?, 'SUCCESS', ?)`,
+          [user.id, user.roles?.[0] ?? null, propertyId, JSON.stringify({ imageIds })],
+        );
+      });
+    } else {
+      if (imageIds.length > 0) {
+        const ownedRows = await this.db.query<{ id: number }>(
+          'SELECT id FROM property_images WHERE property_id = ?',
+          [propertyId],
+        );
+        const ownedSet = new Set(ownedRows.map((r) => Number(r.id)));
+        if (imageIds.some((id) => !ownedSet.has(id))) {
+          throw new ForbiddenException('One or more photographs do not belong to this listing.');
+        }
+      }
+
+      for (let i = 0; i < imageIds.length; i++) {
+        await this.db.execute(
+          'UPDATE property_images SET sort_order = ? WHERE id = ? AND property_id = ?',
+          [i, imageIds[i], propertyId],
+        );
+      }
+
+      await this.audit.record({
+        actor: user,
+        action: 'property.images_reordered',
+        objectType: 'property',
+        objectId: propertyId,
+        metadata: { imageIds },
+        req,
+      });
+    }
 
     return { success: true };
   }
 
   async removeImage(user: AuthUser, propertyId: number, imageId: number, req?: Request) {
-    await this.assertCanEdit(user, propertyId);
-    const img = await this.db.one<any>(
-      'SELECT * FROM property_images WHERE id = ? AND property_id = ?',
-      [imageId, propertyId],
-    );
-    if (!img) throw new NotFoundException('Photograph not found on this listing.');
+    const property = await this.assertCanEdit(user, propertyId);
+    this.assertPropertyMutable(property, user);
+    const inPartnerMode = this.partnerAuth?.isPartnerOnboardingMode() === true;
 
-    await this.db.execute('DELETE FROM property_images WHERE id = ? AND property_id = ?', [imageId, propertyId]);
+    let removedImg: any;
+    if (inPartnerMode && typeof this.db.transaction === 'function') {
+      removedImg = await this.db.transaction(async (conn) => {
+        await this.assertActivePartnerInTx(conn, user);
+        const [propRows]: any = await conn.query(
+          'SELECT id, status, listed_by_user_id, owner_id, agent_id, builder_id FROM properties WHERE id = ? AND deleted_at IS NULL FOR UPDATE',
+          [propertyId],
+        );
+        const lockedProp = propRows?.[0];
+        if (!lockedProp) throw new NotFoundException('Listing not found.');
+        await this.assertLockedPropertyOwnedInTx(conn, lockedProp, user);
+        this.assertPropertyMutable(lockedProp, user);
 
-    if (img.is_cover) {
-      const nextFirst = await this.db.one<any>(
-        'SELECT id FROM property_images WHERE property_id = ? ORDER BY sort_order ASC, id ASC LIMIT 1',
-        [propertyId],
+        const [imgRows]: any = await conn.query(
+          'SELECT * FROM property_images WHERE id = ? AND property_id = ? FOR UPDATE',
+          [imageId, propertyId],
+        );
+        const img = imgRows?.[0];
+        if (!img) throw new NotFoundException('Photograph not found on this listing.');
+
+        await conn.execute('DELETE FROM property_images WHERE id = ? AND property_id = ?', [imageId, propertyId]);
+
+        if (img.is_cover) {
+          const [nextRows]: any = await conn.query(
+            'SELECT id FROM property_images WHERE property_id = ? ORDER BY sort_order ASC, id ASC LIMIT 1',
+            [propertyId],
+          );
+          if (nextRows?.[0]) {
+            await conn.execute('UPDATE property_images SET is_cover = 1 WHERE id = ?', [nextRows[0].id]);
+          }
+        }
+
+        // SEC-8F2-08: Mark detached in partner_media_uploads (or insert a DETACHED tombstone
+        // for legacy keys) so the detached key is immediately ineligible for read/re-attach.
+        await conn.execute(
+          `INSERT INTO partner_media_uploads (storage_key, uploader_user_id, status, expires_at, detached_at)
+           VALUES (?, ?, 'DETACHED', NOW(), NOW())
+           ON DUPLICATE KEY UPDATE status = 'DETACHED', attached_property_id = NULL, detached_at = NOW()`,
+          [img.storage_key, user.id],
+        );
+
+        return img;
+      });
+    } else {
+      const img = await this.db.one<any>(
+        'SELECT * FROM property_images WHERE id = ? AND property_id = ?',
+        [imageId, propertyId],
       );
-      if (nextFirst) {
-        await this.db.execute('UPDATE property_images SET is_cover = 1 WHERE id = ?', [nextFirst.id]);
+      if (!img) throw new NotFoundException('Photograph not found on this listing.');
+
+      await this.db.execute('DELETE FROM property_images WHERE id = ? AND property_id = ?', [imageId, propertyId]);
+
+      if (img.is_cover) {
+        const nextFirst = await this.db.one<any>(
+          'SELECT id FROM property_images WHERE property_id = ? ORDER BY sort_order ASC, id ASC LIMIT 1',
+          [propertyId],
+        );
+        if (nextFirst) {
+          await this.db.execute('UPDATE property_images SET is_cover = 1 WHERE id = ?', [nextFirst.id]);
+        }
       }
+      removedImg = img;
     }
+
+    const img = removedImg;
 
     await this.recalculateQuality(propertyId);
     await this.audit.record({
@@ -958,6 +1719,16 @@ export class PropertiesService {
   }
 
   // -------------------------------------------------------------- internals
+  private async setAmenitiesOnConn(conn: any, propertyId: number, codes: string[]) {
+    await conn.execute('DELETE FROM property_amenities WHERE property_id = ?', [propertyId]);
+    if (!codes.length) return;
+    await conn.execute(
+      `INSERT IGNORE INTO property_amenities (property_id, amenity_id)
+       SELECT ?, id FROM amenities WHERE code IN (${codes.map(() => '?').join(',')})`,
+      [propertyId, ...codes] as any[],
+    );
+  }
+
   private async setAmenities(propertyId: number, codes: string[]) {
     await this.db.execute('DELETE FROM property_amenities WHERE property_id = ?', [propertyId]);
     if (!codes.length) return;

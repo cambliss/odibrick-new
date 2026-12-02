@@ -7,7 +7,14 @@ import {
   ArchivePropertyDto,
   AttachImageDto, CreatePropertyDto, ModerateDto, PropertySearchDto, RemovePropertyDto, ReorderImagesDto, UpdatePropertyDto, VerificationCheckDto,
 } from './properties.dto';
-import { CurrentUser, Public, RequirePermissions, Roles } from '../../common/auth/decorators';
+import {
+  AllowPartnerOnboardingWithoutContactOtp,
+  CurrentUser,
+  PartnerPortalSession,
+  Public,
+  RequirePermissions,
+  Roles,
+} from '../../common/auth/decorators';
 import { AuthUser } from '../../common/auth/auth.types';
 import { sha256 } from '../../common/util/crypto';
 
@@ -35,6 +42,7 @@ export class PropertiesController {
   }
 
   @Get('mine')
+  @PartnerPortalSession()
   @Roles('OWNER', 'AGENT', 'BUILDER', 'ADMIN', 'SUPER_ADMIN')
   listMine(
     @CurrentUser() user: AuthUser,
@@ -52,6 +60,7 @@ export class PropertiesController {
   }
 
   @Get('mine/:id')
+  @PartnerPortalSession()
   findOwned(@CurrentUser() user: AuthUser, @Param('id', ParseIntPipe) id: number) {
     return this.properties.findOwned(user, id);
   }
@@ -87,12 +96,16 @@ export class PropertiesController {
   }
 
   @Post()
+  @PartnerPortalSession()
+  @AllowPartnerOnboardingWithoutContactOtp()
   @RequirePermissions('property.create')
   create(@CurrentUser() user: AuthUser, @Body() dto: CreatePropertyDto, @Req() req: Request) {
     return this.properties.create(user, dto, req);
   }
 
   @Patch(':id')
+  @PartnerPortalSession()
+  @AllowPartnerOnboardingWithoutContactOtp()
   update(
     @CurrentUser() user: AuthUser,
     @Param('id', ParseIntPipe) id: number,
@@ -105,6 +118,18 @@ export class PropertiesController {
   @Post(':id/submit')
   submit(@CurrentUser() user: AuthUser, @Param('id', ParseIntPipe) id: number, @Req() req: Request) {
     return this.properties.submitForVerification(user, id, req);
+  }
+
+  /** Phase 8B: Direct private listing completion (DRAFT -> LISTED_PRIVATELY) without admin approval. */
+  @Post(':id/complete-private')
+  @PartnerPortalSession()
+  @AllowPartnerOnboardingWithoutContactOtp()
+  completePrivate(
+    @CurrentUser() user: AuthUser,
+    @Param('id', ParseIntPipe) id: number,
+    @Req() req: Request,
+  ) {
+    return this.properties.completePrivateListing(user, id, req);
   }
 
   @Post(':id/duplicate')
@@ -128,6 +153,8 @@ export class PropertiesController {
   }
 
   @Post(':id/archive')
+  @PartnerPortalSession()
+  @AllowPartnerOnboardingWithoutContactOtp()
   archive(
     @CurrentUser() user: AuthUser,
     @Param('id', ParseIntPipe) id: number,
@@ -159,6 +186,7 @@ export class PropertiesController {
   }
 
   @Get(':id/images')
+  @PartnerPortalSession()
   getImages(
     @CurrentUser() user: AuthUser,
     @Param('id', ParseIntPipe) id: number,
@@ -167,6 +195,8 @@ export class PropertiesController {
   }
 
   @Post(':id/images')
+  @PartnerPortalSession()
+  @AllowPartnerOnboardingWithoutContactOtp()
   attachImage(
     @CurrentUser() user: AuthUser,
     @Param('id', ParseIntPipe) id: number,
@@ -177,6 +207,8 @@ export class PropertiesController {
   }
 
   @Post(':id/images/:imageId/cover')
+  @PartnerPortalSession()
+  @AllowPartnerOnboardingWithoutContactOtp()
   setCoverImage(
     @CurrentUser() user: AuthUser,
     @Param('id', ParseIntPipe) id: number,
@@ -187,6 +219,8 @@ export class PropertiesController {
   }
 
   @Post(':id/images/reorder')
+  @PartnerPortalSession()
+  @AllowPartnerOnboardingWithoutContactOtp()
   reorderImages(
     @CurrentUser() user: AuthUser,
     @Param('id', ParseIntPipe) id: number,
@@ -197,6 +231,8 @@ export class PropertiesController {
   }
 
   @Delete(':id/images/:imageId')
+  @PartnerPortalSession()
+  @AllowPartnerOnboardingWithoutContactOtp()
   removeImage(
     @CurrentUser() user: AuthUser,
     @Param('id', ParseIntPipe) id: number,

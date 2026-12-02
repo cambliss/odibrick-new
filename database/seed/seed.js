@@ -17,8 +17,10 @@ const path = require('path');
 const crypto = require('crypto');
 const mysql = require('mysql2/promise');
 const argon2 = require('argon2');
+const { assertSafeSeedEnvironment } = require('./seed-guard');
 
 loadEnv();
+assertSafeSeedEnvironment(process.env);
 
 const DEMO_PASSWORD = 'OdibrickDemo2026';
 const CITIES = [
@@ -43,11 +45,17 @@ async function main() {
       ? fs.readFileSync(process.env.DB_SSL_CA, 'utf8')
       : undefined);
 
+  const rawTimeout = (process.env.DB_CONNECT_TIMEOUT_MS || '').trim();
+  const connectTimeout = rawTimeout && /^\d+$/.test(rawTimeout) && Number(rawTimeout) >= 1000 && Number(rawTimeout) <= 120000
+    ? Number(rawTimeout)
+    : 10000;
+
   const ssl =
     process.env.DB_SSL === 'true' || process.env.DB_SSL === '1'
       ? {
           minVersion: 'TLSv1.2',
           rejectUnauthorized: true,
+          verifyIdentity: true,
           ...(ca ? { ca } : {}),
         }
       : undefined;
@@ -59,6 +67,7 @@ async function main() {
     password: process.env.DB_PASSWORD || '',
     database: process.env.DB_NAME || 'odibrick',
     ssl,
+    connectTimeout,
     multipleStatements: false,
   });
 

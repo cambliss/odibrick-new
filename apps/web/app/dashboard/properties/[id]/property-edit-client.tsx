@@ -6,6 +6,12 @@ import Link from 'next/link';
 import { Badge, Button, Card, ErrorNote, StatusChip } from '@/components/ui';
 import { api, ApiError } from '@/lib/api';
 import { inr, titleCase } from '@/lib/format';
+import {
+  PARTNER_LISTED_NOTICE,
+  PARTNER_LISTED_NOTICE_DETAIL,
+  finalListingAction,
+  propertyStatusLabel,
+} from '@/lib/partner-routes';
 
 type PropertyImage = {
   id: number;
@@ -83,14 +89,24 @@ const ALLOWED_MIME_TYPES = new Set([
 
 const MAX_FILE_SIZE = 10 * 1024 * 1024; // 10 MB
 
-export function PropertyEditClient({ initialData }: { initialData: PropertyManageData }) {
+export function PropertyEditClient({
+  initialData,
+  partnerMode = false,
+}: {
+  initialData: PropertyManageData;
+  partnerMode?: boolean;
+}) {
   const router = useRouter();
   const [property, setProperty] = useState<PropertyManageData>(initialData);
   const [images, setImages] = useState<PropertyImage[]>(initialData.images || []);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
+  const [archiveOpen, setArchiveOpen] = useState(false);
+  const [archiveReason, setArchiveReason] = useState('');
+  const [archiveError, setArchiveError] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const finalAction = finalListingAction(partnerMode, property.id);
 
   const refreshImages = async () => {
     try {
@@ -218,18 +234,53 @@ export function PropertyEditClient({ initialData }: { initialData: PropertyManag
 
   const handleSubmitForVerification = async () => {
     if (images.length < 4) {
-      setError('You must have at least 4 photographs attached before submitting for verification.');
+      setError(
+        partnerMode
+          ? 'You must have at least 4 photographs attached before listing this property.'
+          : 'You must have at least 4 photographs attached before submitting for verification.',
+      );
       return;
     }
     setBusy(true);
     setError(null);
+    setSuccess(null);
     try {
-      await api(`/properties/${property.id}/submit`, { method: 'POST' });
-      setProperty((prev) => ({ ...prev, status: 'PENDING_VERIFICATION' }));
-      setSuccess('Listing submitted for verification successfully!');
+      await api(finalAction.endpoint, { method: 'POST' });
+      if (partnerMode) {
+        setProperty((prev) => ({ ...prev, status: 'LISTED_PRIVATELY' }));
+        setSuccess(`${PARTNER_LISTED_NOTICE} ${PARTNER_LISTED_NOTICE_DETAIL}`);
+      } else {
+        setProperty((prev) => ({ ...prev, status: 'PENDING_VERIFICATION' }));
+        setSuccess('Listing submitted for verification successfully!');
+      }
       router.refresh();
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'Failed to submit listing for verification.');
+      setError(err instanceof ApiError ? err.message : finalAction.errorFallback);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleConfirmArchive = async () => {
+    const reason = archiveReason.trim();
+    if (!reason) {
+      setArchiveError('Please provide a reason for archiving this property.');
+      return;
+    }
+    setBusy(true);
+    setArchiveError(null);
+    try {
+      await api(`/properties/${property.id}/archive`, {
+        method: 'POST',
+        body: JSON.stringify({ reason }),
+      });
+      setProperty((prev) => ({ ...prev, status: 'ARCHIVED' }));
+      setArchiveOpen(false);
+      setArchiveReason('');
+      setSuccess('Property archived successfully.');
+      router.refresh();
+    } catch (err) {
+      setArchiveError(err instanceof ApiError ? err.message : 'Failed to archive property.');
     } finally {
       setBusy(false);
     }
@@ -254,7 +305,10 @@ export function PropertyEditClient({ initialData }: { initialData: PropertyManag
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-2">
-              <StatusChip status={property.status} />
+              <StatusChip
+                status={property.status}
+                label={propertyStatusLabel(property.status, partnerMode)}
+              />
               <Badge>{titleCase(property.listingType)}</Badge>
               <Badge>{titleCase(property.propertyType)}</Badge>
               {isRequirementSatisfied ? (
@@ -296,11 +350,13 @@ export function PropertyEditClient({ initialData }: { initialData: PropertyManag
             </div>
 
             <div className="flex flex-wrap gap-2">
-              <Button href={`/dashboard/properties/${property.id}/edit`} variant="primary" size="sm">
-                Edit Property
-              </Button>
+              {!(partnerMode && property.status === 'ARCHIVED') ? (
+                <Button href={`/dashboard/properties/${property.id}/edit`} variant="primary" size="sm">
+                  Edit Property
+                </Button>
+              ) : null}
 
-              {property.status === 'ACTIVE' ? (
+              {!partnerMode && property.status === 'ACTIVE' ? (
                 <Button href={`/${property.slug}`} variant="secondary" size="sm">
                   View public listing ↗
                 </Button>
@@ -312,20 +368,81 @@ export function PropertyEditClient({ initialData }: { initialData: PropertyManag
                     Edit in wizard
                   </Button>
                   <Button onClick={handleSubmitForVerification} disabled={busy || !isRequirementSatisfied} size="sm">
-                    {busy ? 'Submitting…' : 'Submit for verification'}
+                    {busy ? finalAction.busyLabel : finalAction.label}
                   </Button>
                 </>
+              ) : null}
+
+              {partnerMode && property.status !== 'ARCHIVED' ? (
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  disabled={busy}
+                  onClick={() => {
+                    setArchiveReason('');
+                    setArchiveError(null);
+                    setArchiveOpen(true);
+                  }}
+                >
+                  Archive
+                </Button>
               ) : null}
             </div>
           </div>
         </div>
 
-        {property.rejectionReason ? (
+        {!partnerMode && property.rejectionReason ? (
           <div className="mt-4 rounded-card border border-alert/30 bg-alert/10 p-4 text-[13px] text-alert">
             <strong>Verification feedback:</strong> {property.rejectionReason}
           </div>
         ) : null}
       </Card>
+
+      {partnerMode && archiveOpen ? (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-ink/50 backdrop-blur-sm p-4">
+          <div className="w-full max-w-md rounded-card bg-white p-6 shadow-2xl border border-line space-y-4">
+            <div className="flex items-start justify-between border-b border-line pb-3">
+              <div>
+                <h3 className="font-display text-lg font-semibold text-ink">Archive Property</h3>
+                <p className="text-xs text-muted mt-0.5">
+                  Archived properties are removed from active inventory and remain stored in Odibrick records.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setArchiveOpen(false)}
+                className="text-muted hover:text-ink p-1"
+              >
+                ✕
+              </button>
+            </div>
+            <div>
+              <label className="block text-xs font-semibold uppercase tracking-wider text-muted mb-1">
+                Archive Reason <span className="text-alert">*</span>
+              </label>
+              <textarea
+                rows={2}
+                value={archiveReason}
+                onChange={(e) => {
+                  setArchiveReason(e.target.value);
+                  setArchiveError(null);
+                }}
+                placeholder="e.g. Unit leased, sold, or temporarily unavailable..."
+                className="w-full rounded-input border border-line bg-white p-2.5 text-xs text-ink focus:outline-none focus:ring-1 focus:ring-seal"
+              />
+              {archiveError ? <p className="mt-1 text-xs text-alert">{archiveError}</p> : null}
+            </div>
+            <div className="flex justify-end gap-2 pt-3 border-t border-line">
+              <Button variant="secondary" size="sm" onClick={() => setArchiveOpen(false)}>
+                Cancel
+              </Button>
+              <Button size="sm" disabled={busy} onClick={handleConfirmArchive}>
+                {busy ? 'Archiving…' : 'Confirm Archive'}
+              </Button>
+            </div>
+          </div>
+        </div>
+      ) : null}
 
       {/* Notifications */}
       {error ? <ErrorNote>{error}</ErrorNote> : null}
@@ -341,7 +458,9 @@ export function PropertyEditClient({ initialData }: { initialData: PropertyManag
           <div>
             <h2 className="font-display text-xl font-semibold">Property Photographs</h2>
             <p className="text-[13px] text-muted">
-              Photographs are verified against property registry documents. Minimum 4 photos required for publication.
+              {partnerMode
+                ? 'Minimum 4 photographs required before listing this property.'
+                : 'Photographs are verified against property registry documents. Minimum 4 photos required for publication.'}
             </p>
           </div>
 

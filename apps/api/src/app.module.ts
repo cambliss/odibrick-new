@@ -7,7 +7,9 @@ import configuration from './config/configuration';
 
 import { DatabaseModule } from './common/database/database.module';
 import { AuditModule } from './common/audit/audit.module';
+import { PartnerOnboardingAuthModule } from './common/auth/partner-onboarding-auth.module';
 import { JwtAuthGuard } from './common/auth/jwt-auth.guard';
+import { PartnerPortalGuard } from './common/auth/partner-portal.guard';
 import { RolesGuard } from './common/auth/roles.guard';
 import { ContactVerifiedGuard } from './common/auth/contact-verified.guard';
 import { AllExceptionsFilter } from './common/http/http-exception.filter';
@@ -42,6 +44,7 @@ import { HealthModule } from './modules/health/health.module';
     ScheduleModule.forRoot(),
     DatabaseModule,
     AuditModule,
+    PartnerOnboardingAuthModule,
     StorageModule,
     NotificationsModule,
     AuthModule,
@@ -66,11 +69,14 @@ import { HealthModule } from './modules/health/health.module';
     HealthModule,
   ],
   providers: [
-    // Auth first, then role/permission checks, then contact OTP verification gate, then rate limiting.
+    // SEC-8F2-07: Rate limiting FIRST so burst traffic is rejected before JWT verification,
+    // Argon2id password hashing, or DB eligibility queries; then JWT auth, partner-portal
+    // deny-by-default policy (no-op in FULL mode), role/permission checks, and contact OTP gate.
+    { provide: APP_GUARD, useClass: ThrottlerGuard },
     { provide: APP_GUARD, useClass: JwtAuthGuard },
+    { provide: APP_GUARD, useClass: PartnerPortalGuard },
     { provide: APP_GUARD, useClass: RolesGuard },
     { provide: APP_GUARD, useClass: ContactVerifiedGuard },
-    { provide: APP_GUARD, useClass: ThrottlerGuard },
     { provide: APP_FILTER, useClass: AllExceptionsFilter },
   ],
 })

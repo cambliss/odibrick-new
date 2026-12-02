@@ -26,11 +26,24 @@ async function main() {
       ? fs.readFileSync(process.env.DB_SSL_CA, 'utf8')
       : undefined);
 
+  const rawTimeout = (process.env.DB_CONNECT_TIMEOUT_MS || '').trim();
+  let connectTimeout = 10000;
+  if (rawTimeout) {
+    if (!/^\d+$/.test(rawTimeout)) {
+      throw new Error(`FATAL: Invalid DB_CONNECT_TIMEOUT_MS "${rawTimeout}". Must be an integer between 1000 and 120000.`);
+    }
+    connectTimeout = Number(rawTimeout);
+    if (connectTimeout < 1000 || connectTimeout > 120000) {
+      throw new Error(`FATAL: Invalid DB_CONNECT_TIMEOUT_MS "${rawTimeout}". Must be between 1000 and 120000 ms.`);
+    }
+  }
+
   const ssl =
     process.env.DB_SSL === 'true' || process.env.DB_SSL === '1'
       ? {
           minVersion: 'TLSv1.2',
           rejectUnauthorized: true,
+          verifyIdentity: true,
           ...(ca ? { ca } : {}),
         }
       : undefined;
@@ -42,6 +55,7 @@ async function main() {
     password: process.env.DB_PASSWORD || '',
     database: process.env.DB_NAME || 'odibrick',
     ssl,
+    connectTimeout,
     multipleStatements: !statusOnly,
   });
 

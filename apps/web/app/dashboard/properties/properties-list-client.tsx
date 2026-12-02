@@ -4,7 +4,9 @@ import { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Badge, Button, Card, EmptyState, StatusChip } from '@/components/ui';
+import { api, ApiError } from '@/lib/api';
 import { inr, relative, titleCase } from '@/lib/format';
+import { propertyStatusLabel, removalControls } from '@/lib/partner-routes';
 
 export type Listing = {
   id: number;
@@ -27,13 +29,20 @@ export type Listing = {
   updated_at: string;
 };
 
-export function PropertiesListClient({ initialListings }: { initialListings: Listing[] }) {
+export function PropertiesListClient({
+  initialListings,
+  partnerMode = false,
+}: {
+  initialListings: Listing[];
+  partnerMode?: boolean;
+}) {
   const router = useRouter();
   const [listings, setListings] = useState<Listing[]>(initialListings);
   const [submitting, setSubmitting] = useState(false);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const controls = removalControls(partnerMode);
 
-  // Unified removal modal state
+  // Unified removal modal state (FULL mode)
   const [removeModal, setRemoveModal] = useState<{
     isOpen: boolean;
     property?: Listing;
@@ -44,9 +53,54 @@ export function PropertiesListClient({ initialListings }: { initialListings: Lis
     reason: '',
   });
 
+  // Archive-only modal state (PARTNER_ONBOARDING mode)
+  const [archiveModal, setArchiveModal] = useState<{
+    isOpen: boolean;
+    property?: Listing;
+    reason: string;
+    error?: string | null;
+  }>({
+    isOpen: false,
+    reason: '',
+    error: null,
+  });
+
   const showToast = (msg: string) => {
     setToastMessage(msg);
     setTimeout(() => setToastMessage(null), 4000);
+  };
+
+  const handleOpenArchiveModal = (prop: Listing) => {
+    setArchiveModal({ isOpen: true, property: prop, reason: '', error: null });
+  };
+
+  const handleConfirmArchive = async () => {
+    if (!archiveModal.property) return;
+    const reason = archiveModal.reason.trim();
+    if (!reason) {
+      setArchiveModal((m) => ({ ...m, error: 'Please provide a reason for archiving this property.' }));
+      return;
+    }
+    try {
+      setSubmitting(true);
+      await api(controls.endpoint(archiveModal.property.id), {
+        method: 'POST',
+        body: JSON.stringify({ reason }),
+      });
+      setListings((prev) =>
+        prev.map((p) => (p.id === archiveModal.property?.id ? { ...p, status: 'ARCHIVED' } : p)),
+      );
+      showToast(`Property "${archiveModal.property.title}" archived.`);
+      setArchiveModal({ isOpen: false, reason: '', error: null });
+      router.refresh();
+    } catch (err) {
+      setArchiveModal((m) => ({
+        ...m,
+        error: err instanceof ApiError ? err.message : 'Failed to archive property.',
+      }));
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   const handleOpenRemoveModal = async (prop: Listing) => {
@@ -123,15 +177,18 @@ export function PropertiesListClient({ initialListings }: { initialListings: Lis
               <div className="flex flex-wrap items-start justify-between gap-4">
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-2">
-                    <StatusChip status={listing.status} />
-                    {listing.is_featured ? <Badge tone="ochre">Promoted</Badge> : null}
-                    {listing.verified_checks > 0 ? (
+                    <StatusChip
+                      status={listing.status}
+                      label={propertyStatusLabel(listing.status, partnerMode)}
+                    />
+                    {!partnerMode && listing.is_featured ? <Badge tone="ochre">Promoted</Badge> : null}
+                    {!partnerMode && listing.verified_checks > 0 ? (
                       <Badge tone="seal">{listing.verified_checks} checks verified</Badge>
                     ) : null}
                   </div>
 
                   <h2 className="mt-2 font-display text-lg font-semibold">
-                    {listing.status === 'ACTIVE' ? (
+                    {!partnerMode && listing.status === 'ACTIVE' ? (
                       <Link href={`/${listing.slug}`} className="hover:underline">
                         {listing.title}
                       </Link>
@@ -146,9 +203,13 @@ export function PropertiesListClient({ initialListings }: { initialListings: Lis
                   </p>
 
                   <div className="mt-3 flex flex-wrap gap-x-5 gap-y-1 font-mono text-[11px] uppercase tracking-wider text-muted">
-                    <span>{listing.view_count} views</span>
-                    <span>{listing.enquiry_count} enquiries</span>
-                    <span>{listing.application_count} applications</span>
+                    {!partnerMode ? (
+                      <>
+                        <span>{listing.view_count} views</span>
+                        <span>{listing.enquiry_count} enquiries</span>
+                        <span>{listing.application_count} applications</span>
+                      </>
+                    ) : null}
                     <span>Updated {relative(listing.updated_at)}</span>
                   </div>
                 </div>
@@ -159,32 +220,53 @@ export function PropertiesListClient({ initialListings }: { initialListings: Lis
                     <p className="font-display text-2xl font-semibold tabular">{listing.quality_score}%</p>
                   </div>
                   <div className="flex flex-wrap gap-2 items-center">
-                    <Button href={`/dashboard/properties/${listing.id}/edit`} variant="secondary" size="sm">
-                      Edit Property
-                    </Button>
+                    {!(partnerMode && listing.status === 'ARCHIVED') ? (
+                      <Button href={`/dashboard/properties/${listing.id}/edit`} variant="secondary" size="sm">
+                        Edit Property
+                      </Button>
+                    ) : null}
                     <Button href={`/dashboard/properties/${listing.id}`} size="sm">
                       {listing.status === 'DRAFT' ? 'Finish listing' : 'Manage & Media'}
                     </Button>
 
-                    <button
-                      type="button"
-                      onClick={() => handleOpenRemoveModal(listing)}
-                      disabled={submitting}
-                      className="px-2.5 py-1.5 text-xs font-medium rounded border border-rose-200 bg-rose-50/60 text-rose-700 hover:bg-rose-100 transition-colors"
-                    >
-                      Remove
-                    </button>
+                    {partnerMode ? (
+                      listing.status !== 'ARCHIVED' ? (
+                        <button
+                          type="button"
+                          onClick={() => handleOpenArchiveModal(listing)}
+                          disabled={submitting}
+                          className="px-2.5 py-1.5 text-xs font-medium rounded border border-line bg-white text-muted hover:border-seal hover:text-ink transition-colors"
+                        >
+                          {controls.buttonLabel}
+                        </button>
+                      ) : null
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => handleOpenRemoveModal(listing)}
+                        disabled={submitting}
+                        className="px-2.5 py-1.5 text-xs font-medium rounded border border-rose-200 bg-rose-50/60 text-rose-700 hover:bg-rose-100 transition-colors"
+                      >
+                        {controls.buttonLabel}
+                      </button>
+                    )}
                   </div>
                 </div>
               </div>
 
               {listing.status === 'DRAFT' ? (
                 <p className="mt-4 rounded-card border border-ochre/30 bg-ochre-soft/50 px-3 py-2 text-[13px]">
-                  This draft is not visible to renters. Complete the required fields and submit it for
-                  verification to publish.
+                  {partnerMode
+                    ? 'This draft is saved privately. Complete the required fields and add at least four photographs to list it.'
+                    : 'This draft is not visible to renters. Complete the required fields and submit it for verification to publish.'}
                 </p>
               ) : null}
-              {listing.status === 'PENDING_VERIFICATION' ? (
+              {partnerMode && listing.status === 'LISTED_PRIVATELY' ? (
+                <p className="mt-4 rounded-card border border-seal/25 bg-seal-soft/50 px-3 py-2 text-[13px] text-seal-deep">
+                  Saved in Odibrick private inventory during the pre-launch phase (not visible publicly).
+                </p>
+              ) : null}
+              {!partnerMode && listing.status === 'PENDING_VERIFICATION' ? (
                 <p className="mt-4 rounded-card border border-line bg-paper px-3 py-2 text-[13px] text-muted">
                   Our verification team is reviewing this listing. We will let you know either way — usually
                   within two working days.
@@ -201,8 +283,72 @@ export function PropertiesListClient({ initialListings }: { initialListings: Lis
         />
       )}
 
-      {/* UNIFIED REMOVE PROPERTY CONFIRMATION MODAL */}
-      {removeModal.isOpen && removeModal.property && removeModal.eligibility && (
+      {/* PARTNER ARCHIVE-ONLY CONFIRMATION MODAL */}
+      {partnerMode && archiveModal.isOpen && archiveModal.property && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-ink/50 backdrop-blur-sm p-4 animate-fade-in">
+          <div className="w-full max-w-md rounded-card bg-white p-6 shadow-2xl border border-line space-y-4">
+            <div className="flex items-start justify-between border-b border-line pb-3">
+              <div>
+                <h3 className="font-display text-lg font-semibold text-ink">Archive Property</h3>
+                <p className="text-xs text-muted mt-0.5">
+                  Archived properties are removed from active inventory and remain stored in Odibrick records.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setArchiveModal({ isOpen: false, reason: '', error: null })}
+                className="text-muted hover:text-ink p-1"
+              >
+                ✕
+              </button>
+            </div>
+
+            <div className="bg-paper rounded-card p-3 border border-line text-xs space-y-1">
+              <p className="font-semibold text-ink text-sm">{archiveModal.property.title}</p>
+              <p className="text-muted">
+                ID: #{archiveModal.property.id} · {archiveModal.property.locality}, {archiveModal.property.city}
+              </p>
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold uppercase tracking-wider text-muted mb-1">
+                Archive Reason <span className="text-alert">*</span>
+              </label>
+              <textarea
+                rows={2}
+                value={archiveModal.reason}
+                onChange={(e) => setArchiveModal((m) => ({ ...m, reason: e.target.value, error: null }))}
+                placeholder="e.g. Unit leased, sold, or temporarily unavailable..."
+                className="w-full rounded-input border border-line bg-white p-2.5 text-xs text-ink focus:outline-none focus:ring-1 focus:ring-seal"
+              />
+              {archiveModal.error ? (
+                <p className="mt-1 text-xs text-alert">{archiveModal.error}</p>
+              ) : null}
+            </div>
+
+            <div className="flex justify-end gap-2 pt-3 border-t border-line">
+              <button
+                type="button"
+                onClick={() => setArchiveModal({ isOpen: false, reason: '', error: null })}
+                className="px-3.5 py-1.5 text-xs font-medium rounded border border-line bg-white text-muted hover:text-ink"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={handleConfirmArchive}
+                disabled={submitting}
+                className="px-4 py-1.5 text-xs font-semibold rounded shadow-sm bg-seal text-white hover:bg-seal-deep transition-colors"
+              >
+                {submitting ? 'Archiving…' : 'Confirm Archive'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* UNIFIED REMOVE PROPERTY CONFIRMATION MODAL (FULL MODE ONLY) */}
+      {!partnerMode && removeModal.isOpen && removeModal.property && removeModal.eligibility && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs">
           <div className="w-full max-w-lg rounded-card border border-line bg-white p-6 shadow-xl space-y-4">
             <div className="flex items-center justify-between border-b border-line pb-3">

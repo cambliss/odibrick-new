@@ -4,7 +4,7 @@ import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { api } from '@/lib/api';
 
-export function SignOutButton() {
+export function SignOutButton({ redirectTo = '/' }: { redirectTo?: string }) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
 
@@ -13,7 +13,7 @@ export function SignOutButton() {
     try {
       await api('/auth/logout', { method: 'POST' });
     } finally {
-      router.push('/');
+      router.push(redirectTo);
       router.refresh();
     }
   };

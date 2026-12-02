@@ -332,4 +332,65 @@ describe('DatabaseService - Startup Migration Safety Policy', () => {
       expect.stringContaining('Migration 001_init.sql has changed since it was applied'),
     );
   });
+
+  it('enforces strict TLS verifyIdentity + rejectUnauthorized + minVersion and top-level connectTimeout (Phase 8G.1B.1)', async () => {
+    const { resolveDbConnectTimeoutMs, resolveDbConnectionLimit } = require('../../config/configuration');
+
+    expect(resolveDbConnectTimeoutMs(undefined)).toBe(10_000);
+    expect(resolveDbConnectTimeoutMs('45000')).toBe(45_000);
+    expect(() => resolveDbConnectTimeoutMs('0')).toThrow(/DB_CONNECT_TIMEOUT_MS/i);
+    expect(() => resolveDbConnectTimeoutMs('500')).toThrow(/DB_CONNECT_TIMEOUT_MS/i);
+    expect(() => resolveDbConnectTimeoutMs('999999')).toThrow(/DB_CONNECT_TIMEOUT_MS/i);
+    expect(() => resolveDbConnectTimeoutMs('abc')).toThrow(/DB_CONNECT_TIMEOUT_MS/i);
+
+    expect(resolveDbConnectionLimit(undefined)).toBe(15);
+    expect(resolveDbConnectionLimit('5')).toBe(5);
+    expect(() => resolveDbConnectionLimit('0')).toThrow(/DB_CONNECTION_LIMIT/i);
+    expect(() => resolveDbConnectionLimit('500')).toThrow(/DB_CONNECTION_LIMIT/i);
+
+    mockPool.query.mockResolvedValueOnce([
+      [
+        { filename: '001_init.sql', checksum: checksum001 },
+        { filename: '025_registration_consent_and_otp_verification.sql', checksum: checksum025 },
+      ],
+    ]);
+
+    const config = {
+      get: jest.fn((key: string) => {
+        if (key === 'db') {
+          return {
+            host: 'db.example.com',
+            port: 3306,
+            user: 'u_test',
+            password: 'secret',
+            database: 'main',
+            ssl: true,
+            sslCa: '',
+            sslCaCert: '',
+            connectionLimit: 5,
+            connectTimeoutMs: 45000,
+            autoRunMigrations: 'false',
+          };
+        }
+        return undefined;
+      }),
+    } as unknown as ConfigService;
+
+    const service = new DatabaseService(config);
+    await service.onModuleInit();
+
+    expect(mysql.createPool).toHaveBeenCalledWith(
+      expect.objectContaining({
+        connectTimeout: 45000,
+        connectionLimit: 5,
+        ssl: expect.objectContaining({
+          minVersion: 'TLSv1.2',
+          rejectUnauthorized: true,
+          verifyIdentity: true,
+        }),
+      }),
+    );
+    const lastCallArg = (mysql.createPool as jest.Mock).mock.calls.at(-1)?.[0];
+    expect(lastCallArg?.ssl?.connectTimeout).toBeUndefined();
+  });
 });

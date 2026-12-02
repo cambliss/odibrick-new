@@ -4,6 +4,8 @@ import {
   Injectable,
   Logger,
   NotFoundException,
+  ServiceUnavailableException,
+  UnauthorizedException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { createHmac, randomUUID, timingSafeEqual } from 'crypto';
@@ -178,6 +180,8 @@ export interface PublicStorageReadResult {
 export interface StorageDriver {
   put(key: string, data: Buffer, mimeType?: string): Promise<void>;
   get(key: string): Promise<Buffer>;
+  /** Strictly reads the raw object without fallback SVG generation (throws NotFoundException on missing). */
+  getRaw?(key: string): Promise<Buffer>;
   getWithMeta?(key: string): Promise<StorageReadMeta>;
   remove(key: string): Promise<void>;
   exists(key: string): Promise<boolean>;
@@ -255,37 +259,129 @@ export function generateFallbackSvg(key: string, customTitle?: string): string {
     </svg>`;
 }
 
+const WINDOWS_RESERVED_SEGMENT_RE = /^(con|prn|aux|nul|com[1-9]|lpt[1-9])(\..*)?$/i;
+
+/**
+ * SEC-8F2-09: Canonicalizes and validates a storage object key before resolving it
+ * against a local filesystem root. Rejects absolute paths, traversal, encoded
+ * separators, Windows drive letters, UNC paths, NTFS ADS (`:`), and reserved device names.
+ */
+export function validateSafeStorageKey(rawKey: string): string {
+  if (!rawKey || typeof rawKey !== 'string') {
+    throw new BadRequestException('Invalid storage key.');
+  }
+  const key = rawKey.trim();
+  if (
+    !key ||
+    key.includes('\0') ||
+    key.includes('\\') ||
+    key.includes(':') ||
+    key.startsWith('/') ||
+    /%2e|%2f|%5c|%00/i.test(key)
+  ) {
+    throw new BadRequestException('Invalid storage key.');
+  }
+  const segments = key.split('/');
+  for (const seg of segments) {
+    if (
+      !seg ||
+      seg === '.' ||
+      seg === '..' ||
+      seg.endsWith('.') ||
+      seg.endsWith(' ') ||
+      WINDOWS_RESERVED_SEGMENT_RE.test(seg)
+    ) {
+      throw new BadRequestException('Invalid storage key.');
+    }
+  }
+  return segments.join('/');
+}
+
+function isPathContained(candidate: string, root: string): boolean {
+  const normCandidate = process.platform === 'win32' ? candidate.toLowerCase() : candidate;
+  const normRoot = process.platform === 'win32' ? root.toLowerCase() : root;
+  const prefix = normRoot.endsWith(path.sep) ? normRoot : normRoot + path.sep;
+  return normCandidate.startsWith(prefix);
+}
+
 export class LocalDriver implements StorageDriver {
   private readonly roots: string[];
+  private readonly strictSingleRoot: boolean;
 
-  constructor(root: string) {
+  constructor(root: string, options?: { strictSingleRoot?: boolean }) {
     const primary = path.resolve(root);
-    const candidates = [
-      primary,
-      path.resolve(process.cwd(), 'storage'),
-      path.resolve(process.cwd(), '../storage'),
-      path.resolve(process.cwd(), 'apps/api/storage'),
-      path.resolve(__dirname, '../../../../storage'),
-      path.resolve(__dirname, '../../../../../storage'),
-    ];
-    this.roots = Array.from(new Set(candidates));
+    this.strictSingleRoot = options?.strictSingleRoot === true;
+    if (this.strictSingleRoot) {
+      this.roots = [primary];
+    } else {
+      const candidates = [
+        primary,
+        path.resolve(process.cwd(), 'storage'),
+        path.resolve(process.cwd(), '../storage'),
+        path.resolve(process.cwd(), 'apps/api/storage'),
+        path.resolve(__dirname, '../../../../storage'),
+        path.resolve(__dirname, '../../../../../storage'),
+      ];
+      this.roots = Array.from(new Set(candidates));
+    }
   }
 
-  private full(key: string): string {
-    const sanitized = key.replace(/\.\./g, '').replace(/^[/\\]+/, '');
+  private resolveContainedInRoot(root: string, safeKey: string, checkExistingRealpath: boolean): string {
+    const resolvedRoot = path.resolve(root);
+    const candidate = path.resolve(resolvedRoot, safeKey);
+    if (!isPathContained(candidate, resolvedRoot)) {
+      throw new BadRequestException('Invalid storage key.');
+    }
+
+    // Symlink / junction escape check against realpath of root
+    if (fsSync.existsSync(resolvedRoot)) {
+      const realRoot = fsSync.realpathSync(resolvedRoot);
+      if (checkExistingRealpath && fsSync.existsSync(candidate)) {
+        const realCandidate = fsSync.realpathSync(candidate);
+        if (!isPathContained(realCandidate, realRoot)) {
+          throw new BadRequestException('Invalid storage key.');
+        }
+      } else {
+        // Walk up to the deepest existing ancestor directory to block symlinked parent traversal on write
+        let ancestor = path.dirname(candidate);
+        while (ancestor && ancestor !== path.dirname(ancestor) && !fsSync.existsSync(ancestor)) {
+          ancestor = path.dirname(ancestor);
+        }
+        if (fsSync.existsSync(ancestor)) {
+          const realAncestor = fsSync.realpathSync(ancestor);
+          const sameAsRoot =
+            (process.platform === 'win32' ? realAncestor.toLowerCase() : realAncestor) ===
+            (process.platform === 'win32' ? realRoot.toLowerCase() : realRoot);
+          if (!sameAsRoot && !isPathContained(realAncestor, realRoot)) {
+            throw new BadRequestException('Invalid storage key.');
+          }
+        }
+      }
+    }
+
+    return candidate;
+  }
+
+  private full(key: string, forWrite = false): string {
+    const safeKey = validateSafeStorageKey(key);
+    // Partner private namespace ALWAYS confined strictly to the configured primary root.
+    if (forWrite || this.strictSingleRoot || safeKey.startsWith('private-properties/')) {
+      return this.resolveContainedInRoot(this.roots[0], safeKey, !forWrite);
+    }
     for (const r of this.roots) {
-      const candidate = path.resolve(r, sanitized);
+      const candidate = this.resolveContainedInRoot(r, safeKey, true);
       if (fsSync.existsSync(candidate)) {
         return candidate;
       }
     }
-    return path.resolve(this.roots[0], sanitized);
+    return this.resolveContainedInRoot(this.roots[0], safeKey, false);
   }
 
   async put(key: string, data: Buffer, _mimeType?: string) {
-    const sanitized = key.replace(/\.\./g, '').replace(/^[/\\]+/, '');
-    const target = path.resolve(this.roots[0], sanitized);
+    const target = this.full(key, true);
     await fs.mkdir(path.dirname(target), { recursive: true });
+    // Re-verify realpath containment after mkdir before writing
+    this.resolveContainedInRoot(this.roots[0], validateSafeStorageKey(key), false);
     await fs.writeFile(target, data, { mode: 0o640 });
   }
 
@@ -294,21 +390,39 @@ export class LocalDriver implements StorageDriver {
     return res.buffer;
   }
 
+  /** SEC-8F2-10: Strict raw read for private media — never generates fallback SVG, never leaks paths. */
+  async getRaw(key: string): Promise<Buffer> {
+    const target = this.full(key, false);
+    try {
+      return await fs.readFile(target);
+    } catch (err: any) {
+      if (err?.code === 'ENOENT') {
+        throw new NotFoundException('Photograph not found.');
+      }
+      throw new ServiceUnavailableException('Storage temporarily unavailable.');
+    }
+  }
+
   async getWithMeta(key: string): Promise<StorageReadMeta> {
-    const target = this.full(key);
+    const safeKey = validateSafeStorageKey(key);
+    const target = this.full(safeKey, false);
     try {
       const buffer = await fs.readFile(target);
       return { buffer, isFallback: false };
-    } catch {
-      // If a property image is missing on disk, dynamically generate an SVG image
+    } catch (err: any) {
+      if (err?.code !== 'ENOENT') {
+        throw new ServiceUnavailableException('Storage temporarily unavailable.');
+      }
+      // Never generate synthetic fallback SVGs for private-properties/* keys.
       if (
-        key.startsWith('demo/properties') ||
-        key.startsWith('properties') ||
-        key.startsWith('prop') ||
-        key.includes('photo-') ||
-        key.startsWith('img_')
+        !safeKey.startsWith('private-properties/') &&
+        (safeKey.startsWith('demo/properties') ||
+          safeKey.startsWith('properties') ||
+          safeKey.startsWith('prop') ||
+          safeKey.includes('photo-') ||
+          safeKey.startsWith('img_'))
       ) {
-        const fallbackSvg = generateFallbackSvg(key);
+        const fallbackSvg = generateFallbackSvg(safeKey);
         return { buffer: Buffer.from(fallbackSvg, 'utf8'), isFallback: true };
       }
       throw new NotFoundException('File not found in storage.');
@@ -316,12 +430,12 @@ export class LocalDriver implements StorageDriver {
   }
 
   async remove(key: string) {
-    const target = this.full(key);
+    const target = this.full(key, true);
     await fs.rm(target, { force: true });
   }
 
   async exists(key: string): Promise<boolean> {
-    const target = this.full(key);
+    const target = this.full(key, false);
     return fsSync.existsSync(target);
   }
 }
@@ -388,6 +502,34 @@ export class S3Driver implements StorageDriver {
     return res.buffer;
   }
 
+  /** SEC-8F2-10: Strict raw read for private media — never generates fallback SVG, distinguishes 404 vs 503. */
+  async getRaw(key: string): Promise<Buffer> {
+    const sanitized = this.sanitizeKey(key);
+    try {
+      const res = await this.client.send(
+        new GetObjectCommand({
+          Bucket: this.bucket,
+          Key: sanitized,
+        }),
+      );
+      if (!res.Body) {
+        throw new NotFoundException('Photograph not found.');
+      }
+      const byteArray = await (res.Body as any).transformToByteArray();
+      return Buffer.from(byteArray);
+    } catch (err: any) {
+      if (
+        err instanceof NotFoundException ||
+        err?.name === 'NoSuchKey' ||
+        err?.name === 'NotFound' ||
+        err?.$metadata?.httpStatusCode === 404
+      ) {
+        throw new NotFoundException('Photograph not found.');
+      }
+      throw new ServiceUnavailableException('Storage temporarily unavailable.');
+    }
+  }
+
   async getWithMeta(key: string): Promise<StorageReadMeta> {
     const sanitized = this.sanitizeKey(key);
     try {
@@ -415,11 +557,12 @@ export class S3Driver implements StorageDriver {
         err.$metadata?.httpStatusCode === 404
       ) {
         if (
-          key.startsWith('demo/properties') ||
-          key.startsWith('properties') ||
-          key.startsWith('prop') ||
-          key.includes('photo-') ||
-          key.startsWith('img_')
+          !sanitized.startsWith('private-properties/') &&
+          (key.startsWith('demo/properties') ||
+            key.startsWith('properties') ||
+            key.startsWith('prop') ||
+            key.includes('photo-') ||
+            key.startsWith('img_'))
         ) {
           const fallbackSvg = generateFallbackSvg(key);
           return { buffer: Buffer.from(fallbackSvg, 'utf8'), isFallback: true };
@@ -510,7 +653,12 @@ export class StorageService {
       );
     } else {
       const localRoot = this.config.get<string>('storage.localRoot') || '/var/lib/odibrick/storage';
-      this.driver = new LocalDriver(localRoot);
+      const accessMode = (this.config.get<string>('app.accessMode') || process.env.APP_ACCESS_MODE || 'FULL')
+        .trim()
+        .toUpperCase();
+      this.driver = new LocalDriver(localRoot, {
+        strictSingleRoot: accessMode === 'PARTNER_ONBOARDING',
+      });
       this.logger.log(`Storage initialized with LocalDriver (Root: ${localRoot})`);
     }
   }
@@ -1267,7 +1415,7 @@ export class StorageService {
   }
 
   async readRaw(key: string): Promise<Buffer> {
-    return this.driver.get(key);
+    return this.driver.getRaw ? this.driver.getRaw(key) : this.driver.get(key);
   }
 
   async readPublicObject(key: string): Promise<PublicStorageReadResult> {
@@ -1311,6 +1459,241 @@ export class StorageService {
       etag,
       mimeType,
     };
+  }
+
+  /**
+   * Phase 8D.2: Authoritative per-object ownership check for partner property photographs.
+   * Runs BEFORE any R2/storage read in PARTNER_ONBOARDING mode.
+   *
+   * Rules:
+   * - Key must strictly reside under `properties/<publicId>/<YYYY-MM>/<file>` (no profiles/, prop/,
+   *   demo/properties/, img_*, vault/, kyc/, documents/, or traversal).
+   * - If the key is attached in `property_images`, ownership is verified against the joined
+   *   non-deleted `properties` record (`listed_by_user_id`, `agent_id`, `builder_id`). Key prefix
+   *   alone is NOT sufficient for attached photographs.
+   * - If the key is not yet attached (recently uploaded in wizard before attach), the key's
+   *   uploader segment MUST match `user.publicId`.
+   */
+  async assertPartnerCanReadPropertyImage(user: AuthUser, normalizedKey: string): Promise<void> {
+    if (!user || !user.id || !user.publicId) {
+      throw new ForbiddenException('Access denied.');
+    }
+
+    const segments = normalizedKey.split('/');
+    if (
+      segments.length < 3 ||
+      (segments[0] !== 'private-properties' && segments[0] !== 'properties') ||
+      segments.some((s) => !s || s === '.' || s === '..')
+    ) {
+      throw new ForbiddenException('Access denied.');
+    }
+
+    const attachedRows = await this.db.query<{
+      property_id: number;
+      listed_by_user_id: number;
+      agent_id: number | null;
+      builder_id: number | null;
+      deleted_at: Date | string | null;
+    }>(
+      `SELECT p.id AS property_id, p.listed_by_user_id, p.agent_id, p.builder_id, p.deleted_at
+         FROM property_images pi
+         JOIN properties p ON p.id = pi.property_id
+        WHERE pi.storage_key = ?`,
+      [normalizedKey],
+    );
+
+    if (attachedRows.length > 0) {
+      if (segments[0] === 'private-properties') {
+        const regRow = await this.db.one<{ status: string; attached_property_id: number | null }>(
+          'SELECT status, attached_property_id FROM partner_media_uploads WHERE storage_key = ? LIMIT 1',
+          [normalizedKey],
+        );
+        if (regRow && (regRow.status === 'DETACHED' || regRow.status === 'DELETED')) {
+          throw new ForbiddenException('Access denied.');
+        }
+      }
+      if (this.isStaff(user)) {
+        return;
+      }
+      const [agentRow, builderRow] = await Promise.all([
+        this.db.one<{ id: number }>('SELECT id FROM agents WHERE user_id = ? LIMIT 1', [user.id]),
+        this.db.one<{ id: number }>('SELECT id FROM builders WHERE user_id = ? LIMIT 1', [user.id]),
+      ]);
+      const agentId = agentRow?.id ?? null;
+      const builderId = builderRow?.id ?? null;
+
+      const ownsAttached = attachedRows.some(
+        (row) =>
+          !row.deleted_at &&
+          (row.listed_by_user_id === user.id ||
+            (agentId !== null && row.agent_id === agentId) ||
+            (builderId !== null && row.builder_id === builderId)),
+      );
+      if (!ownsAttached) {
+        throw new ForbiddenException('Access denied.');
+      }
+      return;
+    }
+
+    await this.assertUnattachedPartnerUploadValid(user, normalizedKey);
+  }
+
+  /**
+   * SEC-8F2-08 / SEC-8F3D-01: Records a newly uploaded private partner photograph in the
+   * database-backed upload lifecycle registry (`partner_media_uploads`) with a bounded
+   * expiration window (`PARTNER_MEDIA_PENDING_TTL_HOURS`, default 24 hours, clamped 1..168).
+   */
+  async registerPartnerUpload(
+    uploaderUserId: number,
+    storageKey: string,
+    sizeBytes: number,
+    checksum: string,
+    ttlHours?: number,
+  ): Promise<void> {
+    if (!this.db || typeof this.db.execute !== 'function') return;
+    const rawEnv = process.env.PARTNER_MEDIA_PENDING_TTL_HOURS;
+    const parsedEnv = rawEnv ? parseInt(rawEnv, 10) : NaN;
+    const effectiveTtl =
+      ttlHours !== undefined
+        ? ttlHours
+        : Number.isInteger(parsedEnv) && parsedEnv >= 1 && parsedEnv <= 168
+          ? parsedEnv
+          : 24;
+    await this.db.execute(
+      `INSERT INTO partner_media_uploads (storage_key, uploader_user_id, status, size_bytes, checksum, expires_at)
+       VALUES (?, ?, 'PENDING', ?, ?, DATE_ADD(NOW(), INTERVAL ? HOUR))`,
+      [storageKey, uploaderUserId, sizeBytes, checksum, effectiveTtl],
+    );
+  }
+
+  /**
+   * SEC-8F3D-01: Checks whether a key was actually committed in `partner_media_uploads`
+   * or `property_images` after an uncertain DB error, so compensating deletion never
+   * removes an object that succeeded on the database side.
+   */
+  async inspectUploadRegistrationState(storageKey: string): Promise<'REGISTERED' | 'ABSENT' | 'UNKNOWN'> {
+    if (!this.db || typeof this.db.one !== 'function') return 'UNKNOWN';
+    try {
+      const [reg, img] = await Promise.all([
+        this.db.one<{ id: number }>('SELECT id FROM partner_media_uploads WHERE storage_key = ? LIMIT 1', [storageKey]),
+        this.db.one<{ id: number }>('SELECT id FROM property_images WHERE storage_key = ? LIMIT 1', [storageKey]),
+      ]);
+      return reg || img ? 'REGISTERED' : 'ABSENT';
+    } catch {
+      return 'UNKNOWN';
+    }
+  }
+
+  async recordUploadRegistrationFailure(
+    user: AuthUser,
+    storageKey: string,
+    compensated: boolean,
+    dbState: 'REGISTERED' | 'ABSENT' | 'UNKNOWN',
+  ): Promise<void> {
+    try {
+      await this.audit.record({
+        actor: user,
+        action: 'storage.upload_registration_failed',
+        objectType: 'partner_media_upload',
+        result: 'FAILURE',
+        metadata: { storageKey, compensated, dbState },
+      });
+    } catch {
+      this.logger.error(
+        `Upload registration failed for key=${storageKey} (dbState=${dbState}, compensated=${compensated})`,
+      );
+    }
+  }
+
+  /**
+   * SEC-8F2-08 / SEC-8F3D-01: Evaluates whether an unattached upload key is currently eligible for
+   * retrieval or attachment by `user`.
+   * - Detached, expired, deleted, or wrong-uploader rows fail closed (403).
+   * - Unregistered `private-properties/` keys ALWAYS fail closed (403); key prefix alone
+   *   never authorizes an unregistered private photograph.
+   */
+  async assertUnattachedPartnerUploadValid(user: AuthUser, normalizedKey: string): Promise<void> {
+    const segments = normalizedKey.split('/');
+    if (segments[1] !== user.publicId && !this.isStaff(user)) {
+      throw new ForbiddenException('Access denied.');
+    }
+
+    const row = await this.db.one<{
+      uploader_user_id: number;
+      status: string;
+      expires_at: Date | string;
+    }>(
+      `SELECT uploader_user_id, status, expires_at
+         FROM partner_media_uploads
+        WHERE storage_key = ?
+        LIMIT 1`,
+      [normalizedKey],
+    );
+
+    if (row) {
+      if (
+        row.status !== 'PENDING' ||
+        (Number(row.uploader_user_id) !== user.id && !this.isStaff(user)) ||
+        new Date(row.expires_at).getTime() <= Date.now()
+      ) {
+        throw new ForbiddenException('Access denied.');
+      }
+      return;
+    }
+
+    // SEC-8F3D-01: Unregistered `private-properties/` keys MUST fail closed.
+    if (segments[0] === 'private-properties') {
+      throw new ForbiddenException('Access denied.');
+    }
+  }
+
+  /**
+   * SEC-8F2-01: Authoritative database classification for `properties/*` reads in FULL mode.
+   * Ensures DRAFT, LISTED_PRIVATELY, ARCHIVED, deleted, and unattached property photographs
+   * can NEVER be retrieved anonymously even if APP_ACCESS_MODE=FULL is configured.
+   */
+  async assertFullModePropertyMediaAccess(
+    normalizedKey: string,
+    user?: AuthUser,
+  ): Promise<{ isPrivate: boolean }> {
+    const PUBLIC_PROPERTY_STATUSES = new Set(['ACTIVE', 'RENTED', 'SOLD']);
+
+    if (normalizedKey.startsWith('private-properties/')) {
+      if (!user) throw new UnauthorizedException('Sign in to continue.');
+      await this.assertPartnerCanReadPropertyImage(user, normalizedKey);
+      return { isPrivate: true };
+    }
+
+    if (!normalizedKey.startsWith('properties/')) {
+      return { isPrivate: false };
+    }
+
+    const attachedRows = await this.db.query<{
+      status: string;
+      deleted_at: Date | string | null;
+    }>(
+      `SELECT p.status, p.deleted_at
+         FROM property_images pi
+         JOIN properties p ON p.id = pi.property_id
+        WHERE pi.storage_key = ?`,
+      [normalizedKey],
+    );
+
+    const isPubliclyListed =
+      Array.isArray(attachedRows) &&
+      attachedRows.some((row) => !row.deleted_at && PUBLIC_PROPERTY_STATUSES.has(row.status));
+
+    if (isPubliclyListed) {
+      return { isPrivate: false };
+    }
+
+    // Non-public (DRAFT, LISTED_PRIVATELY, ARCHIVED, etc.) or unattached upload:
+    // never fall back to anonymous public access.
+    if (!user) {
+      throw new UnauthorizedException('Sign in to continue.');
+    }
+    await this.assertPartnerCanReadPropertyImage(user, normalizedKey);
+    return { isPrivate: true };
   }
 
   async exists(key: string): Promise<boolean> {

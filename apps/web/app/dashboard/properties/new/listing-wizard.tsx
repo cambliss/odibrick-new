@@ -5,6 +5,20 @@ import { useEffect, useRef, useState } from 'react';
 import { Badge, Button, Card, ErrorNote } from '@/components/ui';
 import { api, ApiError } from '@/lib/api';
 import { inr } from '@/lib/format';
+import { finalListingAction } from '@/lib/partner-routes';
+import {
+  WIZARD_PROPERTY_TYPES,
+  WIZARD_PURPOSE_OPTIONS,
+  applyPropertyTypeSelection,
+  applyPurposeSelection,
+  buildWizardPayload,
+  deriveListingPurpose,
+} from '@/lib/listing-wizard-helpers';
+import {
+  PARTNER_CITY_OPTIONS,
+  isAllowedPartnerCity,
+  matchPartnerCityOption,
+} from '@/lib/partner-cities';
 
 /**
  * The listing wizard.
@@ -26,16 +40,6 @@ const STEPS = [
   'Photographs',
 ] as const;
 
-const PROPERTY_TYPES = [
-  ['APARTMENT', 'Apartment'],
-  ['INDEPENDENT_HOUSE', 'Independent house'],
-  ['VILLA', 'Villa'],
-  ['STUDIO', 'Studio'],
-  ['PENTHOUSE', 'Penthouse'],
-  ['PLOT', 'Plot'],
-  ['COMMERCIAL', 'Commercial'],
-];
-
 const AMENITIES = [
   ['LIFT', 'Lift'], ['POWER_BACKUP', 'Power backup'], ['SECURITY', '24x7 security'],
   ['GATED', 'Gated community'], ['CCTV', 'CCTV'], ['PARKING_COVERED', 'Covered parking'],
@@ -52,9 +56,20 @@ const TENANT_TYPES = [
 
 type Draft = Record<string, any>;
 
-export function ListingWizard({ initial, propertyId }: { initial?: Draft; propertyId?: number }) {
+export function ListingWizard({
+  initial,
+  propertyId,
+  initialStep = 0,
+  directPrivateListing = false,
+}: {
+  initial?: Draft;
+  propertyId?: number;
+  initialStep?: number;
+  /** Restricted partner portal: final action lists the property privately instead of submitting for verification. */
+  directPrivateListing?: boolean;
+}) {
   const router = useRouter();
-  const [step, setStep] = useState(0);
+  const [step, setStep] = useState(Math.max(0, Math.min(STEPS.length - 1, initialStep)));
   const [id, setId] = useState<number | undefined>(propertyId);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -78,6 +93,10 @@ export function ListingWizard({ initial, propertyId }: { initial?: Draft; proper
   });
 
   const set = (key: string, value: unknown) => setDraft((d) => ({ ...d, [key]: value }));
+  const currentPurpose = deriveListingPurpose(draft);
+  const matchedPartnerCity = matchPartnerCityOption(draft.city);
+  const hasUnsupportedPartnerCity =
+    directPrivateListing && Boolean((draft.city ?? '').trim()) && !isAllowedPartnerCity(draft.city);
 
   const toggleAmenity = (code: string) =>
     setDraft((d) => ({
@@ -99,7 +118,8 @@ export function ListingWizard({ initial, propertyId }: { initial?: Draft; proper
     setBusy(true);
     setError(null);
     try {
-      const payload = { ...draft };
+      const nextStepNum = advance && step < STEPS.length - 1 ? step + 2 : step + 1;
+      const payload = buildWizardPayload(draft, nextStepNum);
       const result = id
         ? await api<{ id: number }>(`/properties/${id}`, { method: 'PATCH', body: JSON.stringify(payload) })
         : await api<{ id: number }>('/properties', { method: 'POST', body: JSON.stringify(payload) });
@@ -115,6 +135,8 @@ export function ListingWizard({ initial, propertyId }: { initial?: Draft; proper
     }
   };
 
+  const finalAction = finalListingAction(directPrivateListing, id ?? 0);
+
   const submit = async () => {
     if (!id) {
       setError('Save the draft first.');
@@ -123,11 +145,13 @@ export function ListingWizard({ initial, propertyId }: { initial?: Draft; proper
     setBusy(true);
     setError(null);
     try {
-      await api(`/properties/${id}/submit`, { method: 'POST' });
-      router.push('/dashboard/properties?status=PENDING_VERIFICATION');
+      // Partner portal -> POST /properties/:id/complete-private; FULL mode -> POST /properties/:id/submit.
+      // We only navigate (and so only show the success notice) after the backend confirms success.
+      await api(finalListingAction(directPrivateListing, id).endpoint, { method: 'POST' });
+      router.push(finalAction.redirectTo);
       router.refresh();
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'Could not submit for verification.');
+      setError(err instanceof ApiError ? err.message : finalAction.errorFallback);
     } finally {
       setBusy(false);
     }
@@ -170,18 +194,14 @@ export function ListingWizard({ initial, propertyId }: { initial?: Draft; proper
             <fieldset>
               <legend className="label">What are you listing this for?</legend>
               <div className="grid gap-2 sm:grid-cols-3">
-                {[
-                  ['RENT', 'To rent out'],
-                  ['SALE', 'To sell'],
-                  ['PG', 'PG / co-living'],
-                ].map(([value, label]) => (
+                {WIZARD_PURPOSE_OPTIONS.map(([value, label]) => (
                   <button
                     key={value}
                     type="button"
-                    onClick={() => set('listingType', value)}
-                    aria-pressed={draft.listingType === value}
+                    onClick={() => setDraft((d) => applyPurposeSelection(d, value))}
+                    aria-pressed={currentPurpose === value}
                     className={`rounded-card border px-4 py-3 text-left ${
-                      draft.listingType === value ? 'border-seal bg-seal-soft font-medium' : 'border-line'
+                      currentPurpose === value ? 'border-seal bg-seal-soft font-medium' : 'border-line'
                     }`}
                   >
                     {label}
@@ -189,8 +209,9 @@ export function ListingWizard({ initial, propertyId }: { initial?: Draft; proper
                 ))}
               </div>
               <p className="hint">
-                Renting runs the full Odibrick process: verification, legal review, agreement, payments and
-                condition reports.
+                {directPrivateListing
+                  ? 'Choose what you are listing: rent, sale or PG / co-living.'
+                  : 'Renting runs the full Odibrick process: verification, legal review, agreement, payments and condition reports.'}
               </p>
             </fieldset>
           ) : null}
@@ -199,11 +220,11 @@ export function ListingWizard({ initial, propertyId }: { initial?: Draft; proper
             <fieldset>
               <legend className="label">Property type</legend>
               <div className="grid gap-2 sm:grid-cols-3">
-                {PROPERTY_TYPES.map(([value, label]) => (
+                {WIZARD_PROPERTY_TYPES.map(([value, label]) => (
                   <button
                     key={value}
                     type="button"
-                    onClick={() => set('propertyType', value)}
+                    onClick={() => setDraft((d) => applyPropertyTypeSelection(d, value))}
                     aria-pressed={draft.propertyType === value}
                     className={`rounded-card border px-4 py-3 text-left ${
                       draft.propertyType === value ? 'border-seal bg-seal-soft font-medium' : 'border-line'
@@ -230,8 +251,9 @@ export function ListingWizard({ initial, propertyId }: { initial?: Draft; proper
                   placeholder="Flat 402, Sunrise Residency"
                 />
                 <p className="hint">
-                  The exact address is shown only to you, our verification team and a tenant you have
-                  accepted. Search results show the locality.
+                  {directPrivateListing
+                    ? 'The exact address is kept in Odibrick private inventory and is not shown publicly.'
+                    : 'The exact address is shown only to you, our verification team and a tenant you have accepted. Search results show the locality.'}
                 </p>
               </div>
               <div className="grid gap-4 sm:grid-cols-2">
@@ -251,13 +273,44 @@ export function ListingWizard({ initial, propertyId }: { initial?: Draft; proper
                   <label className="label" htmlFor="city">
                     City
                   </label>
-                  <input
-                    id="city"
-                    className="field"
-                    value={draft.city ?? ''}
-                    onChange={(e) => set('city', e.target.value)}
-                    placeholder="Hyderabad"
-                  />
+                  {directPrivateListing ? (
+                    <>
+                      <select
+                        id="city"
+                        className="field"
+                        value={matchedPartnerCity?.city ?? ''}
+                        onChange={(e) => {
+                          const selected = matchPartnerCityOption(e.target.value);
+                          setDraft((d) => ({
+                            ...d,
+                            city: selected?.city ?? '',
+                            state: selected?.state ?? d.state,
+                          }));
+                        }}
+                      >
+                        <option value="">Select a city</option>
+                        {PARTNER_CITY_OPTIONS.map((opt) => (
+                          <option key={opt.city} value={opt.city}>
+                            {opt.label}
+                          </option>
+                        ))}
+                      </select>
+                      {hasUnsupportedPartnerCity ? (
+                        <p className="mt-1 text-xs text-alert">
+                          Saved city &ldquo;{draft.city}&rdquo; is not supported in partner onboarding mode.
+                          Please select Bengaluru or Bhubaneswar.
+                        </p>
+                      ) : null}
+                    </>
+                  ) : (
+                    <input
+                      id="city"
+                      className="field"
+                      value={draft.city ?? ''}
+                      onChange={(e) => set('city', e.target.value)}
+                      placeholder="Hyderabad"
+                    />
+                  )}
                 </div>
                 <div>
                   <label className="label" htmlFor="state">
@@ -678,8 +731,9 @@ export function ListingWizard({ initial, propertyId }: { initial?: Draft; proper
           {step === 9 ? (
             <>
               <p className="rounded-card border border-line bg-paper px-4 py-3 text-[14px]">
-                Photographs are uploaded to your private document vault and attached to this listing. You
-                need at least four to publish. Our team checks them against the ownership documents.
+                {directPrivateListing
+                  ? 'Photographs are attached to this listing. You need at least four to list the property.'
+                  : 'Photographs are uploaded to your private document vault and attached to this listing. You need at least four to publish. Our team checks them against the ownership documents.'}
               </p>
               <PhotoUploader
                 propertyId={id}
@@ -708,7 +762,7 @@ export function ListingWizard({ initial, propertyId }: { initial?: Draft; proper
             </Button>
           ) : (
             <Button onClick={submit} disabled={busy || !id}>
-              {busy ? 'Submitting…' : 'Submit for verification'}
+              {busy ? finalAction.busyLabel : finalAction.label}
             </Button>
           )}
 

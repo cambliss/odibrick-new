@@ -87,7 +87,7 @@ export function Badge({
 
 /* ------------------------------------------------------------ status chips */
 const STATUS_TONES: Record<string, 'neutral' | 'seal' | 'ochre' | 'alert' | 'info'> = {
-  ACTIVE: 'seal', VERIFIED: 'seal', PAID: 'seal', EXECUTED: 'seal', ACKNOWLEDGED: 'seal', COMPLETED: 'seal', RESOLVED: 'seal',
+  ACTIVE: 'seal', LISTED_PRIVATELY: 'seal', VERIFIED: 'seal', PAID: 'seal', EXECUTED: 'seal', ACKNOWLEDGED: 'seal', COMPLETED: 'seal', RESOLVED: 'seal',
   DRAFT: 'neutral', CLOSED: 'neutral', ARCHIVED: 'neutral', WITHDRAWN: 'neutral',
   PENDING_VERIFICATION: 'ochre', SUBMITTED: 'ochre', DUE: 'ochre', AWAITING_SIGNATURES: 'ochre',
   AWAITING_PAYMENT: 'ochre', CHECK_IN_PENDING: 'ochre', OWNER_REVIEW: 'ochre', IN_REVIEW: 'ochre',
@@ -96,9 +96,9 @@ const STATUS_TONES: Record<string, 'neutral' | 'seal' | 'ochre' | 'alert' | 'inf
   LEGAL_REVIEW: 'alert', ESCALATED_EXTERNALLY: 'alert',
 };
 
-export function StatusChip({ status }: { status?: string | null }) {
+export function StatusChip({ status, label }: { status?: string | null; label?: string }) {
   if (!status) return null;
-  return <Badge tone={STATUS_TONES[status] ?? 'info'}>{status.replace(/_/g, ' ')}</Badge>;
+  return <Badge tone={STATUS_TONES[status] ?? 'info'}>{label ?? status.replace(/_/g, ' ')}</Badge>;
 }
 
 /* --------------------------------------------------------------- empty/err */

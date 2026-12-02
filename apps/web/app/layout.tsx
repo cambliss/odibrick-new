@@ -53,26 +53,36 @@ const barlowCondensed = localFont({
 });
 
 const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? 'https://odibrick.com';
+const partnerPortal = (process.env.APP_ACCESS_MODE ?? '').trim().toUpperCase() === 'PARTNER_ONBOARDING';
 
-export const metadata: Metadata = {
-  metadataBase: new URL(siteUrl),
-  title: {
-    default: 'Odibrick — property, protected',
-    template: '%s · Odibrick',
-  },
-  description:
-    'Find a verified home, complete the agreement with a real lawyer, pay through a recorded ledger, and document the property from day one.',
-  icons: {
-    icon: '/brand/odibrick-monogram.png',
-    apple: '/brand/odibrick-monogram.png',
-  },
-  openGraph: {
-    type: 'website',
-    siteName: 'Odibrick',
-    locale: 'en_IN',
-  },
-  robots: { index: true, follow: true },
-};
+export const metadata: Metadata = partnerPortal
+  ? {
+      // Restricted partner portal: no public property metadata, no Open Graph, never indexed.
+      metadataBase: new URL(siteUrl),
+      title: { default: 'Odibrick partner portal', template: '%s · Odibrick' },
+      description: 'Odibrick partner portal.',
+      icons: { icon: '/brand/odibrick-monogram.png', apple: '/brand/odibrick-monogram.png' },
+      robots: { index: false, follow: false, nocache: true },
+    }
+  : {
+      metadataBase: new URL(siteUrl),
+      title: {
+        default: 'Odibrick — property, protected',
+        template: '%s · Odibrick',
+      },
+      description:
+        'Find a verified home, complete the agreement with a real lawyer, pay through a recorded ledger, and document the property from day one.',
+      icons: {
+        icon: '/brand/odibrick-monogram.png',
+        apple: '/brand/odibrick-monogram.png',
+      },
+      openGraph: {
+        type: 'website',
+        siteName: 'Odibrick',
+        locale: 'en_IN',
+      },
+      robots: { index: true, follow: true },
+    };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (

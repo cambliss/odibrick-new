@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { serverApi, ApiError } from '@/lib/api';
+import { resolveWebAccessMode } from '@/lib/access-mode';
 import { PropertyEditClient, PropertyManageData } from './property-edit-client';
 
 export const metadata: Metadata = {
@@ -23,7 +24,8 @@ export default async function PropertyDetailPage({ params }: { params: Promise<{
       notFound();
     }
 
-    return <PropertyEditClient initialData={property} />;
+    const partnerMode = resolveWebAccessMode() === 'PARTNER_ONBOARDING';
+    return <PropertyEditClient initialData={property} partnerMode={partnerMode} />;
   } catch (error) {
     if (error instanceof ApiError && (error.status === 404 || error.status === 403)) {
       notFound();

@@ -10,9 +10,20 @@ export type RoleCode =
   | 'PROPERTY_MANAGER' | 'SUPPORT_TEAM' | 'INSURANCE_PARTNER'
   | 'OWNER' | 'TENANT' | 'AGENT' | 'BUILDER';
 
+export type AppAccessMode = 'FULL' | 'PARTNER_ONBOARDING';
+
+export interface PartnerOnboardingCapability {
+  accessMode: AppAccessMode;
+  authorized: boolean;
+  role: 'AGENT' | 'BUILDER' | null;
+  canBypassKycForListing: boolean;
+  canBypassContactOtpForListing: boolean;
+  directPrivateListing: boolean;
+}
+
 export type PropertyStatus =
-  | 'DRAFT' | 'PENDING_VERIFICATION' | 'ACTIVE' | 'PAUSED' | 'RENTED' | 'SOLD'
-  | 'REJECTED' | 'ARCHIVED';
+  | 'DRAFT' | 'PENDING_VERIFICATION' | 'LISTED_PRIVATELY' | 'ACTIVE' | 'PAUSED' | 'RENTED' | 'SOLD'
+  | 'REJECTED' | 'ARCHIVED' | 'SUSPENDED';
 
 export type TenancyStage =
   | 'LEGAL_REVIEW' | 'CONSULTATION' | 'AGREEMENT_DRAFT' | 'AWAITING_SIGNATURES'

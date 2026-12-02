@@ -1,5 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
+import { redirect } from 'next/navigation';
+import { resolveWebAccessMode } from '@/lib/access-mode';
 import { RegisterForm } from './register-form';
 
 export const metadata: Metadata = {
@@ -32,6 +34,8 @@ export default async function RegisterPage({
 }: {
   searchParams: Promise<{ role?: string; next?: string; error?: string }>;
 }) {
+  // Restricted partner portal: no public registration (middleware already redirects; defence in depth).
+  if (resolveWebAccessMode() === 'PARTNER_ONBOARDING') redirect('/login');
   const sp = await searchParams;
   const role = (sp.role ?? 'TENANT').toUpperCase();
   const copy = ROLE_COPY[role] ?? ROLE_COPY.TENANT;

@@ -2,13 +2,17 @@ import {
   BadRequestException,
   Body,
   Controller,
+  ForbiddenException,
   Get,
+  Optional,
   Param,
   ParseIntPipe,
   Post,
   Query,
   Req,
   Res,
+  ServiceUnavailableException,
+  UnauthorizedException,
   UploadedFile,
   UseInterceptors,
 } from '@nestjs/common';
@@ -16,8 +20,15 @@ import { FileInterceptor } from '@nestjs/platform-express';
 import { Request, Response } from 'express';
 import * as path from 'path';
 import { StorageService, DocumentCategory, detectFileSignature } from './storage.service';
-import { CurrentUser, Public, RequirePermissions } from '../../common/auth/decorators';
-import { AuthUser } from '../../common/auth/auth.types';
+import {
+  AllowPartnerOnboardingWithoutContactOtp,
+  CurrentUser,
+  PartnerPortalSession,
+  Public,
+  RequirePermissions,
+} from '../../common/auth/decorators';
+import { AuthUser, STAFF_ROLES } from '../../common/auth/auth.types';
+import { PartnerOnboardingAuthService } from '../../common/auth/partner-onboarding-auth.service';
 import {
   AssignVerifierDto,
   CreateDocumentDto,
@@ -51,7 +62,7 @@ const LEGACY_PUBLIC_IMAGE_KEY = /^img_[a-zA-Z0-9_-]+$/;
  * key outside the conservative public allowlist.
  */
 export function resolvePublicStorageKey(rawKey: string):
-  | { ok: true; key: string }
+  | { ok: true; key: string; isPrivateNamespace?: boolean }
   | { ok: false; status: 400 | 403; message: string } {
   if (!rawKey || typeof rawKey !== 'string' || rawKey.includes('\0')) {
     return { ok: false, status: 400, message: 'Invalid storage key path.' };
@@ -85,6 +96,9 @@ export function resolvePublicStorageKey(rawKey: string):
   }
 
   const first = lowerSegments[0];
+  if (first === 'private-properties') {
+    return { ok: true, key: trimmed, isPrivateNamespace: true };
+  }
   const isAllowedPublic =
     first === 'properties' ||
     first === 'profiles' ||
@@ -96,15 +110,20 @@ export function resolvePublicStorageKey(rawKey: string):
     return { ok: false, status: 403, message: 'Direct access to protected storage files is prohibited.' };
   }
 
-  return { ok: true, key: trimmed };
+  return { ok: true, key: trimmed, isPrivateNamespace: false };
 }
 
 @Controller()
 export class StorageController {
-  constructor(private readonly storage: StorageService) {}
+  constructor(
+    private readonly storage: StorageService,
+    @Optional() private readonly partnerAuth?: PartnerOnboardingAuthService,
+  ) {}
 
   /** Raw file upload: stores file and returns storageKey & checksum */
   @Post('uploads')
+  @AllowPartnerOnboardingWithoutContactOtp()
+  @PartnerPortalSession()
   @UseInterceptors(FileInterceptor('file', { limits: { fileSize: MAX_UPLOAD_SIZE_BYTES } }))
   async upload(
     @CurrentUser() user: AuthUser,
@@ -127,7 +146,54 @@ export class StorageController {
       );
     }
 
-    const stored = await this.storage.store(file, `${cleanFolder}/${user.publicId}`);
+    // Contact-unverified partners using the Phase 8B onboarding exception, and every account
+    // inside the restricted partner portal (Phase 8C), may ONLY upload property photographs.
+    const isStaff = user.roles?.some((r) => STAFF_ROLES.includes(r));
+    const inPartnerPortal = user.partnerOnboarding?.accessMode === 'PARTNER_ONBOARDING';
+    if (!isStaff && (inPartnerPortal || user.contactVerified === false) && cleanFolder !== 'properties') {
+      throw new ForbiddenException(
+        'Partner onboarding contact exception is limited to property photograph uploads.',
+      );
+    }
+
+    // SEC-8F2-01: Store private partner onboarding uploads in an explicitly private
+    // namespace (`private-properties/<publicId>/...`) that can NEVER be served anonymously
+    // even if APP_ACCESS_MODE=FULL or a mismatched database is accidentally configured.
+    const targetPrefix =
+      inPartnerPortal && cleanFolder === 'properties'
+        ? `private-properties/${user.publicId}`
+        : `${cleanFolder}/${user.publicId}`;
+    const stored = await this.storage.store(file, targetPrefix);
+    if (
+      targetPrefix.startsWith('private-properties/') &&
+      typeof this.storage.registerPartnerUpload === 'function'
+    ) {
+      try {
+        await this.storage.registerPartnerUpload(user.id, stored.storageKey, stored.sizeBytes, stored.checksum);
+      } catch {
+        // SEC-8F3D-01: Inspect whether the DB write actually committed before compensating.
+        // Only remove the physical object if DB positively confirms it is absent (never delete
+        // an object whose DB commit succeeded despite a transport error). Even if compensation
+        // fails, unregistered `private-properties/` keys remain inaccessible (fail-closed).
+        const dbState =
+          typeof this.storage.inspectUploadRegistrationState === 'function'
+            ? await this.storage.inspectUploadRegistrationState(stored.storageKey)
+            : 'UNKNOWN';
+        let compensated = false;
+        if (dbState === 'ABSENT' && typeof this.storage.remove === 'function') {
+          try {
+            await this.storage.remove(stored.storageKey);
+            compensated = true;
+          } catch {
+            compensated = false;
+          }
+        }
+        if (typeof this.storage.recordUploadRegistrationFailure === 'function') {
+          await this.storage.recordUploadRegistrationFailure(user, stored.storageKey, compensated, dbState);
+        }
+        throw new ServiceUnavailableException('Failed to register uploaded photograph. Please try again.');
+      }
+    }
     return {
       storageKey: stored.storageKey,
       sizeBytes: stored.sizeBytes,
@@ -331,8 +397,15 @@ export class StorageController {
     res.send(file.buffer);
   }
 
-  /** Public media/storage file serving endpoint for public assets like property photos */
+  /**
+   * Media/storage file serving endpoint for property photos.
+   * - In FULL mode: serves public property/profile/demo assets with public caching.
+   * - In PARTNER_ONBOARDING mode (Phase 8D.2): requires a live, re-validated partner session
+   *   (@PartnerPortalSession) AND enforces authoritative per-object ownership BEFORE touching R2.
+   *   Served strictly with `Cache-Control: private, no-store`, `Vary: Cookie`, `X-Content-Type-Options: nosniff`.
+   */
   @Public()
+  @PartnerPortalSession()
   @Get('storage/:key(*)')
   async servePublicStorage(@Param('key') key: string, @Res() res: Response, @Req() req?: Request) {
     const resolved = resolvePublicStorageKey(key);
@@ -342,33 +415,117 @@ export class StorageController {
     }
 
     const normalizedKey = resolved.key;
+    const isPrivateNamespace = resolved.isPrivateNamespace === true;
+    const partnerPortal =
+      this.partnerAuth?.isPartnerOnboardingMode() === true ||
+      (req as any)?.user?.partnerOnboarding?.accessMode === 'PARTNER_ONBOARDING';
+
+    let serveAsPrivate = partnerPortal || isPrivateNamespace;
+
+    if (partnerPortal || isPrivateNamespace) {
+      const user = (req as any)?.user as AuthUser | undefined;
+      if (!user) {
+        res.status(401).json({ statusCode: 401, message: 'Sign in to continue.' });
+        return;
+      }
+      if (partnerPortal && this.partnerAuth) {
+        const eligibility = await this.partnerAuth.evaluatePortalEligibility(user.id, {
+          sessionVersion: user.sessionVersion,
+          requireSessionVersion: true,
+          tokenIssuedAtSec: user.tokenIssuedAt,
+        });
+        if (!eligibility.allowed) {
+          res.status(401).json({ statusCode: 401, message: 'Session is not authorized.' });
+          return;
+        }
+      }
+      try {
+        await this.storage.assertPartnerCanReadPropertyImage(user, normalizedKey);
+      } catch (err: any) {
+        const status = err instanceof UnauthorizedException ? 401 : err instanceof ForbiddenException ? 403 : 404;
+        res.status(status).json({
+          statusCode: status,
+          message: status === 401 ? 'Sign in to continue.' : 'Access denied.',
+        });
+        return;
+      }
+    } else if (
+      normalizedKey.startsWith('properties/') &&
+      typeof this.storage.assertFullModePropertyMediaAccess === 'function'
+    ) {
+      // SEC-8F2-01: Defense-in-depth in FULL mode — never serve DRAFT, LISTED_PRIVATELY,
+      // ARCHIVED, or unattached `properties/*` uploads anonymously.
+      try {
+        const access = await this.storage.assertFullModePropertyMediaAccess(
+          normalizedKey,
+          (req as any)?.user as AuthUser | undefined,
+        );
+        if (access.isPrivate) {
+          serveAsPrivate = true;
+        }
+      } catch (err: any) {
+        const status = err instanceof UnauthorizedException ? 401 : err instanceof ForbiddenException ? 403 : 404;
+        res.status(status).json({
+          statusCode: status,
+          message: status === 401 ? 'Sign in to continue.' : 'Access denied.',
+        });
+        return;
+      }
+    }
 
     try {
-      const result = this.storage.readPublicObject
-        ? await this.storage.readPublicObject(normalizedKey)
-        : await (async () => {
+      const result = serveAsPrivate
+        ? await (async () => {
             const buffer = await this.storage.readRaw(normalizedKey);
-            const ext = path.extname(normalizedKey).toLowerCase();
             const detected = detectFileSignature(buffer);
-            let mimeType = 'application/octet-stream';
-            if (detected) mimeType = detected.mime;
-            else if (buffer.slice(0, 200).toString('utf8').includes('<svg')) mimeType = 'image/svg+xml';
-            else if (['.jpg', '.jpeg', '.jfif', '.jfi'].includes(ext)) mimeType = 'image/jpeg';
-            else if (ext === '.png') mimeType = 'image/png';
-            else if (ext === '.webp') mimeType = 'image/webp';
-            else if (ext === '.avif') mimeType = 'image/avif';
-            else if (['.heic', '.heif'].includes(ext)) mimeType = 'image/heic';
-            else if (ext === '.gif') mimeType = 'image/gif';
-            else if (ext === '.svg') mimeType = 'image/svg+xml';
-            else if (ext === '.pdf') mimeType = 'application/pdf';
+            if (!detected || !detected.mime.startsWith('image/')) {
+              throw new ForbiddenException('Access denied.');
+            }
             return {
               buffer,
               isFallback: false,
-              isSvgPlaceholder: mimeType === 'image/svg+xml',
-              etag: `"len-${buffer.length}"`,
-              mimeType,
+              isSvgPlaceholder: false,
+              etag: '',
+              mimeType: detected.mime,
             };
-          })();
+          })()
+        : this.storage.readPublicObject
+          ? await this.storage.readPublicObject(normalizedKey)
+          : await (async () => {
+              const buffer = await this.storage.readRaw(normalizedKey);
+              const ext = path.extname(normalizedKey).toLowerCase();
+              const detected = detectFileSignature(buffer);
+              let mimeType = 'application/octet-stream';
+              if (detected) mimeType = detected.mime;
+              else if (buffer.slice(0, 200).toString('utf8').includes('<svg')) mimeType = 'image/svg+xml';
+              else if (['.jpg', '.jpeg', '.jfif', '.jfi'].includes(ext)) mimeType = 'image/jpeg';
+              else if (ext === '.png') mimeType = 'image/png';
+              else if (ext === '.webp') mimeType = 'image/webp';
+              else if (ext === '.avif') mimeType = 'image/avif';
+              else if (['.heic', '.heif'].includes(ext)) mimeType = 'image/heic';
+              else if (ext === '.gif') mimeType = 'image/gif';
+              else if (ext === '.svg') mimeType = 'image/svg+xml';
+              else if (ext === '.pdf') mimeType = 'application/pdf';
+              return {
+                buffer,
+                isFallback: false,
+                isSvgPlaceholder: mimeType === 'image/svg+xml',
+                etag: `"len-${buffer.length}"`,
+                mimeType,
+              };
+            })();
+
+      if (serveAsPrivate) {
+        res.setHeader('Cache-Control', 'private, no-store');
+        res.setHeader('Pragma', 'no-cache');
+        res.setHeader('Vary', 'Cookie');
+        res.setHeader('X-Content-Type-Options', 'nosniff');
+        res.setHeader('X-Robots-Tag', 'noindex, nofollow');
+        res.setHeader('Content-Type', result.mimeType);
+        res.setHeader('Content-Length', result.buffer.length);
+        res.send(result.buffer);
+        return;
+      }
 
       const mediaStatus = result.isFallback
         ? 'missing-fallback'
@@ -393,7 +550,19 @@ export class StorageController {
       res.setHeader('Content-Type', result.mimeType);
       res.setHeader('Content-Length', result.buffer.length);
       res.send(result.buffer);
-    } catch {
+    } catch (err: any) {
+      if (err instanceof UnauthorizedException) {
+        res.status(401).json({ statusCode: 401, message: 'Sign in to continue.' });
+        return;
+      }
+      if (err instanceof ForbiddenException) {
+        res.status(403).json({ statusCode: 403, message: 'Access denied.' });
+        return;
+      }
+      if (err?.status === 503) {
+        res.status(503).json({ statusCode: 503, message: 'Storage temporarily unavailable.' });
+        return;
+      }
       res.status(404).json({ statusCode: 404, message: 'File not found in storage.' });
     }
   }

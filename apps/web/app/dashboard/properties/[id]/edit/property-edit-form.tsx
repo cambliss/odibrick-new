@@ -6,6 +6,12 @@ import Link from 'next/link';
 import { Badge, Button, Card, ErrorNote, StatusChip } from '@/components/ui';
 import { api, ApiError } from '@/lib/api';
 import { inr, titleCase } from '@/lib/format';
+import {
+  PARTNER_CITY_OPTIONS,
+  isAllowedPartnerCity,
+  matchPartnerCityOption,
+} from '@/lib/partner-cities';
+import { propertyStatusLabel } from '@/lib/partner-routes';
 
 export type PropertyImage = {
   id: number;
@@ -206,7 +212,13 @@ function normalizeSection(sec: string | null | undefined): string {
   return SECTION_ALIASES[clean] || 'basic';
 }
 
-export function PropertyEditForm({ initialData }: { initialData: PropertyEditData }) {
+export function PropertyEditForm({
+  initialData,
+  partnerMode = false,
+}: {
+  initialData: PropertyEditData;
+  partnerMode?: boolean;
+}) {
   const router = useRouter();
   const searchParams = useSearchParams();
   const pathname = usePathname();
@@ -559,7 +571,10 @@ export function PropertyEditForm({ initialData }: { initialData: PropertyEditDat
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div className="space-y-1">
             <div className="flex flex-wrap items-center gap-2">
-              <StatusChip status={initialData.status} />
+              <StatusChip
+                status={initialData.status}
+                label={propertyStatusLabel(initialData.status, partnerMode)}
+              />
               <Badge>{titleCase(formData.listingType)}</Badge>
               <Badge>{titleCase(formData.propertyType)}</Badge>
               <span className="font-mono text-xs text-muted">ID: #{initialData.id} • {initialData.publicId}</span>
@@ -749,13 +764,44 @@ export function PropertyEditForm({ initialData }: { initialData: PropertyEditDat
                   <label className="block text-xs font-semibold uppercase tracking-wider text-muted mb-1">
                     City *
                   </label>
-                  <input
-                    type="text"
-                    value={formData.city}
-                    onChange={(e) => updateField('city', e.target.value)}
-                    placeholder="e.g. Mumbai"
-                    className="w-full rounded-input border border-line bg-white px-3 py-2 text-sm text-ink focus:outline-none focus:ring-1 focus:ring-seal"
-                  />
+                  {partnerMode ? (
+                    <>
+                      <select
+                        value={matchPartnerCityOption(formData.city)?.city ?? ''}
+                        onChange={(e) => {
+                          const selected = matchPartnerCityOption(e.target.value);
+                          setFormData((prev) => ({
+                            ...prev,
+                            city: selected?.city ?? '',
+                            state: selected?.state ?? prev.state,
+                          }));
+                          setSaveStatus(null);
+                        }}
+                        className="w-full rounded-input border border-line bg-white px-3 py-2 text-sm text-ink focus:outline-none focus:ring-1 focus:ring-seal"
+                      >
+                        <option value="">Select a city</option>
+                        {PARTNER_CITY_OPTIONS.map((opt) => (
+                          <option key={opt.city} value={opt.city}>
+                            {opt.label}
+                          </option>
+                        ))}
+                      </select>
+                      {formData.city.trim() && !isAllowedPartnerCity(formData.city) ? (
+                        <p className="mt-1 text-xs text-alert">
+                          Saved city &ldquo;{formData.city}&rdquo; is not supported in partner onboarding mode.
+                          Select Bengaluru or Bhubaneswar to save changes.
+                        </p>
+                      ) : null}
+                    </>
+                  ) : (
+                    <input
+                      type="text"
+                      value={formData.city}
+                      onChange={(e) => updateField('city', e.target.value)}
+                      placeholder="e.g. Mumbai"
+                      className="w-full rounded-input border border-line bg-white px-3 py-2 text-sm text-ink focus:outline-none focus:ring-1 focus:ring-seal"
+                    />
+                  )}
                 </div>
 
                 <div>

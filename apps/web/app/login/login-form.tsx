@@ -5,8 +5,17 @@ import { useState } from 'react';
 import { Button, ErrorNote } from '@/components/ui';
 import { api, ApiError } from '@/lib/api';
 import { GoogleAuthButton } from '@/components/auth/google-auth-button';
+import { PARTNER_HOME } from '@/lib/partner-routes';
 
-export function LoginForm({ next, initialError }: { next?: string; initialError?: string }) {
+export function LoginForm({
+  next,
+  initialError,
+  partnerMode = false,
+}: {
+  next?: string;
+  initialError?: string;
+  partnerMode?: boolean;
+}) {
   const router = useRouter();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -22,7 +31,11 @@ export function LoginForm({ next, initialError }: { next?: string; initialError?
         user?: { contactVerified?: boolean };
         verificationRequired?: boolean;
       }>('/auth/login', { method: 'POST', body: JSON.stringify({ email, password }) });
-      if (res?.verificationRequired) {
+      if (partnerMode) {
+        // Authorized partners go straight to My Properties: never /verify-contact, /dashboard/kyc
+        // or the general dashboard. `next` was already reduced to a validated partner path.
+        router.push(next ?? PARTNER_HOME);
+      } else if (res?.verificationRequired) {
         const verifyTarget = next
           ? `/verify-contact?next=${encodeURIComponent(next)}`
           : '/verify-contact';
@@ -42,7 +55,7 @@ export function LoginForm({ next, initialError }: { next?: string; initialError?
 
   return (
     <div className="space-y-4">
-      <GoogleAuthButton mode="login" next={next} onError={setError} />
+      {partnerMode ? null : <GoogleAuthButton mode="login" next={next} onError={setError} />}
 
       <form onSubmit={submit} className="space-y-4">
         <div>
@@ -68,9 +81,11 @@ export function LoginForm({ next, initialError }: { next?: string; initialError?
             <label className="label" htmlFor="password">
               Password
             </label>
-            <a href="/support" className="text-[13px] text-muted hover:text-ink hover:underline">
-              Forgot password?
-            </a>
+            {partnerMode ? null : (
+              <a href="/support" className="text-[13px] text-muted hover:text-ink hover:underline">
+                Forgot password?
+              </a>
+            )}
           </div>
           <input
             id="password"
@@ -91,10 +106,14 @@ export function LoginForm({ next, initialError }: { next?: string; initialError?
           {busy ? 'Signing in…' : 'Sign in'}
         </Button>
 
-        <p className="hint">
-          Sessions use secure, http-only cookies. Your token is never stored where a script on the page
-          could read it.
-        </p>
+        {partnerMode ? (
+          <p className="hint">Contact the Odibrick team for account or password assistance.</p>
+        ) : (
+          <p className="hint">
+            Sessions use secure, http-only cookies. Your token is never stored where a script on the page
+            could read it.
+          </p>
+        )}
       </form>
     </div>
   );

@@ -1,7 +1,25 @@
+import type { AppAccessMode } from '../../config/access-mode';
+
 export type RoleCode =
   | 'SUPER_ADMIN' | 'ADMIN' | 'LEGAL_TEAM' | 'KYC_TEAM' | 'MARKETING_TEAM'
   | 'PROPERTY_MANAGER' | 'SUPPORT_TEAM' | 'INSURANCE_PARTNER'
   | 'OWNER' | 'TENANT' | 'AGENT' | 'BUILDER';
+
+export type PartnerOnboardingRole = 'AGENT' | 'BUILDER';
+
+export const ELIGIBLE_PARTNER_ONBOARDING_ROLES: readonly PartnerOnboardingRole[] = [
+  'AGENT',
+  'BUILDER',
+] as const;
+
+export interface PartnerOnboardingCapability {
+  accessMode: AppAccessMode;
+  authorized: boolean;
+  role: PartnerOnboardingRole | null;
+  canBypassKycForListing: boolean;
+  canBypassContactOtpForListing: boolean;
+  directPrivateListing: boolean;
+}
 
 export type OtpChannel = 'EMAIL' | 'SMS';
 
@@ -18,6 +36,12 @@ export interface AuthUser {
   termsAccepted?: boolean;
   roles: RoleCode[];
   permissions: string[];
+  /** Standard JWT `iat` (epoch seconds) when authenticated via access token. */
+  tokenIssuedAt?: number;
+  /** Monotonic database-backed session version carried in the access token (`sv`). */
+  sessionVersion?: number;
+  /** Computed server-side from authoritative DB state; never read from JWT or client input. */
+  partnerOnboarding?: PartnerOnboardingCapability;
 }
 
 export interface AccessTokenPayload {
@@ -29,6 +53,8 @@ export interface AccessTokenPayload {
   perms: string[];
   ev?: boolean;
   pv?: boolean;
+  sv?: number;
+  iat?: number;
 }
 
 export const STAFF_ROLES: RoleCode[] = [

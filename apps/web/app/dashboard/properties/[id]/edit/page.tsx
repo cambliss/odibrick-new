@@ -2,6 +2,7 @@ import { Suspense } from 'react';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { serverApi, ApiError } from '@/lib/api';
+import { resolveWebAccessMode } from '@/lib/access-mode';
 import { PropertyEditForm, PropertyEditData } from './property-edit-form';
 
 export const metadata: Metadata = {
@@ -24,9 +25,11 @@ export default async function EditPropertyPage({ params }: { params: Promise<{ i
       notFound();
     }
 
+    const partnerMode = resolveWebAccessMode() === 'PARTNER_ONBOARDING';
+
     return (
       <Suspense fallback={<div className="p-6 text-sm text-muted">Loading property editor...</div>}>
-        <PropertyEditForm initialData={property} />
+        <PropertyEditForm initialData={property} partnerMode={partnerMode} />
       </Suspense>
     );
   } catch (error) {

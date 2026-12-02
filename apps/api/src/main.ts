@@ -43,6 +43,42 @@ async function bootstrap() {
 
   app.setGlobalPrefix(config.get('app.prefix')!);
   app.use(cookieParser());
+
+  // SEC-8F3F-01: Pre-handler cross-tier expected-mode enforcement.
+  // Rejects mismatched X-Odibrick-Expected-Mode headers BEFORE any guard, auth flow,
+  // or controller executes so a misconfigured backend cannot commit side effects.
+  // Never acts as an auth credential and never alters the backend's configured mode.
+  const configuredAccessMode = (config.get<string>('app.accessMode') || 'FULL').trim().toUpperCase();
+  expressApp.use(
+    (
+      req: { headers?: Record<string, string | string[] | undefined> },
+      res: { status(code: number): { json(body: unknown): void }; setHeader(name: string, value: string): void },
+      next: () => void,
+    ) => {
+      const rawExpected = req.headers?.['x-odibrick-expected-mode'];
+      const expected = (Array.isArray(rawExpected) ? rawExpected[0] : rawExpected ?? '').trim().toUpperCase();
+      if (expected && expected !== configuredAccessMode) {
+        res.setHeader('Cache-Control', 'private, no-store');
+        res.status(503).json({ statusCode: 503, message: 'Service temporarily unavailable.' });
+        return;
+      }
+      next();
+    },
+  );
+
+  // Restricted partner portal: authenticated responses must never be stored by shared caches
+  // or indexed. (Robots directives are not access control — the PartnerPortalGuard is.)
+  if (configuredAccessMode === 'PARTNER_ONBOARDING') {
+    expressApp.use((_req: unknown, res: { setHeader(name: string, value: string): void }, next: () => void) => {
+      res.setHeader('Cache-Control', 'private, no-store');
+      res.setHeader('Pragma', 'no-cache');
+      res.setHeader('X-Robots-Tag', 'noindex, nofollow');
+      // Internal cross-tier mode attestation verified & stripped by the web server proxy (SEC-8F3D-04).
+      res.setHeader('X-Odibrick-Access-Mode', 'PARTNER_ONBOARDING');
+      next();
+    });
+    logger.warn('APP_ACCESS_MODE=PARTNER_ONBOARDING — restricted partner portal policy is ACTIVE.');
+  }
   app.use(
     helmet({
       contentSecurityPolicy: false, // the web app sets its own CSP
@@ -68,9 +104,10 @@ async function bootstrap() {
 
   app.enableShutdownHooks();
 
+  const host = config.get<string>('app.host') || '0.0.0.0';
   const port = config.get<number>('app.port')!;
-  await app.listen(port, '0.0.0.0');
-  logger.log(`Odibrick API listening on 0.0.0.0:${port}/${config.get('app.prefix')}`);
+  await app.listen(port, host);
+  logger.log(`Odibrick API listening on ${host}:${port}/${config.get('app.prefix')}`);
 }
 
 bootstrap();

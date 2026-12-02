@@ -1,14 +1,55 @@
+import { AppAccessMode, resolveAppAccessMode } from './access-mode';
+import { resolvePartnerAllowedCities } from './partner-cities';
+
+export const DEFAULT_DB_CONNECT_TIMEOUT_MS = 10_000;
+export const MIN_DB_CONNECT_TIMEOUT_MS = 1_000;
+export const MAX_DB_CONNECT_TIMEOUT_MS = 120_000;
+
+export function resolveDbConnectTimeoutMs(raw?: string): number {
+  const trimmed = (raw ?? '').trim();
+  if (!trimmed) return DEFAULT_DB_CONNECT_TIMEOUT_MS;
+  if (!/^\d+$/.test(trimmed)) {
+    throw new Error(
+      `FATAL: Invalid DB_CONNECT_TIMEOUT_MS "${raw}". Must be an integer between ${MIN_DB_CONNECT_TIMEOUT_MS} and ${MAX_DB_CONNECT_TIMEOUT_MS}.`,
+    );
+  }
+  const value = Number(trimmed);
+  if (!Number.isSafeInteger(value) || value < MIN_DB_CONNECT_TIMEOUT_MS || value > MAX_DB_CONNECT_TIMEOUT_MS) {
+    throw new Error(
+      `FATAL: Invalid DB_CONNECT_TIMEOUT_MS "${raw}". Must be between ${MIN_DB_CONNECT_TIMEOUT_MS} and ${MAX_DB_CONNECT_TIMEOUT_MS} ms.`,
+    );
+  }
+  return value;
+}
+
+export function resolveDbConnectionLimit(raw?: string): number {
+  const trimmed = (raw ?? '').trim();
+  if (!trimmed) return 15;
+  if (!/^\d+$/.test(trimmed)) {
+    throw new Error(`FATAL: Invalid DB_CONNECTION_LIMIT "${raw}". Must be an integer between 1 and 100.`);
+  }
+  const value = Number(trimmed);
+  if (!Number.isSafeInteger(value) || value < 1 || value > 100) {
+    throw new Error(`FATAL: Invalid DB_CONNECTION_LIMIT "${raw}". Must be between 1 and 100.`);
+  }
+  return value;
+}
+
 export interface AppConfig {
   env: string;
+  host: string;
   port: number;
   prefix: string;
   webUrl: string;
   corsOrigins: string[];
+  accessMode: AppAccessMode;
+  partnerAllowedCities: string[];
 }
 
 export default () => ({
   app: {
     env: process.env.NODE_ENV ?? 'development',
+    host: process.env.API_HOST ?? '0.0.0.0',
     port: parseInt(process.env.PORT ?? process.env.API_PORT ?? '4000', 10),
     prefix: process.env.API_PREFIX ?? 'api',
     webUrl: process.env.PUBLIC_WEB_URL ?? 'http://localhost:3000',
@@ -16,7 +57,9 @@ export default () => ({
       .split(',')
       .map((o) => o.trim())
       .filter(Boolean),
-    trustProxy: process.env.TRUST_PROXY ?? '1',
+    trustProxy: process.env.TRUST_PROXY ?? (process.env.NODE_ENV === 'production' ? '1' : '0'),
+    accessMode: resolveAppAccessMode(),
+    partnerAllowedCities: resolvePartnerAllowedCities(),
   },
   db: {
     host: process.env.DB_HOST ?? '127.0.0.1',
@@ -27,7 +70,8 @@ export default () => ({
     ssl: process.env.DB_SSL === 'true' || process.env.DB_SSL === '1',
     sslCa: process.env.DB_SSL_CA ?? '',
     sslCaCert: process.env.DB_SSL_CA_CERT ?? '',
-    connectionLimit: parseInt(process.env.DB_CONNECTION_LIMIT ?? '15', 10),
+    connectionLimit: resolveDbConnectionLimit(process.env.DB_CONNECTION_LIMIT),
+    connectTimeoutMs: resolveDbConnectTimeoutMs(process.env.DB_CONNECT_TIMEOUT_MS),
     autoRunMigrations: process.env.AUTO_RUN_MIGRATIONS ?? 'false',
   },
   auth: {

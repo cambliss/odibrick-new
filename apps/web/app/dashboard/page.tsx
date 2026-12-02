@@ -1,6 +1,9 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
+import { redirect } from 'next/navigation';
 import { serverApi, serverApiOrNull } from '@/lib/api';
+import { resolveWebAccessMode } from '@/lib/access-mode';
+import { PARTNER_HOME } from '@/lib/partner-routes';
 import { Badge, Button, Card, CardHeader, EmptyState, StatTile, StatusChip } from '@/components/ui';
 import { RecordSpine } from '@/components/record-spine';
 import { inr, propertyHref, relative, shortDate, titleCase } from '@/lib/format';
@@ -57,6 +60,9 @@ type Payment = {
 type Notification = { id: number; title: string; body: string; created_at: string; action_url?: string };
 
 export default async function DashboardPage() {
+  // Restricted partner portal: there is no general dashboard — go straight to My Properties.
+  if (resolveWebAccessMode() === 'PARTNER_ONBOARDING') redirect(PARTNER_HOME);
+
   const [me, summary, tenancies, payments, notifications, customerOverview] = await Promise.all([
     serverApi<Me>('/auth/me'),
     serverApi<Summary>('/me/summary'),

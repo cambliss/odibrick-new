@@ -26,9 +26,15 @@ export class DatabaseService implements OnModuleInit, OnModuleDestroy {
       ? {
           minVersion: 'TLSv1.2',
           rejectUnauthorized: true,
+          verifyIdentity: true,
           ...(ca ? { ca } : {}),
         }
       : undefined;
+
+    const connectTimeout =
+      typeof db.connectTimeoutMs === 'number' && Number.isFinite(db.connectTimeoutMs)
+        ? db.connectTimeoutMs
+        : 10_000;
 
     this.pool = mysql.createPool({
       host: db.host,
@@ -37,6 +43,7 @@ export class DatabaseService implements OnModuleInit, OnModuleDestroy {
       password: db.password,
       database: db.database,
       ssl,
+      connectTimeout,
       waitForConnections: true,
       connectionLimit: db.connectionLimit,
       maxIdle: db.connectionLimit,
@@ -153,6 +160,10 @@ export class DatabaseService implements OnModuleInit, OnModuleDestroy {
 
     let migConn: mysql.Connection | null = null;
     try {
+      const connectTimeout =
+        typeof db.connectTimeoutMs === 'number' && Number.isFinite(db.connectTimeoutMs)
+          ? db.connectTimeoutMs
+          : 10_000;
       migConn = await mysql.createConnection({
         host: db.host,
         port: db.port,
@@ -160,6 +171,7 @@ export class DatabaseService implements OnModuleInit, OnModuleDestroy {
         password: db.password,
         database: db.database,
         ssl,
+        connectTimeout,
         multipleStatements: true,
       });
 

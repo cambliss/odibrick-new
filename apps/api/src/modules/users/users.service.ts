@@ -1,6 +1,7 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, Injectable, NotFoundException, Optional } from '@nestjs/common';
 import { DatabaseService } from '../../common/database/database.service';
 import { AuthUser } from '../../common/auth/auth.types';
+import { PartnerOnboardingAuthService } from '../../common/auth/partner-onboarding-auth.service';
 import { isValidCalendarDateString, UpdateProfileDto } from './users.dto';
 
 export interface ProfilePreferencesJson {
@@ -44,7 +45,10 @@ const VALID_HOUSEHOLD_TYPES = ['FAMILY', 'BACHELOR', 'COUPLE', 'COMPANY_LEASE', 
 
 @Injectable()
 export class UsersService {
-  constructor(private readonly db: DatabaseService) {}
+  constructor(
+    private readonly db: DatabaseService,
+    @Optional() private readonly partnerAuth?: PartnerOnboardingAuthService,
+  ) {}
 
   private parseJsonObject(raw: unknown): Record<string, any> {
     if (!raw) return {};
@@ -414,6 +418,10 @@ export class UsersService {
           }
         : null;
 
+    const partnerOnboarding = this.partnerAuth
+      ? await this.partnerAuth.evaluateUser(user.id)
+      : undefined;
+
     return {
       account,
       profile: enrichedProfile,
@@ -423,6 +431,7 @@ export class UsersService {
       agent,
       builder,
       kyc,
+      ...(partnerOnboarding ? { partnerOnboarding } : {}),
       rentalPreferences: {
         city: normalized.city,
         preferredLocalities: normalized.preferredLocalities,
