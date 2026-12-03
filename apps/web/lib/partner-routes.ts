@@ -13,6 +13,33 @@ export const PARTNER_LOGIN = '/login';
 /** Request header set by middleware so server layouts can re-check the requested path. */
 export const PARTNER_PATH_HEADER = 'x-odb-pathname';
 
+/**
+ * Phase 8G.3A.1 (FINDING-3): Identifies image-optimization / CDN rewrite paths
+ * (`/_next/image`, `/.netlify/images`, `/_ipx`) that MUST be rejected in
+ * `PARTNER_ONBOARDING` mode so private property photographs can never be fetched
+ * or cached through Next.js or Netlify image optimization layers.
+ */
+export function isBlockedPartnerImageOptimizerPath(pathname: string): boolean {
+  const raw = (pathname || '').trim();
+  if (!raw) return false;
+  let decoded = raw;
+  try {
+    decoded = decodeURIComponent(decoded);
+    decoded = decodeURIComponent(decoded);
+  } catch {
+    // Malformed encoding on optimizer-like paths fails closed below.
+  }
+  const lower = decoded.replace(/\\/g, '/').toLowerCase();
+  return (
+    lower === '/_next/image' ||
+    lower.startsWith('/_next/image/') ||
+    lower === '/.netlify/images' ||
+    lower.startsWith('/.netlify/images/') ||
+    lower === '/_ipx' ||
+    lower.startsWith('/_ipx/')
+  );
+}
+
 export const PARTNER_NAV_ITEMS: ReadonlyArray<{ href: string; label: string }> = [
   { href: PARTNER_HOME, label: 'My Properties' },
   { href: `${PARTNER_HOME}/new`, label: 'Add a property' },

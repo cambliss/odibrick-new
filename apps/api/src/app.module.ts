@@ -1,9 +1,10 @@
 import { Module } from '@nestjs/common';
-import { ConfigModule } from '@nestjs/config';
+import { ConfigModule, ConfigService } from '@nestjs/config';
 import { APP_FILTER, APP_GUARD } from '@nestjs/core';
-import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
+import { ThrottlerModule } from '@nestjs/throttler';
 import { ScheduleModule } from '@nestjs/schedule';
-import configuration from './config/configuration';
+import configuration, { DEFAULT_THROTTLE_LIMIT } from './config/configuration';
+import { AppThrottlerGuard } from './common/auth/app-throttler.guard';
 
 import { DatabaseModule } from './common/database/database.module';
 import { AuditModule } from './common/audit/audit.module';
@@ -40,7 +41,16 @@ import { HealthModule } from './modules/health/health.module';
 @Module({
   imports: [
     ConfigModule.forRoot({ isGlobal: true, load: [configuration], cache: true }),
-    ThrottlerModule.forRoot([{ name: 'default', ttl: 60_000, limit: process.env.THROTTLE_LIMIT ? Number(process.env.THROTTLE_LIMIT) : 600 }]),
+    ThrottlerModule.forRootAsync({
+      inject: [ConfigService],
+      useFactory: (config: ConfigService) => [
+        {
+          name: 'default',
+          ttl: 60_000,
+          limit: config.get<number>('app.throttleLimit') ?? DEFAULT_THROTTLE_LIMIT,
+        },
+      ],
+    }),
     ScheduleModule.forRoot(),
     DatabaseModule,
     AuditModule,
@@ -72,7 +82,7 @@ import { HealthModule } from './modules/health/health.module';
     // SEC-8F2-07: Rate limiting FIRST so burst traffic is rejected before JWT verification,
     // Argon2id password hashing, or DB eligibility queries; then JWT auth, partner-portal
     // deny-by-default policy (no-op in FULL mode), role/permission checks, and contact OTP gate.
-    { provide: APP_GUARD, useClass: ThrottlerGuard },
+    { provide: APP_GUARD, useClass: AppThrottlerGuard },
     { provide: APP_GUARD, useClass: JwtAuthGuard },
     { provide: APP_GUARD, useClass: PartnerPortalGuard },
     { provide: APP_GUARD, useClass: RolesGuard },

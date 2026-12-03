@@ -19,6 +19,11 @@ import {
   isAllowedPartnerCity,
   matchPartnerCityOption,
 } from '@/lib/partner-cities';
+import {
+  formatUploadErrorMessage,
+  getPhotoUploadLimitLabel,
+  preparePhotoForUpload,
+} from '@/lib/partner-photo-upload';
 
 /**
  * The listing wizard.
@@ -737,6 +742,7 @@ export function ListingWizard({
               </p>
               <PhotoUploader
                 propertyId={id}
+                partnerMode={directPrivateListing}
                 onEnsureDraftId={async () => {
                   const savedId = await save(false);
                   return savedId;
@@ -822,11 +828,14 @@ const MAX_FILE_SIZE = 10 * 1024 * 1024; // 10 MB
 /** Uploads go to the private vault; the storage key is what gets attached. */
 function PhotoUploader({
   propertyId,
+  partnerMode = false,
   onEnsureDraftId,
 }: {
   propertyId?: number;
+  partnerMode?: boolean;
   onEnsureDraftId: () => Promise<number | null>;
 }) {
+  const limitLabel = getPhotoUploadLimitLabel(partnerMode);
   const [images, setImages] = useState<PropertyImageItem[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -866,22 +875,17 @@ function PhotoUploader({
     if (!rawFiles.length) return;
 
     setError(null);
+    setBusy(true);
     const validationErrors: string[] = [];
     const validFiles: File[] = [];
 
-    for (const file of rawFiles) {
-      const ext = '.' + file.name.split('.').pop()?.toLowerCase();
-      if (!ALLOWED_EXTENSIONS.has(ext) || (file.type && !ALLOWED_MIME_TYPES.has(file.type))) {
-        validationErrors.push(
-          `${file.name} cannot be uploaded. Supported formats are JPG, JPEG, JFIF, PNG, WebP, HEIC, HEIF and AVIF.`,
-        );
+    for (const rawFile of rawFiles) {
+      const prepared = await preparePhotoForUpload(rawFile, { partnerMode });
+      if (!prepared.ok) {
+        validationErrors.push(prepared.error);
         continue;
       }
-      if (file.size > MAX_FILE_SIZE) {
-        validationErrors.push(`${file.name} exceeds the 10 MB limit.`);
-        continue;
-      }
-      validFiles.push(file);
+      validFiles.push(prepared.file);
     }
 
     if (validationErrors.length) {
@@ -889,11 +893,10 @@ function PhotoUploader({
     }
 
     if (!validFiles.length) {
+      setBusy(false);
       if (fileInputRef.current) fileInputRef.current.value = '';
       return;
     }
-
-    setBusy(true);
 
     try {
       let targetId = propertyId;
@@ -955,7 +958,7 @@ function PhotoUploader({
             ),
           );
         } catch (uploadErr) {
-          const msg = uploadErr instanceof ApiError ? uploadErr.message : `Failed to upload ${file.name}.`;
+          const msg = formatUploadErrorMessage(uploadErr, file.name, partnerMode);
           setImages((curr) =>
             curr.map((img) => (img.storageKey === tempKey ? { ...img, status: 'error', errorMessage: msg } : img)),
           );
@@ -1035,7 +1038,7 @@ function PhotoUploader({
           <label className="label mb-0" htmlFor="photos">
             Add photographs
           </label>
-          <p className="hint mt-0.5">JPG, JPEG, JFIF, PNG, WebP, HEIC, HEIF or AVIF, up to 10 MB each.</p>
+          <p className="hint mt-0.5">JPG, JPEG, JFIF, PNG, WebP, HEIC, HEIF or AVIF, up to {limitLabel} each.</p>
         </div>
         <div className="flex items-center gap-2">
           <span className="font-mono text-[12px] text-muted">
@@ -1071,7 +1074,7 @@ function PhotoUploader({
           >
             {busy ? 'Uploading photographs…' : 'Choose files'}
           </Button>
-          <p className="text-[12px] text-muted">Select one or multiple images at once (up to 10 MB each)</p>
+          <p className="text-[12px] text-muted">Select one or multiple images at once (up to {limitLabel} each)</p>
         </div>
       </div>
 

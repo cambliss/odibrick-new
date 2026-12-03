@@ -1,7 +1,9 @@
-import { Body, Controller, Get, HttpCode, Post, Query, Req, Res } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Post, Query, Req, Res, SetMetadata } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Request, Response } from 'express';
 import { Throttle } from '@nestjs/throttler';
+import { LOGIN_ACCOUNT_THROTTLE_KEY } from '../../common/auth/app-throttler.guard';
+import { DEFAULT_AUTH_THROTTLE_LIMIT } from '../../config/configuration';
 import { AuthService } from './auth.service';
 import {
   ChangePasswordDto,
@@ -44,7 +46,8 @@ export class AuthController {
 
   @Public()
   @PartnerPortalPublic()
-  @Throttle({ default: { limit: process.env.AUTH_THROTTLE_LIMIT ? Number(process.env.AUTH_THROTTLE_LIMIT) : 15, ttl: 60_000 } })
+  @SetMetadata(LOGIN_ACCOUNT_THROTTLE_KEY, true)
+  @Throttle({ default: { limit: DEFAULT_AUTH_THROTTLE_LIMIT, ttl: 60_000 } })
   @HttpCode(200)
   @Post('login')
   async login(@Body() dto: LoginDto, @Req() req: Request, @Res({ passthrough: true }) res: Response) {

@@ -6,6 +6,10 @@ import {
   shouldForwardFullModeRequestHeader,
   validateAndNormalizeProxySubpath,
 } from '@/lib/partner-api-proxy';
+import { PARTNER_MAX_PHOTO_BYTES } from '@/lib/partner-photo-upload';
+
+// Allow up to 256 KiB of multipart/form-data framing overhead above the 4 MiB photo ceiling.
+const PARTNER_MAX_UPLOAD_REQUEST_BYTES = PARTNER_MAX_PHOTO_BYTES + 256 * 1024;
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
@@ -158,7 +162,39 @@ async function handleProxy(
   }
 
   const hasBody = !['GET', 'HEAD'].includes(methodUpper);
+
+  // Phase 8G.3A.1 (FINDING-2): Enforce partner-mode 4 MiB upload ceiling in the API proxy
+  // before buffering/forwarding to Render (keeps FULL-mode 10 MB uploads untouched).
+  if (partnerMode && methodUpper === 'POST' && subpath === 'uploads') {
+    const declaredLen = Number(req.headers.get('content-length') ?? '0');
+    if (Number.isFinite(declaredLen) && declaredLen > PARTNER_MAX_UPLOAD_REQUEST_BYTES) {
+      return NextResponse.json(
+        { statusCode: 413, message: 'Photograph exceeds the 4 MB maximum upload size.' },
+        {
+          status: 413,
+          headers: {
+            'Cache-Control': 'private, no-store',
+            'X-Robots-Tag': 'noindex, nofollow',
+          },
+        },
+      );
+    }
+  }
+
   const body = hasBody ? await req.arrayBuffer() : undefined;
+
+  if (partnerMode && methodUpper === 'POST' && subpath === 'uploads' && body && body.byteLength > PARTNER_MAX_UPLOAD_REQUEST_BYTES) {
+    return NextResponse.json(
+      { statusCode: 413, message: 'Photograph exceeds the 4 MB maximum upload size.' },
+      {
+        status: 413,
+        headers: {
+          'Cache-Control': 'private, no-store',
+          'X-Robots-Tag': 'noindex, nofollow',
+        },
+      },
+    );
+  }
 
   let upstream: Response;
   try {
@@ -221,6 +257,10 @@ async function handleProxy(
 
   if (partnerMode) {
     resHeaders.set('Cache-Control', 'private, no-store');
+    resHeaders.set('Pragma', 'no-cache');
+    resHeaders.set('CDN-Cache-Control', 'no-store');
+    resHeaders.set('Netlify-CDN-Cache-Control', 'no-store');
+    resHeaders.set('Vary', 'Cookie');
     resHeaders.set('X-Robots-Tag', 'noindex, nofollow');
   }
 

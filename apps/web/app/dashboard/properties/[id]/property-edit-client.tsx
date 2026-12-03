@@ -12,6 +12,10 @@ import {
   finalListingAction,
   propertyStatusLabel,
 } from '@/lib/partner-routes';
+import {
+  formatUploadErrorMessage,
+  preparePhotoForUpload,
+} from '@/lib/partner-photo-upload';
 
 type PropertyImage = {
   id: number;
@@ -123,23 +127,18 @@ export function PropertyEditClient({
 
     setError(null);
     setSuccess(null);
+    setBusy(true);
 
     const validationErrors: string[] = [];
     const validFiles: File[] = [];
 
-    for (const file of rawFiles) {
-      const ext = '.' + file.name.split('.').pop()?.toLowerCase();
-      if (!ALLOWED_EXTENSIONS.has(ext) || (file.type && !ALLOWED_MIME_TYPES.has(file.type))) {
-        validationErrors.push(
-          `${file.name} cannot be uploaded. Supported formats are JPG, JPEG, JFIF, PNG, WebP, HEIC, HEIF and AVIF.`,
-        );
+    for (const rawFile of rawFiles) {
+      const prepared = await preparePhotoForUpload(rawFile, { partnerMode });
+      if (!prepared.ok) {
+        validationErrors.push(prepared.error);
         continue;
       }
-      if (file.size > MAX_FILE_SIZE) {
-        validationErrors.push(`${file.name} exceeds the 10 MB limit.`);
-        continue;
-      }
-      validFiles.push(file);
+      validFiles.push(prepared.file);
     }
 
     if (validationErrors.length) {
@@ -147,11 +146,10 @@ export function PropertyEditClient({
     }
 
     if (!validFiles.length) {
+      setBusy(false);
       if (fileInputRef.current) fileInputRef.current.value = '';
       return;
     }
-
-    setBusy(true);
 
     try {
       let uploadedCount = 0;
@@ -172,7 +170,7 @@ export function PropertyEditClient({
       await refreshImages();
       router.refresh();
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'Upload failed. Please check the files and try again.');
+      setError(formatUploadErrorMessage(err, 'photograph', partnerMode));
     } finally {
       setBusy(false);
       if (fileInputRef.current) fileInputRef.current.value = '';

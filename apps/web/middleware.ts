@@ -3,6 +3,7 @@ import { resolveWebAccessMode } from '@/lib/access-mode';
 import {
   PARTNER_PATH_HEADER,
   decidePartnerRoute,
+  isBlockedPartnerImageOptimizerPath,
   needsSessionCheck,
   type PartnerSessionState,
 } from '@/lib/partner-routes';
@@ -56,6 +57,16 @@ export async function middleware(req: NextRequest) {
   if (mode !== 'PARTNER_ONBOARDING') return NextResponse.next();
 
   const pathname = req.nextUrl.pathname;
+
+  // Phase 8G.3A.1 (FINDING-3): Explicitly block image optimization & Netlify Image CDN routes
+  // in PARTNER_ONBOARDING mode (FULL mode already returned NextResponse.next() above).
+  if (isBlockedPartnerImageOptimizerPath(pathname)) {
+    const res = new NextResponse('Forbidden', { status: 403 });
+    res.headers.set('CDN-Cache-Control', 'no-store');
+    res.headers.set('Netlify-CDN-Cache-Control', 'no-store');
+    return withPrivacyHeaders(res);
+  }
+
   const hasSessionCookie = Boolean(req.cookies.get('odb_at')?.value || req.cookies.get('odb_rt')?.value);
   const session: PartnerSessionState = !hasSessionCookie
     ? 'none'
@@ -75,6 +86,12 @@ export async function middleware(req: NextRequest) {
 }
 
 export const config = {
-  // Static assets, Next internals, the API proxy and files with extensions are not routed here.
-  matcher: ['/((?!api/|_next/static|_next/image|favicon.ico|.*\\.[a-zA-Z0-9]+$).*)'],
+  // Static assets, Next build chunks, the API proxy and files with extensions are not routed here.
+  // Explicitly match `/_next/image` and `/.netlify/images` so PARTNER_ONBOARDING mode rejects them.
+  matcher: [
+    '/_next/image/:path*',
+    '/.netlify/images/:path*',
+    '/_ipx/:path*',
+    '/((?!api/|_next/static|favicon.ico|.*\\.[a-zA-Z0-9]+$).*)',
+  ],
 };

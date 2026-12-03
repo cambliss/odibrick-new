@@ -672,4 +672,66 @@ describe('Phase 8D.2 — Private Property Photograph Ownership & Media Security'
       }),
     ).toThrow(/Local storage root mismatch/i);
   });
+
+  it('Phase 8G.3A.1 (FINDING-2): enforces 4 MiB partner photo limit with 413 and no storage/DB writes, while preserving FULL 10 MB', async () => {
+    const { PayloadTooLargeException } = await import('@nestjs/common');
+    const { PARTNER_MAX_PHOTO_BYTES } = await import('../../config/configuration');
+
+    const storageMock: any = {
+      store: jest.fn().mockResolvedValue({
+        storageKey: 'private-properties/01PARTNER/2026-12/ok.png',
+        sizeBytes: PARTNER_MAX_PHOTO_BYTES,
+        checksum: 'abc',
+        mimeType: 'image/png',
+      }),
+      registerPartnerUpload: jest.fn().mockResolvedValue(undefined),
+    };
+    const ctrl = new StorageController(storageMock);
+    const partnerUser: any = {
+      id: 77,
+      publicId: '01PARTNER',
+      roles: ['AGENT'],
+      partnerOnboarding: { accessMode: 'PARTNER_ONBOARDING', authorized: true, directPrivateListing: true },
+    };
+    const fullUser: any = {
+      id: 78,
+      publicId: '01FULL',
+      roles: ['OWNER'],
+      contactVerified: true,
+    };
+
+    // 1 byte over 4 MiB in PARTNER_ONBOARDING -> 413 PayloadTooLargeException, zero store/DB calls
+    const overFile: any = {
+      originalname: 'over.png',
+      mimetype: 'image/png',
+      size: PARTNER_MAX_PHOTO_BYTES + 1,
+      buffer: Buffer.alloc(PARTNER_MAX_PHOTO_BYTES + 1),
+    };
+    await expect(ctrl.upload(partnerUser, overFile, 'properties')).rejects.toThrow(PayloadTooLargeException);
+    expect(storageMock.store).not.toHaveBeenCalled();
+    expect(storageMock.registerPartnerUpload).not.toHaveBeenCalled();
+
+    // Exactly 4 MiB in PARTNER_ONBOARDING -> accepted
+    const exactFile: any = {
+      originalname: 'exact.png',
+      mimetype: 'image/png',
+      size: PARTNER_MAX_PHOTO_BYTES,
+      buffer: Buffer.alloc(PARTNER_MAX_PHOTO_BYTES),
+    };
+    const res = await ctrl.upload(partnerUser, exactFile, 'properties');
+    expect(res.storageKey).toContain('private-properties/01PARTNER/');
+    expect(storageMock.store).toHaveBeenCalledTimes(1);
+    expect(storageMock.registerPartnerUpload).toHaveBeenCalledTimes(1);
+
+    // 5 MiB in FULL mode -> still accepted (10 MB FULL limit preserved)
+    storageMock.store.mockClear();
+    const fullFile: any = {
+      originalname: 'full5mb.png',
+      mimetype: 'image/png',
+      size: 5 * 1024 * 1024,
+      buffer: Buffer.alloc(5 * 1024 * 1024),
+    };
+    await ctrl.upload(fullUser, fullFile, 'properties');
+    expect(storageMock.store).toHaveBeenCalledTimes(1);
+  });
 });

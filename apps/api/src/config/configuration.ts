@@ -5,6 +5,57 @@ export const DEFAULT_DB_CONNECT_TIMEOUT_MS = 10_000;
 export const MIN_DB_CONNECT_TIMEOUT_MS = 1_000;
 export const MAX_DB_CONNECT_TIMEOUT_MS = 120_000;
 
+export const DEFAULT_THROTTLE_LIMIT = 600;
+export const DEFAULT_AUTH_THROTTLE_LIMIT = 15;
+export const DEFAULT_AUTH_ACCOUNT_THROTTLE_LIMIT = 15;
+export const PARTNER_MAX_PHOTO_BYTES = 4 * 1024 * 1024; // 4 MiB (Netlify-compatible)
+
+export function resolvePositiveIntEnv(
+  name: string,
+  raw: string | undefined,
+  defaultValue: number,
+  min: number,
+  max: number,
+): number {
+  const trimmed = (raw ?? '').trim();
+  if (!trimmed) return defaultValue;
+  if (!/^\d+$/.test(trimmed)) {
+    throw new Error(`FATAL: Invalid ${name} "${raw}". Must be an integer between ${min} and ${max}.`);
+  }
+  const value = Number(trimmed);
+  if (!Number.isSafeInteger(value) || value < min || value > max) {
+    throw new Error(`FATAL: Invalid ${name} "${raw}". Must be between ${min} and ${max}.`);
+  }
+  return value;
+}
+
+export function resolveTrustProxy(raw: string | undefined, nodeEnv: string): number | false {
+  const trimmed = (raw ?? '').trim().toLowerCase();
+  if (!trimmed) {
+    return nodeEnv === 'production' ? 1 : 0;
+  }
+  if (trimmed === 'false') return false;
+  if (trimmed === 'true') {
+    if (nodeEnv === 'production') {
+      throw new Error(
+        'FATAL: TRUST_PROXY="true" is unsafe in production because it trusts all client-supplied forwarding headers. ' +
+          'Set TRUST_PROXY to the exact integer proxy hop count (e.g. 2 on Render behind Cloudflare).',
+      );
+    }
+    return 1;
+  }
+  if (!/^\d+$/.test(trimmed)) {
+    throw new Error(
+      `FATAL: Invalid TRUST_PROXY "${raw}". Must be "false" or an integer hop count between 0 and 10.`,
+    );
+  }
+  const hops = Number(trimmed);
+  if (!Number.isSafeInteger(hops) || hops < 0 || hops > 10) {
+    throw new Error(`FATAL: Invalid TRUST_PROXY "${raw}". Hop count must be between 0 and 10.`);
+  }
+  return hops;
+}
+
 export function resolveDbConnectTimeoutMs(raw?: string): number {
   const trimmed = (raw ?? '').trim();
   if (!trimmed) return DEFAULT_DB_CONNECT_TIMEOUT_MS;
@@ -57,7 +108,16 @@ export default () => ({
       .split(',')
       .map((o) => o.trim())
       .filter(Boolean),
-    trustProxy: process.env.TRUST_PROXY ?? (process.env.NODE_ENV === 'production' ? '1' : '0'),
+    trustProxy: resolveTrustProxy(process.env.TRUST_PROXY, process.env.NODE_ENV ?? 'development'),
+    throttleLimit: resolvePositiveIntEnv('THROTTLE_LIMIT', process.env.THROTTLE_LIMIT, DEFAULT_THROTTLE_LIMIT, 10, 10_000),
+    authThrottleLimit: resolvePositiveIntEnv('AUTH_THROTTLE_LIMIT', process.env.AUTH_THROTTLE_LIMIT, DEFAULT_AUTH_THROTTLE_LIMIT, 1, 1_000),
+    authAccountThrottleLimit: resolvePositiveIntEnv(
+      'AUTH_ACCOUNT_THROTTLE_LIMIT',
+      process.env.AUTH_ACCOUNT_THROTTLE_LIMIT,
+      DEFAULT_AUTH_ACCOUNT_THROTTLE_LIMIT,
+      1,
+      1_000,
+    ),
     accessMode: resolveAppAccessMode(),
     partnerAllowedCities: resolvePartnerAllowedCities(),
   },

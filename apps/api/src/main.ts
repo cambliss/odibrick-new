@@ -30,14 +30,11 @@ async function bootstrap() {
     }
   }
 
-  // D-13: Configure Express trust proxy for correct client IP resolution behind reverse proxy
+  // D-13 / Phase 8G.3A.1: Configure Express trust proxy using validated exact hop count
+  // (e.g. TRUST_PROXY=2 on Render behind Cloudflare + Render internal LB; never "true" in prod).
   const expressApp = app.getHttpAdapter().getInstance();
-  const trustProxy = config.get<string>('app.trustProxy') ?? '1';
-  if (trustProxy === 'true' || trustProxy === '1') {
-    expressApp.set('trust proxy', 1);
-  } else if (!isNaN(Number(trustProxy))) {
-    expressApp.set('trust proxy', Number(trustProxy));
-  } else if (trustProxy) {
+  const trustProxy = config.get<number | false>('app.trustProxy');
+  if (trustProxy !== undefined) {
     expressApp.set('trust proxy', trustProxy);
   }
 

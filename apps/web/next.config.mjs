@@ -46,10 +46,16 @@ const nextConfig = {
   reactStrictMode: true,
   poweredByHeader: false,
   compress: true,
-  images: {
-    formats: ['image/avif', 'image/webp'],
-    remotePatterns: [{ protocol: 'https', hostname: '**' }],
-  },
+  images: PARTNER_PORTAL
+    ? {
+        unoptimized: true,
+        formats: ['image/avif', 'image/webp'],
+        remotePatterns: [],
+      }
+    : {
+        formats: ['image/avif', 'image/webp'],
+        remotePatterns: [{ protocol: 'https', hostname: '**' }],
+      },
   async rewrites() {
     // All /api/* traffic is handled by the runtime App Router proxy (`app/api/[...path]/route.ts`),
     // which reads runtime API_INTERNAL_URL, preserves FULL-mode webhook headers, and enforces
@@ -61,9 +67,11 @@ const nextConfig = {
       ? [
           {
             // Everything except immutable build assets.
-            source: '/((?!_next/static|_next/image).*)',
+            source: '/((?!_next/static).*)',
             headers: [
               { key: 'Cache-Control', value: 'private, no-store' },
+              { key: 'CDN-Cache-Control', value: 'no-store' },
+              { key: 'Netlify-CDN-Cache-Control', value: 'no-store' },
               { key: 'X-Robots-Tag', value: 'noindex, nofollow' },
             ],
           },

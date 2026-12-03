@@ -7,6 +7,7 @@ import {
   Optional,
   Param,
   ParseIntPipe,
+  PayloadTooLargeException,
   Post,
   Query,
   Req,
@@ -29,6 +30,7 @@ import {
 } from '../../common/auth/decorators';
 import { AuthUser, STAFF_ROLES } from '../../common/auth/auth.types';
 import { PartnerOnboardingAuthService } from '../../common/auth/partner-onboarding-auth.service';
+import { PARTNER_MAX_PHOTO_BYTES } from '../../config/configuration';
 import {
   AssignVerifierDto,
   CreateDocumentDto,
@@ -154,6 +156,17 @@ export class StorageController {
       throw new ForbiddenException(
         'Partner onboarding contact exception is limited to property photograph uploads.',
       );
+    }
+
+    // Phase 8G.3A.1 (FINDING-2): Enforce 4 MiB partner-mode photograph upload limit
+    // (compatible with Netlify Functions) while preserving FULL-mode 10 MB uploads.
+    if (inPartnerPortal && cleanFolder === 'properties') {
+      const actualBytes = file.buffer?.length ?? file.size ?? 0;
+      if (actualBytes > PARTNER_MAX_PHOTO_BYTES) {
+        throw new PayloadTooLargeException(
+          'Photograph exceeds the 4 MB maximum upload size for the partner portal. Please compress or resize the image and try again.',
+        );
+      }
     }
 
     // SEC-8F2-01: Store private partner onboarding uploads in an explicitly private
