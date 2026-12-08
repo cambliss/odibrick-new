@@ -11,12 +11,14 @@ import {
   decidePartnerRoute,
   finalListingAction,
   isPartnerAllowedPath,
+  isPartnerPublicOnboardingPath,
   isPartnerSessionAuthorized,
+  needsSessionCheck,
   propertyStatusLabel,
   removalControls,
   sanitizePartnerNext,
 } from './partner-routes.ts';
-import { resolveWebAccessMode } from './access-mode.ts';
+import { isPartnerPublicOnboardingEnabled, resolveWebAccessMode } from './access-mode.ts';
 
 test('decidePartnerRoute: unauthenticated / redirects to /login; valid authenticated / redirects to My Properties', () => {
   assert.deepEqual(
@@ -208,4 +210,61 @@ test('Sign-in page, dashboard layout, robots and sitemap enforce partner restric
 
   const sitemap = fs.readFileSync(path.join(webRoot, 'app/sitemap.ts'), 'utf8');
   assert.match(sitemap, /=== 'PARTNER_ONBOARDING'\) return \[\]/);
+});
+
+test('Phase 9A: isPartnerPublicOnboardingEnabled fails closed by default and only enables on true/1', () => {
+  assert.equal(isPartnerPublicOnboardingEnabled(''), false);
+  assert.equal(isPartnerPublicOnboardingEnabled('false'), false);
+  assert.equal(isPartnerPublicOnboardingEnabled('0'), false);
+  assert.equal(isPartnerPublicOnboardingEnabled('yes'), false);
+  assert.equal(isPartnerPublicOnboardingEnabled('invalid'), false);
+  assert.equal(isPartnerPublicOnboardingEnabled('true'), true);
+  assert.equal(isPartnerPublicOnboardingEnabled('TRUE'), true);
+  assert.equal(isPartnerPublicOnboardingEnabled('1'), true);
+});
+
+test('Phase 9A: public onboarding routes are blocked when flag is disabled and allowed when enabled (without opening marketplace/register/admin)', () => {
+  const onboardingPaths = ['/', '/agent', '/builder', '/agent/apply', '/builder/apply'];
+  for (const p of onboardingPaths) {
+    assert.equal(isPartnerPublicOnboardingPath(p), true);
+    // Disabled (default fail-closed): redirects to /login when unauthenticated
+    assert.deepEqual(
+      decidePartnerRoute({ pathname: p, hasSessionCookie: false, session: 'none', publicOnboardingEnabled: false }),
+      { action: 'redirect', to: PARTNER_LOGIN },
+    );
+    // Enabled: serves public onboarding page
+    assert.deepEqual(
+      decidePartnerRoute({ pathname: p, hasSessionCookie: false, session: 'none', publicOnboardingEnabled: true }),
+      { action: 'next' },
+    );
+  }
+  assert.equal(needsSessionCheck('/', false), true);
+  assert.equal(needsSessionCheck('/', true), false);
+  assert.equal(needsSessionCheck('/login', true), true);
+
+  // Marketplace, generic register, OTP, KYC, and admin MUST stay blocked even when public onboarding is enabled
+  for (const blocked of ['/properties', '/register', '/verify-contact', '/dashboard/kyc', '/dashboard/admin']) {
+    assert.equal(isPartnerPublicOnboardingPath(blocked), false);
+    assert.deepEqual(
+      decidePartnerRoute({ pathname: blocked, hasSessionCookie: false, session: 'none', publicOnboardingEnabled: true }),
+      { action: 'redirect', to: PARTNER_LOGIN },
+    );
+  }
+});
+
+test('Phase 9A: landing pages and KYC wizard contain no prohibited claims and disable live submission', () => {
+  const webRoot = path.resolve(process.cwd(), 'apps/web');
+  const landing = fs.readFileSync(path.join(webRoot, 'components/partner-onboarding/partner-landing-view.tsx'), 'utf8');
+  const programme = fs.readFileSync(path.join(webRoot, 'components/partner-onboarding/partner-programme-landing.tsx'), 'utf8');
+  const wizard = fs.readFileSync(path.join(webRoot, 'components/partner-onboarding/partner-kyc-wizard.tsx'), 'utf8');
+
+  for (const forbidden of [/Open my (?:agent |builder )?account/i, /Achievers Club/i, /OdiStay/i, /Student Referrer/i, /\[YOUR PRICE\]/i, /WhatsApp/i]) {
+    assert.doesNotMatch(landing, forbidden);
+    assert.doesNotMatch(programme, forbidden);
+  }
+  assert.match(landing, /Apply as Agent/);
+  assert.match(landing, /Apply as Builder/);
+  assert.match(wizard, /Submit Application \(Pending Phase 9B\)/);
+  assert.match(wizard, /Firebase Phone Auth/);
+  assert.match(wizard, /Brevo Transactional Email/);
 });

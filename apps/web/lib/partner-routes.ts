@@ -14,6 +14,22 @@ export const PARTNER_LOGIN = '/login';
 export const PARTNER_PATH_HEADER = 'x-odb-pathname';
 
 /**
+ * Phase 9A public partner onboarding routes. Accessible in `PARTNER_ONBOARDING` mode
+ * ONLY when `PARTNER_PUBLIC_ONBOARDING_ENABLED=true` (fail-closed default: `false`).
+ */
+export const PARTNER_PUBLIC_ONBOARDING_PATHS: ReadonlySet<string> = new Set([
+  '/',
+  '/agent',
+  '/builder',
+  '/agent/apply',
+  '/builder/apply',
+]);
+
+export function isPartnerPublicOnboardingPath(pathname: string): boolean {
+  return PARTNER_PUBLIC_ONBOARDING_PATHS.has(normalizePath(pathname));
+}
+
+/**
  * Phase 8G.3A.1 (FINDING-3): Identifies image-optimization / CDN rewrite paths
  * (`/_next/image`, `/.netlify/images`, `/_ipx`) that MUST be rejected in
  * `PARTNER_ONBOARDING` mode so private property photographs can never be fetched
@@ -91,9 +107,11 @@ export type PartnerSessionState = 'none' | 'invalid' | 'valid';
 export type PartnerRouteDecision = { action: 'next' } | { action: 'redirect'; to: string };
 
 /** Only these paths need a (backend-verified) session lookup in middleware. */
-export function needsSessionCheck(pathname: string): boolean {
+export function needsSessionCheck(pathname: string, publicOnboardingEnabled = false): boolean {
   const p = normalizePath(pathname);
-  return p === '/' || p === PARTNER_LOGIN;
+  if (p === PARTNER_LOGIN) return true;
+  if (p === '/') return !publicOnboardingEnabled;
+  return false;
 }
 
 export function decidePartnerRoute(input: {
@@ -101,13 +119,19 @@ export function decidePartnerRoute(input: {
   hasSessionCookie: boolean;
   /** Result of a backend /auth/me check; only meaningful when needsSessionCheck() is true. */
   session: PartnerSessionState;
+  /** Phase 9A fail-closed gate: defaults to false (invitation-only portal). */
+  publicOnboardingEnabled?: boolean;
 }): PartnerRouteDecision {
   const p = normalizePath(input.pathname);
+  const publicEnabled = input.publicOnboardingEnabled === true;
 
   if (p === '/api' || p.startsWith('/api/')) return { action: 'next' };
 
   if (p === PARTNER_LOGIN) {
     return input.session === 'valid' ? { action: 'redirect', to: PARTNER_HOME } : { action: 'next' };
+  }
+  if (publicEnabled && isPartnerPublicOnboardingPath(p)) {
+    return { action: 'next' };
   }
   if (p === '/') {
     return { action: 'redirect', to: input.session === 'valid' ? PARTNER_HOME : PARTNER_LOGIN };

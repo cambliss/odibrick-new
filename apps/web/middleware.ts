@@ -1,5 +1,5 @@
 import { NextResponse, type NextRequest } from 'next/server';
-import { resolveWebAccessMode } from '@/lib/access-mode';
+import { isPartnerPublicOnboardingEnabled, resolveWebAccessMode } from '@/lib/access-mode';
 import {
   PARTNER_PATH_HEADER,
   decidePartnerRoute,
@@ -67,14 +67,20 @@ export async function middleware(req: NextRequest) {
     return withPrivacyHeaders(res);
   }
 
+  const publicOnboardingEnabled = isPartnerPublicOnboardingEnabled();
   const hasSessionCookie = Boolean(req.cookies.get('odb_at')?.value || req.cookies.get('odb_rt')?.value);
   const session: PartnerSessionState = !hasSessionCookie
     ? 'none'
-    : needsSessionCheck(pathname)
+    : needsSessionCheck(pathname, publicOnboardingEnabled)
       ? await verifyPartnerSession(req)
       : 'invalid';
 
-  const decision = decidePartnerRoute({ pathname, hasSessionCookie, session });
+  const decision = decidePartnerRoute({
+    pathname,
+    hasSessionCookie,
+    session,
+    publicOnboardingEnabled,
+  });
   if (decision.action === 'redirect') {
     // Redirect targets are fixed internal paths built from a validated allowlist (no open redirect).
     return withPrivacyHeaders(NextResponse.redirect(new URL(decision.to, req.url)));

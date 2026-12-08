@@ -1,4 +1,7 @@
 import type { Metadata } from 'next';
+import { redirect } from 'next/navigation';
+import { isPartnerPublicOnboardingEnabled, resolveWebAccessMode } from '@/lib/access-mode';
+import { PartnerProgrammeLanding } from '@/components/partner-onboarding/partner-programme-landing';
 import { SiteHeader } from '@/components/site-header';
 import { SiteFooter } from '@/components/site-footer';
 import type { PropertyCardData } from '@/components/property-card';
@@ -33,6 +36,13 @@ const SPECIMEN = [
 ];
 
 export default async function HomePage() {
+  if (resolveWebAccessMode() === 'PARTNER_ONBOARDING') {
+    if (!isPartnerPublicOnboardingEnabled()) {
+      redirect('/login');
+    }
+    return <PartnerProgrammeLanding />;
+  }
+
   let featured: PropertyCardData[] = [];
   let total = 0;
   let fetchFailed = false;

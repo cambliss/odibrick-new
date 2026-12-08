@@ -61,3 +61,21 @@ export function resolveWebAccessMode(
 
   return normalized as AppAccessMode;
 }
+
+/**
+ * Phase 9A fail-closed feature gate for public partner landing pages and KYC application routes
+ * (`/`, `/agent`, `/builder`, `/agent/apply`, `/builder/apply`).
+ *
+ * Defaults strictly to `false` so the currently deployed invitation-only partner portal remains
+ * completely unchanged unless explicitly enabled (`PARTNER_PUBLIC_ONBOARDING_ENABLED=true`).
+ */
+export function isPartnerPublicOnboardingEnabled(rawFlag?: string): boolean {
+  const value =
+    rawFlag !== undefined
+      ? rawFlag
+      : (process.env.PARTNER_PUBLIC_ONBOARDING_ENABLED ??
+          process.env.NEXT_PUBLIC_PARTNER_PUBLIC_ONBOARDING_ENABLED ??
+          '');
+  const normalized = value.trim().toLowerCase();
+  return normalized === 'true' || normalized === '1';
+}
