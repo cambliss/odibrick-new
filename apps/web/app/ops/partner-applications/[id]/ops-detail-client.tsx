@@ -37,7 +37,7 @@ export function OpsApplicationDetailClient({ applicationId }: { applicationId: n
     setActionMsg(null);
     const res = await fetch(`/api/ops/partner-applications/${applicationId}${path}`, {
       method,
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', 'X-Odibrick-Ops-Csrf': '1' },
       body: body ? JSON.stringify(body) : undefined,
     });
     const data = await res.json().catch(() => ({}));
@@ -291,14 +291,85 @@ export function OpsApplicationDetailClient({ applicationId }: { applicationId: n
                 )}
 
                 {detail.status === 'PROVISIONED' && (
-                  <button
-                    type="button"
-                    onClick={() => void postAction('/resend-invite')}
-                    className="mt-4 w-full rounded-lg border border-[#133D31] bg-white py-2.5 text-[13px] font-semibold text-[#133D31]"
-                  >
-                    Revoke Old Link &amp; Resend Activation Invite
-                  </button>
+                  <div className="mt-4 space-y-3">
+                    {detail.activationInvitation && (
+                      <div className="rounded-xl border border-[#DCE5E1] bg-[#FAF8F4] p-3 text-[12px] text-[#354841]">
+                        <div>
+                          <strong>Invitation Status:</strong>{' '}
+                          {detail.activationInvitation.usedAt
+                            ? 'Activated / Used'
+                            : detail.activationInvitation.revokedAt
+                              ? 'Revoked'
+                              : detail.activationInvitation.isExpired
+                                ? 'Expired'
+                                : 'Active (Awaiting Partner)'}
+                        </div>
+                        <div className="mt-0.5">
+                          <strong>Expires:</strong>{' '}
+                          {new Date(detail.activationInvitation.expiresAt).toLocaleString('en-IN')}
+                        </div>
+                      </div>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => void postAction('/resend-invite')}
+                      className="w-full rounded-lg border border-[#133D31] bg-white py-2.5 text-[13px] font-semibold text-[#133D31] transition hover:bg-[#F0F5F3]"
+                    >
+                      Revoke Old Link &amp; Resend Activation Invite
+                    </button>
+                  </div>
                 )}
+              </section>
+
+              {/* Transactional Notification Delivery Tracking (Phase 9D.2) */}
+              <section className="rounded-2xl border border-[#DCE5E1] bg-white p-6 shadow-sm">
+                <h2 className="font-brand-serif text-[19px] font-semibold">Transactional Notifications</h2>
+                <p className="mt-1 text-[12px] text-[#5B6B63]">
+                  Tracks provider acceptance vs failure (sanitized; never exposes OTPs or activation tokens).
+                </p>
+                <div className="mt-3.5 space-y-2.5">
+                  {(!detail.notifications || detail.notifications.length === 0) ? (
+                    <p className="text-[12.5px] text-[#5B6B63]">No notification delivery records yet.</p>
+                  ) : (
+                    detail.notifications.map((n: any) => (
+                      <div
+                        key={n.id}
+                        className="rounded-xl border border-[#E4EBE8] bg-[#FAFBF9] p-3 text-[12px]"
+                      >
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <strong className="font-mono text-[11.5px] text-[#133D31]">
+                            {n.templateCode}
+                          </strong>
+                          <span
+                            className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
+                              n.providerStatus === 'ACCEPTED'
+                                ? 'bg-[#D6F0E3] text-[#11574E]'
+                                : n.providerStatus === 'SUPERSEDED'
+                                  ? 'bg-[#ECEEEB] text-[#5B6B63]'
+                                  : 'bg-[#FBE4E2] text-[#9B3B2E]'
+                            }`}
+                          >
+                            {n.providerStatus}
+                          </span>
+                        </div>
+                        <div className="mt-1 text-[#485952]">
+                          Provider: <strong>{n.provider}</strong> · Attempts: {n.attempts}/{n.maxAttempts}
+                          {n.providerMessageId ? ` · MsgID: ${n.providerMessageId}` : ''}
+                        </div>
+                        <div className="mt-0.5 text-[11px] text-[#5B6B63]">
+                          {n.sentAt
+                            ? `Accepted: ${new Date(n.sentAt).toLocaleString('en-IN')}`
+                            : `Attempted: ${new Date(n.createdAt).toLocaleString('en-IN')}`}
+                        </div>
+                        {n.lastError && (
+                          <div className="mt-1.5 rounded-lg bg-[#FDF3F2] px-2.5 py-1.5 text-[11.5px] text-[#9B3B2E]">
+                            {n.lastError}
+                          </div>
+                        )}
+                      </div>
+                    ))
+                  )}
+                </div>
               </section>
             </aside>
           </div>

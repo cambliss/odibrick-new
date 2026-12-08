@@ -3,6 +3,7 @@ import {
   BadRequestException,
   ConflictException,
   ForbiddenException,
+  forwardRef,
   HttpException,
   HttpStatus,
   Inject,
@@ -34,6 +35,7 @@ import {
   MalwareScanner,
   validateAndScanKycDocument,
 } from './partner-document-scanner';
+import { PartnerTransactionalEmailService } from './partner-transactional-email.service';
 import {
   CreateApplicationSessionDto,
   SendEmailOtpDto,
@@ -85,6 +87,9 @@ export class PartnerOnboardingService {
     @Inject(PARTNER_MOBILE_PROVIDER_TOKEN) private readonly mobileProvider: MobileVerificationProvider,
     @Inject(PARTNER_MALWARE_SCANNER_TOKEN) private readonly malwareScanner: MalwareScanner,
     @Optional() private readonly kycCrypto?: KycCryptoService,
+    @Optional()
+    @Inject(forwardRef(() => PartnerTransactionalEmailService))
+    private readonly transactionalEmail?: PartnerTransactionalEmailService,
   ) {}
 
   isPublicOnboardingEnabled(): boolean {
@@ -330,8 +335,25 @@ export class PartnerOnboardingService {
     const emailHmac = this.hmac('email', email);
     const ipHash = this.hashIp(meta.ip);
 
-    // Perform concurrency-safe cooldown, per-email, per-IP, hourly, and daily budget checks inside a locked transaction
-    const dailyBudget = Number(this.config.get<number>('partnerOnboarding.emailOtpDailyBudget') ?? 1000);
+    // Perform concurrency-safe cooldown, per-email, per-IP, hourly, and conservative daily budget checks
+    const otpBudgetCfg = Number(this.config.get<number>('partnerOnboarding.emailOtpDailyBudget') ?? 190);
+    const totalDailyBudget = Number(
+      this.config.get<number>('partnerOnboarding.transactionalEmailDailyBudget') ?? 250,
+    );
+    const essentialReserve = Number(
+      this.config.get<number>('partnerOnboarding.transactionalEmailEssentialReserve') ?? 60,
+    );
+    const dailyBudget = Math.min(otpBudgetCfg, Math.max(1, totalDailyBudget - essentialReserve));
+
+    if (this.transactionalEmail) {
+      const globalBudget = await this.transactionalEmail.checkDailyBudget('STANDARD');
+      if (!globalBudget.allowed) {
+        throw new HttpException(
+          'Daily email verification capacity reached. Please try again tomorrow.',
+          HttpStatus.TOO_MANY_REQUESTS,
+        );
+      }
+    }
     const challengeId = newPublicId();
     const otpCode = String(crypto.randomInt(100000, 1000000));
     const codeHash = this.hmac('email-otp-v1', `${challengeId}:${session.id}:${email}:${otpCode}`);
@@ -425,24 +447,51 @@ export class PartnerOnboardingService {
       otpCode,
       expiresMinutes: 5,
       roleTrack: session.role_track,
-    });
-    const delivery = await this.emailProvider.send({
-      to: email,
-      subject: rendered.subject,
-      htmlContent: rendered.htmlContent,
-      textContent: rendered.textContent,
-      templateCode: rendered.templateCode,
-      tags: ['partner-onboarding', 'email-otp'],
+      canonicalWebUrl:
+        this.config.get<string>('partnerOnboarding.canonicalWebUrl') || 'https://odibrick.com',
+      supportEmail:
+        this.config.get<string>('partnerOnboarding.partnerSupportEmail') || 'partners@odibrick.com',
     });
 
-    if (delivery.status !== 'SENT') {
+    let accepted = false;
+    let providerName = this.emailProvider.name;
+    let providerMessageId: string | null = null;
+    if (this.transactionalEmail) {
+      const outcome = await this.transactionalEmail.dispatchTrackedEmail({
+        sessionId: session.id,
+        idempotencyKey: `email_otp:${challengeId}`,
+        priority: 'STANDARD',
+        recipientEmail: email,
+        recipientHmac: emailHmac,
+        rendered,
+        tags: ['partner-onboarding', 'email-otp'],
+        allowScheduledRetry: false,
+      });
+      accepted = outcome.accepted;
+      providerName = outcome.provider;
+      providerMessageId = outcome.messageId ?? null;
+    } else {
+      const delivery = await this.emailProvider.send({
+        to: email,
+        subject: rendered.subject,
+        htmlContent: rendered.htmlContent,
+        textContent: rendered.textContent,
+        templateCode: rendered.templateCode,
+        tags: ['partner-onboarding', 'email-otp'],
+      });
+      accepted = delivery.status === 'SENT';
+      providerName = delivery.provider;
+      providerMessageId = delivery.messageId ?? null;
+    }
+
+    if (!accepted) {
       await this.db.execute(
         `UPDATE partner_application_email_otps
             SET delivery_status = 'FAILED',
                 delivery_provider = ?,
                 invalidated_at = NOW()
           WHERE challenge_id = ?`,
-        [delivery.provider, challengeId],
+        [providerName, challengeId],
       );
       throw new ServiceUnavailableException(
         'Unable to send verification email right now. Please try again shortly.',
@@ -455,7 +504,7 @@ export class PartnerOnboardingService {
               delivery_provider = ?,
               provider_message_id = ?
         WHERE challenge_id = ?`,
-      [delivery.provider, delivery.messageId ?? null, challengeId],
+      [providerName, providerMessageId, challengeId],
     );
 
     // Generic anti-enumeration response — never leaks OTP or existing account state
@@ -911,40 +960,67 @@ export class PartnerOnboardingService {
       applicantName: dto.fullName.trim(),
       referenceCode,
       roleTrack: session.role_track,
-    });
-    const ackDelivery = await this.emailProvider.send({
-      to: email,
-      subject: rendered.subject,
-      htmlContent: rendered.htmlContent,
-      textContent: rendered.textContent,
-      templateCode: rendered.templateCode,
-      tags: ['partner-onboarding', 'application-ack'],
+      canonicalWebUrl:
+        this.config.get<string>('partnerOnboarding.canonicalWebUrl') || 'https://odibrick.com',
+      supportEmail:
+        this.config.get<string>('partnerOnboarding.partnerSupportEmail') || 'partners@odibrick.com',
     });
 
-    await this.db.execute(
-      `INSERT INTO partner_notification_deliveries
-         (application_id, session_id, template_code, channel, recipient_hmac, status, provider, provider_message_id, attempts, last_error, next_retry_at, sent_at)
-       VALUES (?, ?, ?, 'EMAIL', ?, ?, ?, ?, 1, ?, ?, ?)`,
-      [
+    let acknowledgementSent = false;
+    if (this.transactionalEmail) {
+      const outcome = await this.transactionalEmail.dispatchTrackedEmail({
         applicationId,
-        session.id,
-        rendered.templateCode,
-        emailHmac,
-        ackDelivery.status === 'SENT' ? 'SENT' : 'RETRY_SCHEDULED',
-        ackDelivery.provider,
-        ackDelivery.messageId ?? null,
-        ackDelivery.error ?? null,
-        ackDelivery.status === 'SENT' ? null : new Date(Date.now() + 15 * 60 * 1000),
-        ackDelivery.status === 'SENT' ? new Date() : null,
-      ],
-    );
+        sessionId: session.id,
+        idempotencyKey: `app_submitted:${applicationId}`,
+        priority: 'STANDARD',
+        recipientEmail: email,
+        recipientHmac: emailHmac,
+        rendered,
+        tags: ['partner-onboarding', 'application-ack'],
+        allowScheduledRetry: true,
+        safeRetrySummary: {
+          applicantName: dto.fullName.trim(),
+          referenceCode,
+          roleTrack: session.role_track,
+        },
+      });
+      acknowledgementSent = outcome.accepted;
+    } else {
+      const ackDelivery = await this.emailProvider.send({
+        to: email,
+        subject: rendered.subject,
+        htmlContent: rendered.htmlContent,
+        textContent: rendered.textContent,
+        templateCode: rendered.templateCode,
+        tags: ['partner-onboarding', 'application-ack'],
+      });
+      acknowledgementSent = ackDelivery.status === 'SENT';
+
+      await this.db.execute(
+        `INSERT INTO partner_notification_deliveries
+           (application_id, session_id, template_code, channel, recipient_hmac, status, provider, provider_message_id, attempts, last_error, next_retry_at, sent_at)
+         VALUES (?, ?, ?, 'EMAIL', ?, ?, ?, ?, 1, ?, ?, ?)`,
+        [
+          applicationId,
+          session.id,
+          rendered.templateCode,
+          emailHmac,
+          acknowledgementSent ? 'SENT' : 'RETRY_SCHEDULED',
+          ackDelivery.provider,
+          ackDelivery.messageId ?? null,
+          ackDelivery.error ?? null,
+          acknowledgementSent ? null : new Date(Date.now() + 15 * 60 * 1000),
+          acknowledgementSent ? new Date() : null,
+        ],
+      );
+    }
 
     return {
       submitted: true,
       referenceCode,
       status: 'SUBMITTED',
       roleTrack: session.role_track,
-      acknowledgementSent: ackDelivery.status === 'SENT',
+      acknowledgementSent,
       message:
         'Application received for internal KYC review. Account activation follows KYC approval and administrator sign-off.',
     };

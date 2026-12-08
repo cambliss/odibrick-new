@@ -209,10 +209,42 @@ export default () => ({
     brevoApiKey: process.env.BREVO_API_KEY ?? '',
     brevoSenderEmail: process.env.BREVO_SENDER_EMAIL ?? 'partners@odibrick.com',
     brevoSenderName: process.env.BREVO_SENDER_NAME ?? 'Odibrick Partner Onboarding',
+    brevoApiBaseUrl: (process.env.BREVO_API_BASE_URL ?? 'https://api.brevo.com').trim(),
+    brevoTimeoutMs: resolvePositiveIntEnv(
+      'BREVO_TIMEOUT_MS',
+      process.env.BREVO_TIMEOUT_MS,
+      10_000,
+      1_000,
+      30_000,
+    ),
+    brevoMaxRetries: resolvePositiveIntEnv(
+      'BREVO_MAX_RETRIES',
+      process.env.BREVO_MAX_RETRIES,
+      2,
+      0,
+      3,
+    ),
+    partnerSupportEmail: (process.env.PARTNER_SUPPORT_EMAIL ?? 'partners@odibrick.com').trim(),
+    // Conservative free-tier safe defaults (Brevo Free Plan = 300/day):
+    // 250 account-wide daily budget with 60 reserved for essential KYC/activation emails (190 non-essential OTP/ack).
+    transactionalEmailDailyBudget: resolvePositiveIntEnv(
+      'TRANSACTIONAL_EMAIL_DAILY_BUDGET',
+      process.env.TRANSACTIONAL_EMAIL_DAILY_BUDGET,
+      250,
+      1,
+      100_000,
+    ),
+    transactionalEmailEssentialReserve: resolvePositiveIntEnv(
+      'TRANSACTIONAL_EMAIL_ESSENTIAL_RESERVE',
+      process.env.TRANSACTIONAL_EMAIL_ESSENTIAL_RESERVE,
+      60,
+      0,
+      50_000,
+    ),
     emailOtpDailyBudget: resolvePositiveIntEnv(
       'EMAIL_OTP_DAILY_BUDGET',
       process.env.EMAIL_OTP_DAILY_BUDGET,
-      1000,
+      190,
       1,
       100_000,
     ),

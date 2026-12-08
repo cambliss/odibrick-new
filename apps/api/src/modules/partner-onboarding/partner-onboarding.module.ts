@@ -19,6 +19,7 @@ import {
 import { PartnerOnboardingController } from './partner-onboarding.controller';
 import { PartnerOpsController } from './partner-ops.controller';
 import { PartnerOpsReviewService } from './partner-ops-review.service';
+import { PartnerTransactionalEmailService } from './partner-transactional-email.service';
 import { StaffMfaCryptoService } from './staff-mfa-crypto.service';
 import { StaffMfaGuard } from './staff-mfa.guard';
 import { StaffMfaService } from './staff-mfa.service';
@@ -36,6 +37,7 @@ import {
   providers: [
     PartnerOnboardingService,
     PartnerOpsReviewService,
+    PartnerTransactionalEmailService,
     StaffMfaCryptoService,
     StaffMfaGuard,
     StaffMfaService,
@@ -53,6 +55,10 @@ import {
             senderName:
               config.get<string>('partnerOnboarding.brevoSenderName') ||
               'Odibrick Partner Onboarding',
+            apiBaseUrl:
+              config.get<string>('partnerOnboarding.brevoApiBaseUrl') || 'https://api.brevo.com',
+            timeoutMs: Number(config.get<number>('partnerOnboarding.brevoTimeoutMs') ?? 10_000),
+            maxRetries: Number(config.get<number>('partnerOnboarding.brevoMaxRetries') ?? 2),
           });
         }
         if (provider === 'mock' && nodeEnv !== 'production') {
