@@ -13,7 +13,7 @@ import {
 import { Throttle } from '@nestjs/throttler';
 import { ConfigService } from '@nestjs/config';
 import { Request, Response } from 'express';
-import { CurrentUser, Public, Roles } from '../../common/auth/decorators';
+import { CurrentUser, PartnerOpsSurface, Public, Roles } from '../../common/auth/decorators';
 import { AuthUser } from '../../common/auth/auth.types';
 import { OPS_MFA_CHALLENGE_COOKIE, StaffMfaService } from './staff-mfa.service';
 import { assertOpsCsrfProtection, StaffMfaGuard } from './staff-mfa.guard';
@@ -24,6 +24,7 @@ import { assertOpsCsrfProtection, StaffMfaGuard } from './staff-mfa.guard';
  * PartnerPortalGuard blocks all access on the public partner portal.
  */
 @Controller('ops/auth')
+@PartnerOpsSurface()
 export class StaffMfaController {
   constructor(
     private readonly mfa: StaffMfaService,
@@ -38,18 +39,19 @@ export class StaffMfaController {
     const secure = this.isProd();
     const accessTtlMs = Number(this.config.get<number>('auth.accessTtl') ?? 900) * 1000;
     const refreshTtlMs = Number(this.config.get<number>('auth.refreshTtlDays') ?? 30) * 86400 * 1000;
-    res.cookie('odb_at', accessToken, {
+    // Phase 9D.4: Isolated host-only staff cookies (separate from partner odb_at / odb_rt)
+    res.cookie('odb_ops_at', accessToken, {
       httpOnly: true,
-      sameSite: 'lax',
+      sameSite: 'strict',
       secure,
-      path: '/',
+      path: '/api/ops',
       maxAge: accessTtlMs,
     });
-    res.cookie('odb_rt', refreshToken, {
+    res.cookie('odb_ops_rt', refreshToken, {
       httpOnly: true,
-      sameSite: 'lax',
+      sameSite: 'strict',
       secure,
-      path: '/',
+      path: '/api/ops/auth',
       maxAge: refreshTtlMs,
     });
   }
@@ -183,8 +185,8 @@ export class StaffMfaController {
   @HttpCode(200)
   async revokeAll(@CurrentUser() actor: AuthUser, @Res({ passthrough: true }) res: Response) {
     const result = await this.mfa.revokeAllOwnSessions(actor);
-    res.clearCookie('odb_at', { path: '/' });
-    res.clearCookie('odb_rt', { path: '/' });
+    res.clearCookie('odb_ops_at', { path: '/api/ops' });
+    res.clearCookie('odb_ops_rt', { path: '/api/ops/auth' });
     return result;
   }
 
@@ -216,8 +218,8 @@ export class StaffMfaController {
   @Post('logout')
   @HttpCode(204)
   async logout(@Res({ passthrough: true }) res: Response) {
-    res.clearCookie('odb_at', { path: '/' });
-    res.clearCookie('odb_rt', { path: '/' });
+    res.clearCookie('odb_ops_at', { path: '/api/ops' });
+    res.clearCookie('odb_ops_rt', { path: '/api/ops/auth' });
     res.clearCookie(OPS_MFA_CHALLENGE_COOKIE, { path: '/api/ops/auth' });
   }
 }

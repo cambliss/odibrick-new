@@ -279,5 +279,27 @@ export default () => ({
       60,
       900,
     ),
+    scanWorkerEnabled: process.env.PARTNER_SCAN_WORKER_ENABLED ?? 'false',
+    scanWorkerLeaseSeconds: resolvePositiveIntEnv(
+      'PARTNER_SCAN_WORKER_LEASE_SECONDS',
+      process.env.PARTNER_SCAN_WORKER_LEASE_SECONDS,
+      120,
+      30,
+      600,
+    ),
+    scanMaxPendingJobs: resolvePositiveIntEnv(
+      'PARTNER_SCAN_MAX_PENDING_JOBS',
+      process.env.PARTNER_SCAN_MAX_PENDING_JOBS,
+      200,
+      10,
+      10_000,
+    ),
+    maxDailyApplications: resolvePositiveIntEnv(
+      'PARTNER_MAX_DAILY_APPLICATIONS',
+      process.env.PARTNER_MAX_DAILY_APPLICATIONS,
+      100,
+      1,
+      10_000,
+    ),
   },
 });

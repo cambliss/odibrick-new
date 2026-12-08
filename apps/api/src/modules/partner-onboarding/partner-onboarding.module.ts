@@ -20,6 +20,8 @@ import { PartnerOnboardingController } from './partner-onboarding.controller';
 import { PartnerOpsController } from './partner-ops.controller';
 import { PartnerOpsReviewService } from './partner-ops-review.service';
 import { PartnerTransactionalEmailService } from './partner-transactional-email.service';
+import { ScanWorkerController } from './scan-worker.controller';
+import { ScanWorkerService } from './scan-worker.service';
 import { StaffMfaCryptoService } from './staff-mfa-crypto.service';
 import { StaffMfaGuard } from './staff-mfa.guard';
 import { StaffMfaService } from './staff-mfa.service';
@@ -33,11 +35,12 @@ import {
 
 @Module({
   imports: [StorageModule, KycModule, JwtModule.register({})],
-  controllers: [PartnerOnboardingController, PartnerOpsController, StaffMfaController],
+  controllers: [PartnerOnboardingController, PartnerOpsController, StaffMfaController, ScanWorkerController],
   providers: [
     PartnerOnboardingService,
     PartnerOpsReviewService,
     PartnerTransactionalEmailService,
+    ScanWorkerService,
     StaffMfaCryptoService,
     StaffMfaGuard,
     StaffMfaService,

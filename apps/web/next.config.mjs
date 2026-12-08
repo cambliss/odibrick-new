@@ -5,7 +5,7 @@ const API_INTERNAL_URL = process.env.API_INTERNAL_URL ?? 'http://127.0.0.1:4000'
 // using the exact same fail-closed contract as `apps/web/lib/access-mode.ts` so build-time
 // and server-boot configuration cannot silently drift to FULL mode.
 function resolveBuildAccessMode() {
-  const VALID = ['FULL', 'PARTNER_ONBOARDING'];
+  const VALID = ['FULL', 'PARTNER_ONBOARDING', 'PARTNER_OPS'];
   const raw = (process.env.APP_ACCESS_MODE ?? process.env.NEXT_PUBLIC_APP_ACCESS_MODE ?? '').trim();
   const mustSpecify =
     process.env.APP_ACCESS_MODE_REQUIRED === 'true' || process.env.APP_ACCESS_MODE_REQUIRED === '1';
@@ -40,7 +40,7 @@ function resolveBuildAccessMode() {
 }
 
 const ACCESS_MODE = resolveBuildAccessMode();
-const PARTNER_PORTAL = ACCESS_MODE === 'PARTNER_ONBOARDING';
+const PARTNER_PORTAL = ACCESS_MODE === 'PARTNER_ONBOARDING' || ACCESS_MODE === 'PARTNER_OPS';
 
 const nextConfig = {
   reactStrictMode: true,

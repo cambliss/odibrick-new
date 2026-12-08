@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { isPartnerPublicOnboardingEnabled, resolveWebAccessMode } from '@/lib/access-mode';
 import {
   isAllowedPartnerApiRequest,
+  isAllowedPartnerOpsApiRequest,
   isUpstreamPartnerModeVerified,
   shouldForwardFullModeRequestHeader,
   validateAndNormalizeProxySubpath,
@@ -25,6 +26,7 @@ const PARTNER_FORWARDED_REQ_HEADERS = [
   'referer',
   'sec-fetch-site',
   'user-agent',
+  'x-odibrick-ops-csrf',
 ];
 
 const STRIPPED_RES_HEADERS = new Set([
@@ -89,6 +91,7 @@ async function handleProxy(
 
   const { path: segments = [] } = await context.params;
   const partnerMode = mode === 'PARTNER_ONBOARDING';
+  const partnerOpsMode = mode === 'PARTNER_OPS';
 
   // SEC-8F3F-01: Strict path canonicalization — reject traversal, encoded slashes/dots,
   // backslashes, or malformed encoding BEFORE allowlist check or URL construction.
@@ -107,6 +110,18 @@ async function handleProxy(
   }
 
   const publicOnboardingEnabled = isPartnerPublicOnboardingEnabled();
+  if (partnerOpsMode && !isAllowedPartnerOpsApiRequest(req.method, subpath)) {
+    return NextResponse.json(
+      { statusCode: 403, message: 'This endpoint is not available in Partner Operations mode.' },
+      {
+        status: 403,
+        headers: {
+          'Cache-Control': 'private, no-store',
+          'X-Robots-Tag': 'noindex, nofollow',
+        },
+      },
+    );
+  }
   if (partnerMode && !isAllowedPartnerApiRequest(req.method, subpath, publicOnboardingEnabled)) {
     return NextResponse.json(
       { statusCode: 403, message: 'This feature is not available in the partner portal.' },

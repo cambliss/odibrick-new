@@ -1,6 +1,10 @@
-export type AppAccessMode = 'FULL' | 'PARTNER_ONBOARDING';
+export type AppAccessMode = 'FULL' | 'PARTNER_ONBOARDING' | 'PARTNER_OPS';
 
-export const VALID_APP_ACCESS_MODES: readonly AppAccessMode[] = ['FULL', 'PARTNER_ONBOARDING'] as const;
+export const VALID_APP_ACCESS_MODES: readonly AppAccessMode[] = [
+  'FULL',
+  'PARTNER_ONBOARDING',
+  'PARTNER_OPS',
+] as const;
 
 export interface ResolveAccessModeOptions {
   rawMode?: string;
@@ -80,9 +84,9 @@ export function resolveAppAccessMode(options: ResolveAccessModeOptions = {}): Ap
     }
   }
 
-  if (mode === 'PARTNER_ONBOARDING' && (otpSandbox === 'true' || otpSandbox === '1')) {
+  if ((mode === 'PARTNER_ONBOARDING' || mode === 'PARTNER_OPS') && (otpSandbox === 'true' || otpSandbox === '1')) {
     throw new Error(
-      'FATAL: Conflicting configuration — OTP_SANDBOX_ENABLED cannot be enabled when APP_ACCESS_MODE=PARTNER_ONBOARDING.',
+      `FATAL: Conflicting configuration — OTP_SANDBOX_ENABLED cannot be enabled when APP_ACCESS_MODE=${mode}.`,
     );
   }
 

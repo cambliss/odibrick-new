@@ -66,6 +66,17 @@ export function OpsPartnerApplicationsClient({
   const [total, setTotal] = useState(initialRows?.length ?? 0);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [scannerStatus, setScannerStatus] = useState<{
+    available: boolean;
+    activeWorkers: number;
+    lastHeartbeatAt: string | null;
+    lastSuccessfulScanAt: string | null;
+    loadedEngineVersion: string | null;
+    loadedSignatureVersion: string | null;
+    pendingJobs: number;
+    failedJobs: number;
+    quarantinedDocuments: number;
+  } | null>(null);
 
   const loadList = useCallback(async () => {
     setLoading(true);
@@ -90,6 +101,11 @@ export function OpsPartnerApplicationsClient({
       setKpis(data.kpis);
       setRows(data.data ?? []);
       setTotal(data.meta?.total ?? 0);
+
+      const scanRes = await fetch('/api/ops/partner-applications/scanner/status');
+      if (scanRes.ok) {
+        setScannerStatus(await scanRes.json());
+      }
     } catch (err: any) {
       setError(err?.message || 'Unable to load partner applications.');
     } finally {
@@ -167,6 +183,41 @@ export function OpsPartnerApplicationsClient({
             </div>
           ))}
         </section>
+
+        {/* Scanner Operations Status Strip (Phase 9D.4) */}
+        {scannerStatus && (
+          <section
+            aria-label="Antivirus scanner operations"
+            className="mt-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#DCE5E1] bg-white px-5 py-3.5 text-[12.5px] shadow-sm"
+          >
+            <div className="flex flex-wrap items-center gap-2.5">
+              <span
+                className={`rounded-full px-3 py-0.5 text-[11.5px] font-semibold ${
+                  scannerStatus.available
+                    ? 'bg-[#D6F0E3] text-[#11574E]'
+                    : 'bg-[#FBE4E2] text-[#9B3B2E]'
+                }`}
+              >
+                Scanner: {scannerStatus.available ? 'ONLINE' : 'OFFLINE / FAIL-CLOSED'}
+              </span>
+              <span className="text-[#485952]">
+                Engine: <strong>{scannerStatus.loadedEngineVersion || '—'}</strong>
+                {scannerStatus.loadedSignatureVersion ? ` (Sig ${scannerStatus.loadedSignatureVersion})` : ''}
+              </span>
+              <span className="text-[#5B6B63]">
+                Last heartbeat:{' '}
+                {scannerStatus.lastHeartbeatAt
+                  ? new Date(scannerStatus.lastHeartbeatAt).toLocaleString('en-IN')
+                  : 'Never'}
+              </span>
+            </div>
+            <div className="flex flex-wrap items-center gap-3 font-medium text-[#133D31]">
+              <span>Pending jobs: {scannerStatus.pendingJobs}</span>
+              <span>Failed jobs: {scannerStatus.failedJobs}</span>
+              <span>Quarantined docs: {scannerStatus.quarantinedDocuments}</span>
+            </div>
+          </section>
+        )}
 
         {/* Filters */}
         <section className="mt-6 rounded-2xl border border-[#DCE5E1] bg-white p-4 shadow-sm">

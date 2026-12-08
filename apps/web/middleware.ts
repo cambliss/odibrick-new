@@ -58,17 +58,37 @@ export async function middleware(req: NextRequest) {
     // Invalid access-mode configuration fails closed.
     return new NextResponse('Service unavailable', { status: 503 });
   }
-  if (mode !== 'PARTNER_ONBOARDING') return NextResponse.next();
+  if (mode === 'FULL') return NextResponse.next();
 
   const pathname = req.nextUrl.pathname;
 
-  // Phase 8G.3A.1 (FINDING-3): Explicitly block image optimization & Netlify Image CDN routes
-  // in PARTNER_ONBOARDING mode (FULL mode already returned NextResponse.next() above).
+  // Phase 8G.3A.1 / 9D.4: Explicitly block image optimization & Netlify Image CDN routes
+  // in both PARTNER_ONBOARDING and PARTNER_OPS modes.
   if (isBlockedPartnerImageOptimizerPath(pathname)) {
     const res = new NextResponse('Forbidden', { status: 403 });
     res.headers.set('CDN-Cache-Control', 'no-store');
     res.headers.set('Netlify-CDN-Cache-Control', 'no-store');
     return withPrivacyHeaders(res);
+  }
+
+  // Phase 9D.4: Dedicated fail-closed PARTNER_OPS mode for ops.odibrick.com.
+  // Allows ONLY /ops/login, /ops/security, /ops/partner-applications/* and redirects / -> /ops/login.
+  // Blocks ALL marketplace, registration, partner property, and unrelated admin routes.
+  if (mode === 'PARTNER_OPS') {
+    if (pathname === '/') {
+      return withPrivacyHeaders(NextResponse.redirect(new URL('/ops/login', req.url)));
+    }
+    const isOpsPage =
+      pathname === '/ops/login' ||
+      pathname === '/ops/security' ||
+      pathname === '/ops/partner-applications' ||
+      pathname.startsWith('/ops/partner-applications/');
+    if (isOpsPage && isPartnerOpsStaffSurfaceEnabled()) {
+      const headers = new Headers(req.headers);
+      headers.set(PARTNER_PATH_HEADER, pathname);
+      return withPrivacyHeaders(NextResponse.next({ request: { headers } }));
+    }
+    return withPrivacyHeaders(new NextResponse('Not Found', { status: 404 }));
   }
 
   // Phase 9C & 9D.1: Dedicated internal Partner Operations staff surface (`/ops/login`,

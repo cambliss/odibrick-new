@@ -720,6 +720,18 @@ export class PartnerOnboardingService {
   async submitApplication(rawToken: string | undefined, dto: SubmitPartnerApplicationDto) {
     this.assertFeatureEnabled();
     const session = await this.loadActiveSession(rawToken);
+    const maxDailyApps = Number(
+      this.config.get<number>('partnerOnboarding.maxDailyApplications') ?? 100,
+    );
+    const dailyAppRow = await this.db.one<{ cnt: number }>(
+      `SELECT COUNT(*) AS cnt FROM partner_applications WHERE submitted_at >= DATE_SUB(NOW(), INTERVAL 24 HOUR)`,
+    );
+    if (Number(dailyAppRow?.cnt ?? 0) >= maxDailyApps) {
+      throw new HttpException(
+        'Daily partner application submission capacity reached. Please try again tomorrow.',
+        HttpStatus.TOO_MANY_REQUESTS,
+      );
+    }
     const normalizedMobile = normalizeIndianMobileToE164(dto.mobile);
     if (!normalizedMobile) {
       throw new BadRequestException('Enter a valid Indian (+91) 10-digit mobile number.');

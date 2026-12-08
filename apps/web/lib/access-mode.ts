@@ -1,6 +1,6 @@
-export type AppAccessMode = 'FULL' | 'PARTNER_ONBOARDING';
+export type AppAccessMode = 'FULL' | 'PARTNER_ONBOARDING' | 'PARTNER_OPS';
 
-const VALID_MODES: readonly AppAccessMode[] = ['FULL', 'PARTNER_ONBOARDING'] as const;
+const VALID_MODES: readonly AppAccessMode[] = ['FULL', 'PARTNER_ONBOARDING', 'PARTNER_OPS'] as const;
 
 /**
  * Resolves the web application access mode from environment configuration.
