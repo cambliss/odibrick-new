@@ -264,7 +264,8 @@ test('Phase 9A: landing pages and KYC wizard contain no prohibited claims and di
   }
   assert.match(landing, /Apply as Agent/);
   assert.match(landing, /Apply as Builder/);
-  assert.match(wizard, /Submit Application \(Pending Phase 9B\)/);
+  assert.match(wizard, /Submit Partner Application/);
   assert.match(wizard, /Firebase Phone Auth/);
   assert.match(wizard, /Brevo Transactional Email/);
+  assert.match(wizard, /\/api\/partner-onboarding\/applications\/submit/);
 });

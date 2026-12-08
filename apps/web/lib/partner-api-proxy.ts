@@ -10,6 +10,7 @@
  */
 
 const INT = /^\d+$/;
+const PUBLIC_ID = /^[A-Za-z0-9]{20,32}$/;
 const AMBIGUOUS_ENCODING_RE = /%2e|%2f|%5c|%00|%252e|%252f|%255c/i;
 
 /**
@@ -69,7 +70,11 @@ export function validateAndNormalizeProxySubpath(rawUrlOrPathname: string, segme
   return subpath;
 }
 
-export function isAllowedPartnerApiRequest(method: string, rawSubpath: string): boolean {
+export function isAllowedPartnerApiRequest(
+  method: string,
+  rawSubpath: string,
+  publicOnboardingEnabled = false,
+): boolean {
   const m = (method || '').toUpperCase();
   if (!rawSubpath || AMBIGUOUS_ENCODING_RE.test(rawSubpath) || rawSubpath.includes('\\') || rawSubpath.includes('\0')) {
     return false;
@@ -80,6 +85,21 @@ export function isAllowedPartnerApiRequest(method: string, rawSubpath: string): 
   if (parts.some((p) => !p || p === '.' || p === '..')) return false;
 
   if (m === 'GET' && clean === 'health') return true;
+
+  // Phase 9B: Narrowly scoped public partner-onboarding endpoints (ONLY when explicitly enabled)
+  if (publicOnboardingEnabled && parts[0] === 'partner-onboarding') {
+    if (m === 'POST' && clean === 'partner-onboarding/sessions') return true;
+    if (m === 'GET' && clean === 'partner-onboarding/sessions/current') return true;
+    if (m === 'POST' && clean === 'partner-onboarding/sessions/verify-mobile') return true;
+    if (m === 'POST' && clean === 'partner-onboarding/sessions/email-otp/send') return true;
+    if (m === 'POST' && clean === 'partner-onboarding/sessions/email-otp/verify') return true;
+    if (m === 'POST' && clean === 'partner-onboarding/documents') return true;
+    if (m === 'DELETE' && parts.length === 3 && parts[1] === 'documents' && PUBLIC_ID.test(parts[2])) {
+      return true;
+    }
+    if (m === 'POST' && clean === 'partner-onboarding/applications/submit') return true;
+    return false;
+  }
 
   // Auth (login, refresh, logout, me only — no register, google OAuth, OTP, password change)
   if (m === 'POST' && (clean === 'auth/login' || clean === 'auth/refresh' || clean === 'auth/logout')) {

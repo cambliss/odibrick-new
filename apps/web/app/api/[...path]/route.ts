@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { resolveWebAccessMode } from '@/lib/access-mode';
+import { isPartnerPublicOnboardingEnabled, resolveWebAccessMode } from '@/lib/access-mode';
 import {
   isAllowedPartnerApiRequest,
   isUpstreamPartnerModeVerified,
@@ -106,7 +106,8 @@ async function handleProxy(
     );
   }
 
-  if (partnerMode && !isAllowedPartnerApiRequest(req.method, subpath)) {
+  const publicOnboardingEnabled = isPartnerPublicOnboardingEnabled();
+  if (partnerMode && !isAllowedPartnerApiRequest(req.method, subpath, publicOnboardingEnabled)) {
     return NextResponse.json(
       { statusCode: 403, message: 'This feature is not available in the partner portal.' },
       {
@@ -165,7 +166,11 @@ async function handleProxy(
 
   // Phase 8G.3A.1 (FINDING-2): Enforce partner-mode 4 MiB upload ceiling in the API proxy
   // before buffering/forwarding to Render (keeps FULL-mode 10 MB uploads untouched).
-  if (partnerMode && methodUpper === 'POST' && subpath === 'uploads') {
+  if (
+    partnerMode &&
+    methodUpper === 'POST' &&
+    (subpath === 'uploads' || subpath === 'partner-onboarding/documents')
+  ) {
     const declaredLen = Number(req.headers.get('content-length') ?? '0');
     if (Number.isFinite(declaredLen) && declaredLen > PARTNER_MAX_UPLOAD_REQUEST_BYTES) {
       return NextResponse.json(

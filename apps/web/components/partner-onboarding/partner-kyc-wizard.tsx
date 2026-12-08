@@ -1,18 +1,34 @@
 'use client';
 
-import { useState, useRef, type ChangeEvent, type FormEvent } from 'react';
+import { useState, useRef, useEffect, type ChangeEvent, type FormEvent } from 'react';
 import Link from 'next/link';
+import type { ConfirmationResult } from 'firebase/auth';
+import {
+  confirmFirebasePhoneOtpAndGetToken,
+  normalizeIndianMobileE164,
+  requestFirebasePhoneOtp,
+} from '@/lib/firebase-phone-auth';
 import { PartnerOnboardingNav } from './partner-onboarding-nav';
 import { PartnerOnboardingFooter } from './partner-onboarding-footer';
 
 export type WizardPartnerRole = 'AGENT' | 'BUILDER';
 export type OtpChannelState = 'unverified' | 'awaiting_code' | 'verified';
 
+export interface UploadedDocRecord {
+  publicId: string;
+  docSlot: string;
+  filename: string;
+  sizeBytes: number;
+  status: string;
+  scanStatus: string;
+}
+
 export interface PartnerKycFormState {
   role: WizardPartnerRole;
   fullName: string;
   designation: string;
   mobile: string;
+  firebaseConsentAccepted: boolean;
   email: string;
   contactAddress: string;
   businessName: string;
@@ -73,7 +89,6 @@ const ID_TYPES = [
 
 const MAX_DOC_BYTES = 4 * 1024 * 1024;
 const ALLOWED_DOC_RE = /\.(pdf|jpe?g|png)$/i;
-const MOBILE_RE = /^(?:\+91[ -]?)?[6-9][0-9]{9}$/;
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 const PAN_RE = /^[A-Z]{5}[0-9]{4}[A-Z]$/;
 const GST_RE = /^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][0-9A-Z]Z[0-9A-Z]$/;
@@ -93,6 +108,7 @@ function createInitialState(initialRole: WizardPartnerRole): PartnerKycFormState
     fullName: '',
     designation: '',
     mobile: '',
+    firebaseConsentAccepted: false,
     email: '',
     contactAddress: '',
     businessName: '',
@@ -130,10 +146,13 @@ interface OtpBoxProps {
   providerBadge: string;
   targetValue: string;
   targetValid: boolean;
+  canSend: boolean;
   otpStatus: OtpChannelState;
   codeInput: string;
   countdownSeconds: number;
+  busy: boolean;
   feedback: string | null;
+  feedbackKind?: 'info' | 'error' | 'success';
   onCodeChange: (val: string) => void;
   onSendClick: () => void;
   onVerifyClick: () => void;
@@ -146,10 +165,13 @@ function ContactOtpPanel({
   providerBadge,
   targetValue,
   targetValid,
+  canSend,
   otpStatus,
   codeInput,
   countdownSeconds,
+  busy,
   feedback,
+  feedbackKind = 'info',
   onCodeChange,
   onSendClick,
   onVerifyClick,
@@ -168,10 +190,16 @@ function ContactOtpPanel({
           className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
             otpStatus === 'verified'
               ? 'bg-[#D6F0E3] text-[#11574E]'
-              : 'bg-[#F5EBD6] text-[#7A5413]'
+              : otpStatus === 'awaiting_code'
+                ? 'bg-[#E1EEF7] text-[#2C5A78]'
+                : 'bg-[#F5EBD6] text-[#7A5413]'
           }`}
         >
-          {otpStatus === 'verified' ? 'Verified' : 'Unverified · Backend pending'}
+          {otpStatus === 'verified'
+            ? 'Verified'
+            : otpStatus === 'awaiting_code'
+              ? 'Code sent — enter OTP'
+              : 'Unverified'}
         </span>
       </div>
 
@@ -179,10 +207,10 @@ function ContactOtpPanel({
         <button
           type="button"
           onClick={onSendClick}
-          disabled={!targetValid || otpStatus === 'verified'}
+          disabled={!canSend || busy || otpStatus === 'verified' || countdownSeconds > 0}
           className="inline-flex min-h-[38px] items-center justify-center rounded-lg bg-[#133D31] px-3.5 text-[12.5px] font-semibold text-white transition-colors hover:bg-[#0B2A21] disabled:cursor-not-allowed disabled:opacity-45"
         >
-          Send OTP
+          {busy ? 'Working…' : 'Send OTP'}
         </button>
 
         <input
@@ -194,13 +222,14 @@ function ContactOtpPanel({
           onChange={(e) => onCodeChange(e.target.value.replace(/\D/g, '').slice(0, 6))}
           placeholder="6-digit OTP"
           aria-label={`${channelLabel} 6-digit code`}
-          className="min-h-[38px] w-[132px] rounded-lg border border-[#C6D4CE] bg-white px-3 text-[13px] tracking-[0.15em] text-[#0E1F1A]"
+          disabled={otpStatus === 'verified'}
+          className="min-h-[38px] w-[132px] rounded-lg border border-[#C6D4CE] bg-white px-3 text-[13px] tracking-[0.15em] text-[#0E1F1A] disabled:bg-[#EFF3F1]"
         />
 
         <button
           type="button"
           onClick={onVerifyClick}
-          disabled={codeInput.length !== 6 || otpStatus === 'verified'}
+          disabled={busy || codeInput.length !== 6 || otpStatus === 'verified'}
           className="inline-flex min-h-[38px] items-center justify-center rounded-lg border border-[#133D31] bg-white px-3.5 text-[12.5px] font-semibold text-[#133D31] transition-colors hover:bg-[#EAF2EE] disabled:cursor-not-allowed disabled:opacity-45"
         >
           Verify
@@ -209,7 +238,7 @@ function ContactOtpPanel({
         <button
           type="button"
           onClick={onResendClick}
-          disabled={!targetValid || countdownSeconds > 0 || otpStatus === 'verified'}
+          disabled={!canSend || busy || countdownSeconds > 0 || otpStatus === 'verified'}
           className="inline-flex min-h-[38px] items-center justify-center rounded-lg border border-[#DCE5E1] bg-white px-3 text-[12px] font-medium text-[#465E57] hover:bg-[#F2F6F3] disabled:cursor-not-allowed disabled:opacity-45"
         >
           {countdownSeconds > 0 ? `Resend (${countdownSeconds}s)` : 'Resend'}
@@ -218,14 +247,24 @@ function ContactOtpPanel({
 
       {!targetValid && targetValue.trim().length > 0 && (
         <p className="mt-2 text-[11.5px] text-[#9B3B2E]">
-          Enter a valid {channelLabel.toLowerCase().includes('mobile') ? 'Indian (+91) 10-digit mobile number' : 'business email address'} before requesting an OTP.
+          Enter a valid{' '}
+          {channelLabel.toLowerCase().includes('mobile')
+            ? 'Indian (+91) 10-digit mobile number'
+            : 'business email address'}{' '}
+          before requesting an OTP.
         </p>
       )}
 
       {feedback && (
         <p
           role="status"
-          className="mt-2 rounded-lg border border-[#E5D5B2] bg-[#FCF7EC] px-3 py-2 text-[12px] leading-relaxed text-[#6B4A10]"
+          className={`mt-2 rounded-lg border px-3 py-2 text-[12px] leading-relaxed ${
+            feedbackKind === 'success'
+              ? 'border-[#B8DEC9] bg-[#EAF6EF] text-[#11574E]'
+              : feedbackKind === 'error'
+                ? 'border-[#E5B8B3] bg-[#FDF3F2] text-[#9B3B2E]'
+                : 'border-[#E5D5B2] bg-[#FCF7EC] text-[#6B4A10]'
+          }`}
         >
           {feedback}
         </p>
@@ -238,36 +277,95 @@ export function PartnerKycWizard({ initialRole }: { initialRole: WizardPartnerRo
   const [step, setStep] = useState(0);
   const [form, setForm] = useState<PartnerKycFormState>(() => createInitialState(initialRole));
   const [stepError, setStepError] = useState<string | null>(null);
+  const [sessionReady, setSessionReady] = useState(false);
 
-  // Non-simulated OTP UI state (always stays unverified in Phase 9A until backend integration)
+  // Mobile OTP (Firebase + Backend Verification)
   const [mobileOtpStatus, setMobileOtpStatus] = useState<OtpChannelState>('unverified');
-  const [emailOtpStatus, setEmailOtpStatus] = useState<OtpChannelState>('unverified');
   const [mobileOtpCode, setMobileOtpCode] = useState('');
-  const [emailOtpCode, setEmailOtpCode] = useState('');
+  const [mobileBusy, setMobileBusy] = useState(false);
+  const [mobileCooldown, setMobileCooldown] = useState(0);
   const [mobileFeedback, setMobileFeedback] = useState<string | null>(null);
-  const [emailFeedback, setEmailFeedback] = useState<string | null>(null);
+  const [mobileFeedbackKind, setMobileFeedbackKind] = useState<'info' | 'error' | 'success'>('info');
+  const firebaseConfirmationRef = useRef<ConfirmationResult | null>(null);
 
-  // Sample-only local file validation metadata (never uploaded in Phase 9A)
-  const [fileMeta, setFileMeta] = useState<Record<string, { name: string; size: number } | null>>({});
+  // Email OTP (Brevo + Backend Verification)
+  const [emailOtpStatus, setEmailOtpStatus] = useState<OtpChannelState>('unverified');
+  const [emailOtpCode, setEmailOtpCode] = useState('');
+  const [emailBusy, setEmailBusy] = useState(false);
+  const [emailCooldown, setEmailCooldown] = useState(0);
+  const [emailFeedback, setEmailFeedback] = useState<string | null>(null);
+  const [emailFeedbackKind, setEmailFeedbackKind] = useState<'info' | 'error' | 'success'>('info');
+
+  // Private KYC Documents (session-scoped)
+  const [uploadedDocs, setUploadedDocs] = useState<Record<string, UploadedDocRecord | null>>({});
+  const [uploadingSlot, setUploadingSlot] = useState<string | null>(null);
   const [fileErrors, setFileErrors] = useState<Record<string, string>>({});
+
+  // Submission state
+  const [submitting, setSubmitting] = useState(false);
+  const [submittedResult, setSubmittedResult] = useState<{
+    referenceCode: string;
+    roleTrack: WizardPartnerRole;
+    acknowledgementSent: boolean;
+  } | null>(null);
+
   const panelRef = useRef<HTMLDivElement | null>(null);
 
   const isBuilder = form.role === 'BUILDER';
   const isReraRegistered = form.reraStatus === 'Registered';
   const needsReraExplanation = Boolean(form.reraStatus) && !isReraRegistered;
 
-  const mobileValid = MOBILE_RE.test(form.mobile.trim());
+  const mobileValid = normalizeIndianMobileE164(form.mobile) !== null;
   const emailValid = EMAIL_RE.test(form.email.trim());
-
+  const bothContactsVerified = mobileOtpStatus === 'verified' && emailOtpStatus === 'verified';
   const pct = Math.round(((step + 1) / STEPS.length) * 100);
+
+  // Cooldown timers
+  useEffect(() => {
+    if (emailCooldown <= 0) return;
+    const t = setInterval(() => setEmailCooldown((c) => Math.max(0, c - 1)), 1000);
+    return () => clearInterval(t);
+  }, [emailCooldown]);
+
+  useEffect(() => {
+    if (mobileCooldown <= 0) return;
+    const t = setInterval(() => setMobileCooldown((c) => Math.max(0, c - 1)), 1000);
+    return () => clearInterval(t);
+  }, [mobileCooldown]);
+
+  // Create/ensure scoped pre-auth application session for current role track
+  async function ensureApplicationSession(roleTrack: WizardPartnerRole): Promise<boolean> {
+    try {
+      const res = await fetch('/api/partner-onboarding/sessions', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ roleTrack }),
+      });
+      if (!res.ok) return false;
+      setSessionReady(true);
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  useEffect(() => {
+    void ensureApplicationSession(initialRole);
+  }, [initialRole]);
 
   function updateField<K extends keyof PartnerKycFormState>(key: K, value: PartnerKycFormState[K]) {
     setStepError(null);
     setForm((prev) => {
       if (key === 'role' && value !== prev.role) {
+        const nextRole = value as WizardPartnerRole;
+        setMobileOtpStatus('unverified');
+        setEmailOtpStatus('unverified');
+        setUploadedDocs({});
+        firebaseConfirmationRef.current = null;
+        void ensureApplicationSession(nextRole);
         return {
           ...prev,
-          role: value as WizardPartnerRole,
+          role: nextRole,
           reraStatus: '',
           reraNo: '',
           reraState: '',
@@ -282,6 +380,7 @@ export function PartnerKycWizard({ initialRole }: { initialRole: WizardPartnerRo
         setMobileOtpStatus('unverified');
         setMobileOtpCode('');
         setMobileFeedback(null);
+        firebaseConfirmationRef.current = null;
       }
       if (key === 'email' && value !== prev.email) {
         setEmailOtpStatus('unverified');
@@ -301,24 +400,171 @@ export function PartnerKycWizard({ initialRole }: { initialRole: WizardPartnerRo
     });
   }
 
-  function handleFileChange(slot: string, e: ChangeEvent<HTMLInputElement>) {
-    const file = e.target.files?.[0] ?? null;
-    if (!file) {
-      setFileMeta((prev) => ({ ...prev, [slot]: null }));
-      setFileErrors((prev) => ({ ...prev, [slot]: '' }));
+  async function handleSendMobileOtp() {
+    if (!mobileValid || !form.firebaseConsentAccepted) return;
+    setMobileBusy(true);
+    setMobileFeedback(null);
+    try {
+      if (!sessionReady) {
+        const ok = await ensureApplicationSession(form.role);
+        if (!ok) throw new Error('Unable to initialize application session.');
+      }
+      const confirmation = await requestFirebasePhoneOtp(form.mobile, 'firebase-recaptcha-host');
+      firebaseConfirmationRef.current = confirmation;
+      setMobileOtpStatus('awaiting_code');
+      setMobileCooldown(60);
+      setMobileFeedbackKind('info');
+      setMobileFeedback('SMS verification code requested via Firebase. Enter the 6-digit code received on your phone.');
+    } catch (err: any) {
+      setMobileFeedbackKind('error');
+      setMobileFeedback(err?.message || 'Unable to send mobile OTP.');
+    } finally {
+      setMobileBusy(false);
+    }
+  }
+
+  async function handleVerifyMobileOtp() {
+    if (!firebaseConfirmationRef.current || mobileOtpCode.length !== 6) {
+      setMobileFeedbackKind('error');
+      setMobileFeedback('Request an OTP first and enter the 6-digit code.');
       return;
     }
-    let err = '';
-    if (!ALLOWED_DOC_RE.test(file.name)) {
-      err = 'Choose a PDF, JPG, JPEG, or PNG sample file.';
-    } else if (file.size > MAX_DOC_BYTES) {
-      err = 'File exceeds 4 MiB maximum size.';
+    setMobileBusy(true);
+    setMobileFeedback(null);
+    try {
+      const idToken = await confirmFirebasePhoneOtpAndGetToken(
+        firebaseConfirmationRef.current,
+        mobileOtpCode,
+      );
+      const res = await fetch('/api/partner-onboarding/sessions/verify-mobile', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          mobile: form.mobile,
+          firebaseIdToken: idToken,
+          firebaseConsentAccepted: form.firebaseConsentAccepted,
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(data?.message || 'Backend mobile verification failed.');
+      }
+      setMobileOtpStatus('verified');
+      firebaseConfirmationRef.current = null;
+      setMobileFeedbackKind('success');
+      setMobileFeedback(`Mobile number ${data.mobileE164 ?? ''} verified by backend.`);
+    } catch (err: any) {
+      setMobileFeedbackKind('error');
+      setMobileFeedback(err?.message || 'Mobile OTP verification failed.');
+    } finally {
+      setMobileBusy(false);
     }
-    setFileErrors((prev) => ({ ...prev, [slot]: err }));
-    setFileMeta((prev) => ({
-      ...prev,
-      [slot]: err ? null : { name: file.name, size: file.size },
-    }));
+  }
+
+  async function handleSendEmailOtp() {
+    if (!emailValid) return;
+    setEmailBusy(true);
+    setEmailFeedback(null);
+    try {
+      if (!sessionReady) {
+        const ok = await ensureApplicationSession(form.role);
+        if (!ok) throw new Error('Unable to initialize application session.');
+      }
+      const res = await fetch('/api/partner-onboarding/sessions/email-otp/send', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: form.email.trim() }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(data?.message || 'Unable to send email verification code.');
+      }
+      setEmailOtpStatus('awaiting_code');
+      setEmailCooldown(Number(data?.resendCooldownSeconds ?? 60));
+      setEmailFeedbackKind('info');
+      setEmailFeedback('Verification code sent to your business email (valid for 5 minutes).');
+    } catch (err: any) {
+      setEmailFeedbackKind('error');
+      setEmailFeedback(err?.message || 'Unable to send email OTP.');
+    } finally {
+      setEmailBusy(false);
+    }
+  }
+
+  async function handleVerifyEmailOtp() {
+    if (emailOtpCode.length !== 6) return;
+    setEmailBusy(true);
+    setEmailFeedback(null);
+    try {
+      const res = await fetch('/api/partner-onboarding/sessions/email-otp/verify', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: form.email.trim(), code: emailOtpCode }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(data?.message || 'Invalid or expired email verification code.');
+      }
+      setEmailOtpStatus('verified');
+      setEmailFeedbackKind('success');
+      setEmailFeedback(`Business email ${data.email ?? form.email.trim()} verified.`);
+    } catch (err: any) {
+      setEmailFeedbackKind('error');
+      setEmailFeedback(err?.message || 'Email verification failed.');
+    } finally {
+      setEmailBusy(false);
+    }
+  }
+
+  async function handleFileUpload(slot: string, e: ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0] ?? null;
+    if (!file) return;
+    if (!ALLOWED_DOC_RE.test(file.name)) {
+      setFileErrors((prev) => ({ ...prev, [slot]: 'Choose a PDF, JPG, JPEG, or PNG file.' }));
+      return;
+    }
+    if (file.size > MAX_DOC_BYTES) {
+      setFileErrors((prev) => ({ ...prev, [slot]: 'File exceeds 4 MiB maximum size.' }));
+      return;
+    }
+
+    setFileErrors((prev) => ({ ...prev, [slot]: '' }));
+    setUploadingSlot(slot);
+    try {
+      if (!sessionReady) {
+        const ok = await ensureApplicationSession(form.role);
+        if (!ok) throw new Error('Application session is not active.');
+      }
+      const fd = new FormData();
+      fd.append('docSlot', slot);
+      fd.append('file', file);
+      const res = await fetch('/api/partner-onboarding/documents', {
+        method: 'POST',
+        body: fd,
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(data?.message || 'Document upload failed.');
+      }
+      setUploadedDocs((prev) => ({ ...prev, [slot]: data }));
+    } catch (err: any) {
+      setFileErrors((prev) => ({ ...prev, [slot]: err?.message || 'Upload failed.' }));
+    } finally {
+      setUploadingSlot(null);
+    }
+  }
+
+  async function handleRemoveDoc(slot: string) {
+    const doc = uploadedDocs[slot];
+    if (!doc) return;
+    try {
+      await fetch(`/api/partner-onboarding/documents/${encodeURIComponent(doc.publicId)}`, {
+        method: 'DELETE',
+      });
+      setUploadedDocs((prev) => ({ ...prev, [slot]: null }));
+    } catch {
+      // ignore
+    }
   }
 
   function validateStep(index: number): string | null {
@@ -378,24 +624,84 @@ export function PartnerKycWizard({ initialRole }: { initialRole: WizardPartnerRo
       setStepError(err);
       return;
     }
-    if (step < STEPS.length - 1) {
-      goToStep(step + 1);
-    }
+    if (step < STEPS.length - 1) goToStep(step + 1);
   }
 
-  function handleSubmit(e: FormEvent) {
+  async function handleSubmit(e: FormEvent) {
     e.preventDefault();
-    // Phase 9A strict guardrail: NEVER simulate submission or account creation.
-    setStepError(
-      'Application submission is disabled in Phase 9A UI preview. Live Firebase Mobile OTP, Brevo Email OTP, private KYC document upload, and application submission will be enabled in Phase 9B.',
-    );
+    setStepError(null);
+    if (!bothContactsVerified) {
+      setStepError('Both mobile OTP and email OTP must be verified before submitting.');
+      return;
+    }
+    if (!form.declare || !form.consent || form.signName.trim().length < 2) {
+      setStepError('Complete the applicant declaration, privacy consent, and signatory name.');
+      return;
+    }
+
+    setSubmitting(true);
+    try {
+      const res = await fetch('/api/partner-onboarding/applications/submit', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          fullName: form.fullName.trim(),
+          designation: form.designation.trim() || undefined,
+          mobile: form.mobile.trim(),
+          email: form.email.trim(),
+          contactAddress: form.contactAddress.trim(),
+          businessName: form.businessName.trim() || undefined,
+          entity: form.entity,
+          registration: form.registration.trim() || undefined,
+          pan: form.pan.trim() || undefined,
+          gst: form.gst.trim() || undefined,
+          office: form.office.trim() || undefined,
+          website: form.website.trim() || undefined,
+          cities: form.cities,
+          localities: form.localities.trim() || undefined,
+          categories: form.categories,
+          experience: form.experience ? Number(form.experience) : undefined,
+          listings: form.listings ? Number(form.listings) : undefined,
+          notes: form.notes.trim() || undefined,
+          reraStatus: form.reraStatus,
+          reraNo: form.reraNo.trim() || undefined,
+          reraState: form.reraState || undefined,
+          reraExpiry: form.reraExpiry || undefined,
+          extraRera: form.extraRera.trim() || undefined,
+          reraExplanation: form.reraExplanation.trim() || undefined,
+          project: form.project.trim() || undefined,
+          authority: form.authority.trim() || undefined,
+          idType: form.idType,
+          declare: form.declare,
+          consent: form.consent,
+          signName: form.signName.trim(),
+          signDate: form.signDate,
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(
+          Array.isArray(data?.message)
+            ? data.message.join(' ')
+            : data?.message || 'Application submission failed.',
+        );
+      }
+      setSubmittedResult({
+        referenceCode: data.referenceCode,
+        roleTrack: data.roleTrack ?? form.role,
+        acknowledgementSent: Boolean(data.acknowledgementSent),
+      });
+    } catch (err: any) {
+      setStepError(err?.message || 'Application submission failed.');
+    } finally {
+      setSubmitting(false);
+    }
   }
 
   const inputClass =
     'mt-1.5 w-full min-h-[44px] rounded-lg border border-[#C6D4CE] bg-white px-3.5 py-2.5 text-[14px] text-[#0E1F1A] placeholder:text-[#7E918A] focus:border-[#133D31] focus:outline-none focus:ring-2 focus:ring-[#133D31]/20';
   const labelClass = 'block text-[13px] font-semibold text-[#0E1F1A]';
-
-  const selectedDocCount = Object.values(fileMeta).filter(Boolean).length;
+  const uploadedDocCount = Object.values(uploadedDocs).filter(Boolean).length;
 
   return (
     <div className="min-h-screen bg-[#F7F5F0] font-brand-sans text-[#0E1F1A]">
@@ -404,6 +710,9 @@ export function PartnerKycWizard({ initialRole }: { initialRole: WizardPartnerRo
         applyHref={isBuilder ? '/agent/apply' : '/builder/apply'}
         applyLabel={isBuilder ? 'Switch to Agent Application' : 'Switch to Builder Application'}
       />
+
+      {/* Hidden invisible reCAPTCHA mount for Firebase Phone Auth */}
+      <div id="firebase-recaptcha-host" />
 
       <main className="mx-auto grid max-w-[1200px] items-start gap-7 px-4 py-8 md:px-8 md:py-10 lg:grid-cols-[310px_minmax(0,1fr)]">
         {/* Sidebar */}
@@ -415,14 +724,17 @@ export function PartnerKycWizard({ initialRole }: { initialRole: WizardPartnerRo
             {isBuilder ? 'Apply as an Odibrick Builder' : 'Apply as an Odibrick Agent'}
           </h1>
           <p className="mt-2.5 text-[13px] leading-relaxed text-[#C6D9D1]">
-            Complete all six steps with your contact verification, business profile, RERA status,
-            and supporting documents.
+            Complete all six steps with mobile &amp; email OTP verification, business profile, RERA
+            status, and supporting documents.
           </p>
 
-          <ol className="mt-6 hidden space-y-0 border-t border-white/15 lg:block" aria-label="Application steps">
+          <ol
+            className="mt-6 hidden space-y-0 border-t border-white/15 lg:block"
+            aria-label="Application steps"
+          >
             {STEPS.map((item, idx) => {
-              const active = idx === step;
-              const done = idx < step;
+              const active = idx === step && !submittedResult;
+              const done = idx < step || Boolean(submittedResult);
               return (
                 <li
                   key={item.num}
@@ -450,7 +762,7 @@ export function PartnerKycWizard({ initialRole }: { initialRole: WizardPartnerRo
 
           <div className="mt-5 border-t border-white/15 pt-4 text-[12px] leading-relaxed text-[#C6D9D1]">
             <strong className="block text-white">Governed KYC approval</strong>
-            Account activation follows mobile &amp; email OTP verification, KYC team review, and
+            Account activation follows mobile &amp; email OTP verification, internal KYC review, and
             authorised administrator approval. Submitting this form does not automatically create an
             account.
           </div>
@@ -462,300 +774,728 @@ export function PartnerKycWizard({ initialRole }: { initialRole: WizardPartnerRo
           aria-label="Partner KYC application wizard"
           className="overflow-hidden rounded-2xl border border-[#DCE5E1] bg-white shadow-sm"
         >
-          <form onSubmit={handleSubmit} noValidate autoComplete="off">
-            <div className="p-6 md:p-9">
-              {/* Progress */}
-              <div className="flex items-center justify-between text-[12px] font-semibold text-[#5B6B63]">
-                <span>
-                  STEP {step + 1} OF {STEPS.length}
+          {submittedResult ? (
+            <div className="p-8 text-center md:p-12">
+              <div className="mx-auto grid h-16 w-16 place-items-center rounded-full bg-[#EAF4EF] text-[28px] font-bold text-[#176B60]">
+                ✓
+              </div>
+              <h2 className="mt-5 font-brand-serif text-[28px] font-semibold text-[#0E1F1A]">
+                Application submitted for KYC review
+              </h2>
+              <p className="mx-auto mt-3 max-w-[540px] text-[15px] leading-relaxed text-[#465E57]">
+                Your {submittedResult.roleTrack === 'BUILDER' ? 'Builder' : 'Agent'} onboarding
+                application has been recorded. Your account is <strong>not active yet</strong> —
+                access to My Properties follows internal KYC approval and an official activation
+                invitation from Odibrick.
+              </p>
+              <div className="mx-auto mt-6 max-w-[380px] rounded-xl border border-[#C6D4CE] bg-[#F7FAF8] px-5 py-4">
+                <span className="block text-[11px] font-semibold uppercase tracking-[0.14em] text-[#5B6B63]">
+                  Application Reference
                 </span>
-                <span>{pct}% complete</span>
+                <strong className="mt-1 block font-mono text-[20px] text-[#133D31]">
+                  {submittedResult.referenceCode}
+                </strong>
               </div>
-              <div
-                className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-[#E8EFEB]"
-                role="progressbar"
-                aria-label="KYC application progress"
-                aria-valuemin={0}
-                aria-valuemax={100}
-                aria-valuenow={pct}
-              >
-                <div
-                  className="h-full rounded-full bg-[#176B60] transition-all duration-200"
-                  style={{ width: `${pct}%` }}
-                />
+              <div className="mt-7 flex flex-wrap justify-center gap-3">
+                <Link
+                  href="/"
+                  className="inline-flex min-h-[44px] items-center justify-center rounded-lg border border-[#C6D4CE] bg-white px-5 text-[14px] font-medium text-[#133D31] hover:bg-[#F2F6F3]"
+                >
+                  Return to Partner Programme
+                </Link>
               </div>
-
-              {/* Phase 9A Non-Simulated Preview Banner */}
-              <div className="mt-5 rounded-xl border border-[#D4E3DC] bg-[#F2F8F5] px-4 py-3 text-[12.5px] leading-relaxed text-[#2F5148]">
-                <strong className="font-semibold text-[#133D31]">
-                  Phase 9A UI Preview — Live submission disabled:
-                </strong>{' '}
-                Backend OTP verification, private KYC document storage, and application submission
-                are intentionally disabled until Phase 9B integration. Use synthetic sample
-                information only — do not upload real identity documents.
-              </div>
-
-              {/* STEP 1: Partner Info & Contact OTP */}
-              {step === 0 && (
-                <div className="mt-7 space-y-5">
-                  <div>
-                    <h2 className="font-brand-serif text-[26px] font-semibold text-[#0E1F1A]">
-                      Partner information &amp; contact verification
-                    </h2>
-                    <p className="mt-1 text-[14px] text-[#5B6B63]">
-                      Confirm your partner role, enter your details, and verify both mobile and
-                      business email before submission.
-                    </p>
-                  </div>
-
-                  <fieldset>
-                    <legend className={labelClass}>
-                      Apply as <span className="text-[#176B60]">*</span>
-                    </legend>
-                    <div className="mt-2 grid gap-3 sm:grid-cols-2">
-                      <label
-                        className={`flex cursor-pointer items-start gap-3 rounded-xl border p-4 transition-colors ${
-                          form.role === 'AGENT'
-                            ? 'border-[#176B60] bg-[#EAF4EF]'
-                            : 'border-[#DCE5E1] bg-white hover:bg-[#FAFBF9]'
-                        }`}
-                      >
-                        <input
-                          type="radio"
-                          name="role"
-                          value="AGENT"
-                          checked={form.role === 'AGENT'}
-                          onChange={() => updateField('role', 'AGENT')}
-                          className="mt-1 accent-[#176B60]"
-                        />
-                        <span>
-                          <strong className="block text-[14px] text-[#0E1F1A]">
-                            Agent / Broker
-                          </strong>
-                          <small className="block text-[12px] text-[#5B6B63]">
-                            Individual agent or real estate agency
-                          </small>
-                        </span>
-                      </label>
-
-                      <label
-                        className={`flex cursor-pointer items-start gap-3 rounded-xl border p-4 transition-colors ${
-                          form.role === 'BUILDER'
-                            ? 'border-[#176B60] bg-[#EAF4EF]'
-                            : 'border-[#DCE5E1] bg-white hover:bg-[#FAFBF9]'
-                        }`}
-                      >
-                        <input
-                          type="radio"
-                          name="role"
-                          value="BUILDER"
-                          checked={form.role === 'BUILDER'}
-                          onChange={() => updateField('role', 'BUILDER')}
-                          className="mt-1 accent-[#176B60]"
-                        />
-                        <span>
-                          <strong className="block text-[14px] text-[#0E1F1A]">
-                            Builder / Developer
-                          </strong>
-                          <small className="block text-[12px] text-[#5B6B63]">
-                            Promoter or development company
-                          </small>
-                        </span>
-                      </label>
-                    </div>
-                  </fieldset>
-
-                  <div className="grid gap-4 sm:grid-cols-2">
-                    <div>
-                      <label htmlFor="fullName" className={labelClass}>
-                        Full legal name <span className="text-[#176B60]">*</span>
-                      </label>
-                      <input
-                        id="fullName"
-                        type="text"
-                        required
-                        maxLength={120}
-                        value={form.fullName}
-                        onChange={(e) => updateField('fullName', e.target.value)}
-                        placeholder="As per identity document"
-                        className={inputClass}
-                      />
-                    </div>
-                    <div>
-                      <label htmlFor="designation" className={labelClass}>
-                        Designation
-                      </label>
-                      <input
-                        id="designation"
-                        type="text"
-                        maxLength={100}
-                        value={form.designation}
-                        onChange={(e) => updateField('designation', e.target.value)}
-                        placeholder="e.g. Proprietor, Director"
-                        className={inputClass}
-                      />
-                    </div>
-                  </div>
-
-                  {/* Mobile + Firebase OTP UI */}
-                  <div className="space-y-2.5">
-                    <div>
-                      <label htmlFor="mobile" className={labelClass}>
-                        Indian mobile number (+91) <span className="text-[#176B60]">*</span>
-                      </label>
-                      <input
-                        id="mobile"
-                        type="tel"
-                        inputMode="tel"
-                        required
-                        value={form.mobile}
-                        onChange={(e) => updateField('mobile', e.target.value)}
-                        placeholder="+91 9876543210"
-                        className={inputClass}
-                      />
-                      <span className="mt-1 block text-[11.5px] text-[#5B6B63]">
-                        Indian 10-digit mobile number (+91 optional). Changing this number resets
-                        mobile verification.
-                      </span>
-                    </div>
-                    <ContactOtpPanel
-                      idPrefix="mobile"
-                      channelLabel="Mobile OTP Verification"
-                      providerBadge="Firebase Phone Auth · +91"
-                      targetValue={form.mobile}
-                      targetValid={mobileValid}
-                      otpStatus={mobileOtpStatus}
-                      codeInput={mobileOtpCode}
-                      countdownSeconds={0}
-                      feedback={mobileFeedback}
-                      onCodeChange={setMobileOtpCode}
-                      onSendClick={() =>
-                        setMobileFeedback(
-                          'Mobile OTP sending is not active yet (Phase 9A UI preview). No SMS was sent. Firebase Phone Auth with reCAPTCHA will be connected in Phase 9B.',
-                        )
-                      }
-                      onVerifyClick={() =>
-                        setMobileFeedback(
-                          'Mobile OTP verification requires the live Firebase Admin ID token check on the backend (Phase 9B). Simulated verification is disabled.',
-                        )
-                      }
-                      onResendClick={() =>
-                        setMobileFeedback(
-                          'Mobile OTP resend is disabled in Phase 9A UI preview. No SMS was sent.',
-                        )
-                      }
-                    />
-                  </div>
-
-                  {/* Email + Brevo OTP UI */}
-                  <div className="space-y-2.5">
-                    <div>
-                      <label htmlFor="email" className={labelClass}>
-                        Business email <span className="text-[#176B60]">*</span>
-                      </label>
-                      <input
-                        id="email"
-                        type="email"
-                        required
-                        maxLength={150}
-                        value={form.email}
-                        onChange={(e) => updateField('email', e.target.value)}
-                        placeholder="name@company.com"
-                        className={inputClass}
-                      />
-                      <span className="mt-1 block text-[11.5px] text-[#5B6B63]">
-                        Used for application status updates and your official activation link.
-                        Changing this email resets verification.
-                      </span>
-                    </div>
-                    <ContactOtpPanel
-                      idPrefix="email"
-                      channelLabel="Email OTP Verification"
-                      providerBadge="Brevo Transactional Email"
-                      targetValue={form.email}
-                      targetValid={emailValid}
-                      otpStatus={emailOtpStatus}
-                      codeInput={emailOtpCode}
-                      countdownSeconds={0}
-                      feedback={emailFeedback}
-                      onCodeChange={setEmailOtpCode}
-                      onSendClick={() =>
-                        setEmailFeedback(
-                          'Email OTP sending is not active yet (Phase 9A UI preview). No email was sent. Brevo 6-digit OTP delivery (5-min expiry, 60s cooldown) will be connected in Phase 9B.',
-                        )
-                      }
-                      onVerifyClick={() =>
-                        setEmailFeedback(
-                          'Email OTP verification requires the live server-side challenge verifier (Phase 9B). Simulated verification is disabled.',
-                        )
-                      }
-                      onResendClick={() =>
-                        setEmailFeedback(
-                          'Email OTP resend is disabled in Phase 9A UI preview. No email was sent.',
-                        )
-                      }
-                    />
-                  </div>
-
-                  <div>
-                    <label htmlFor="contactAddress" className={labelClass}>
-                      Correspondence address <span className="text-[#176B60]">*</span>
-                    </label>
-                    <textarea
-                      id="contactAddress"
-                      rows={3}
-                      required
-                      maxLength={500}
-                      value={form.contactAddress}
-                      onChange={(e) => updateField('contactAddress', e.target.value)}
-                      placeholder="Street, locality, city, state, PIN code"
-                      className={inputClass}
-                    />
-                  </div>
+            </div>
+          ) : (
+            <form onSubmit={handleSubmit} noValidate autoComplete="off">
+              <div className="p-6 md:p-9">
+                {/* Progress */}
+                <div className="flex items-center justify-between text-[12px] font-semibold text-[#5B6B63]">
+                  <span>
+                    STEP {step + 1} OF {STEPS.length}
+                  </span>
+                  <span>{pct}% complete</span>
                 </div>
-              )}
+                <div
+                  className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-[#E8EFEB]"
+                  role="progressbar"
+                  aria-label="KYC application progress"
+                  aria-valuemin={0}
+                  aria-valuemax={100}
+                  aria-valuenow={pct}
+                >
+                  <div
+                    className="h-full rounded-full bg-[#176B60] transition-all duration-200"
+                    style={{ width: `${pct}%` }}
+                  />
+                </div>
 
-              {/* STEP 2: Business Profile */}
-              {step === 1 && (
-                <div className="mt-7 space-y-5">
-                  <div>
-                    <h2 className="font-brand-serif text-[26px] font-semibold text-[#0E1F1A]">
-                      Business profile
-                    </h2>
-                    <p className="mt-1 text-[14px] text-[#5B6B63]">
-                      Provide your registered business and tax details where applicable.
-                    </p>
-                  </div>
+                {/* STEP 1: Partner Info & Contact OTP */}
+                {step === 0 && (
+                  <div className="mt-7 space-y-5">
+                    <div>
+                      <h2 className="font-brand-serif text-[26px] font-semibold text-[#0E1F1A]">
+                        Partner information &amp; contact verification
+                      </h2>
+                      <p className="mt-1 text-[14px] text-[#5B6B63]">
+                        Confirm your partner role, enter your details, and verify both mobile and
+                        business email before submission.
+                      </p>
+                    </div>
 
-                  <div className="grid gap-4 sm:grid-cols-2">
-                    <div className="sm:col-span-2">
-                      <label htmlFor="businessName" className={labelClass}>
-                        {isBuilder ? 'Builder / developer company name' : 'Agency / business name'}
+                    <fieldset>
+                      <legend className={labelClass}>
+                        Apply as <span className="text-[#176B60]">*</span>
+                      </legend>
+                      <div className="mt-2 grid gap-3 sm:grid-cols-2">
+                        <label
+                          className={`flex cursor-pointer items-start gap-3 rounded-xl border p-4 transition-colors ${
+                            form.role === 'AGENT'
+                              ? 'border-[#176B60] bg-[#EAF4EF]'
+                              : 'border-[#DCE5E1] bg-white hover:bg-[#FAFBF9]'
+                          }`}
+                        >
+                          <input
+                            type="radio"
+                            name="role"
+                            value="AGENT"
+                            checked={form.role === 'AGENT'}
+                            onChange={() => updateField('role', 'AGENT')}
+                            className="mt-1 accent-[#176B60]"
+                          />
+                          <span>
+                            <strong className="block text-[14px] text-[#0E1F1A]">
+                              Agent / Broker
+                            </strong>
+                            <small className="block text-[12px] text-[#5B6B63]">
+                              Individual agent or real estate agency
+                            </small>
+                          </span>
+                        </label>
+
+                        <label
+                          className={`flex cursor-pointer items-start gap-3 rounded-xl border p-4 transition-colors ${
+                            form.role === 'BUILDER'
+                              ? 'border-[#176B60] bg-[#EAF4EF]'
+                              : 'border-[#DCE5E1] bg-white hover:bg-[#FAFBF9]'
+                          }`}
+                        >
+                          <input
+                            type="radio"
+                            name="role"
+                            value="BUILDER"
+                            checked={form.role === 'BUILDER'}
+                            onChange={() => updateField('role', 'BUILDER')}
+                            className="mt-1 accent-[#176B60]"
+                          />
+                          <span>
+                            <strong className="block text-[14px] text-[#0E1F1A]">
+                              Builder / Developer
+                            </strong>
+                            <small className="block text-[12px] text-[#5B6B63]">
+                              Promoter or development company
+                            </small>
+                          </span>
+                        </label>
+                      </div>
+                    </fieldset>
+
+                    <div className="grid gap-4 sm:grid-cols-2">
+                      <div>
+                        <label htmlFor="fullName" className={labelClass}>
+                          Full legal name <span className="text-[#176B60]">*</span>
+                        </label>
+                        <input
+                          id="fullName"
+                          type="text"
+                          required
+                          maxLength={120}
+                          value={form.fullName}
+                          onChange={(e) => updateField('fullName', e.target.value)}
+                          placeholder="As per identity document"
+                          className={inputClass}
+                        />
+                      </div>
+                      <div>
+                        <label htmlFor="designation" className={labelClass}>
+                          Designation
+                        </label>
+                        <input
+                          id="designation"
+                          type="text"
+                          maxLength={100}
+                          value={form.designation}
+                          onChange={(e) => updateField('designation', e.target.value)}
+                          placeholder="e.g. Proprietor, Director"
+                          className={inputClass}
+                        />
+                      </div>
+                    </div>
+
+                    {/* Mobile + Firebase OTP */}
+                    <div className="space-y-2.5">
+                      <div>
+                        <label htmlFor="mobile" className={labelClass}>
+                          Indian mobile number (+91) <span className="text-[#176B60]">*</span>
+                        </label>
+                        <input
+                          id="mobile"
+                          type="tel"
+                          inputMode="tel"
+                          required
+                          value={form.mobile}
+                          onChange={(e) => updateField('mobile', e.target.value)}
+                          placeholder="+91 9876543210"
+                          className={inputClass}
+                        />
+                        <span className="mt-1 block text-[11.5px] text-[#5B6B63]">
+                          Indian 10-digit mobile number (+91 optional). Changing this number
+                          invalidates previous verification.
+                        </span>
+                      </div>
+
+                      <label className="flex cursor-pointer items-start gap-2 text-[12px] text-[#38524F]">
+                        <input
+                          type="checkbox"
+                          checked={form.firebaseConsentAccepted}
+                          onChange={(e) => updateField('firebaseConsentAccepted', e.target.checked)}
+                          className="mt-0.5 h-4 w-4 accent-[#176B60]"
+                        />
+                        <span>
+                          I consent to sending my mobile number to Google Firebase Phone
+                          Authentication strictly for SMS OTP verification.
+                        </span>
                       </label>
-                      <input
-                        id="businessName"
-                        type="text"
-                        maxLength={150}
-                        value={form.businessName}
-                        onChange={(e) => updateField('businessName', e.target.value)}
-                        placeholder="Registered or trading name"
-                        className={inputClass}
+
+                      <ContactOtpPanel
+                        idPrefix="mobile"
+                        channelLabel="Mobile OTP Verification"
+                        providerBadge="Firebase Phone Auth · +91"
+                        targetValue={form.mobile}
+                        targetValid={mobileValid}
+                        canSend={mobileValid && form.firebaseConsentAccepted}
+                        otpStatus={mobileOtpStatus}
+                        codeInput={mobileOtpCode}
+                        countdownSeconds={mobileCooldown}
+                        busy={mobileBusy}
+                        feedback={mobileFeedback}
+                        feedbackKind={mobileFeedbackKind}
+                        onCodeChange={setMobileOtpCode}
+                        onSendClick={() => void handleSendMobileOtp()}
+                        onVerifyClick={() => void handleVerifyMobileOtp()}
+                        onResendClick={() => void handleSendMobileOtp()}
+                      />
+                    </div>
+
+                    {/* Email + Brevo OTP */}
+                    <div className="space-y-2.5">
+                      <div>
+                        <label htmlFor="email" className={labelClass}>
+                          Business email <span className="text-[#176B60]">*</span>
+                        </label>
+                        <input
+                          id="email"
+                          type="email"
+                          required
+                          maxLength={150}
+                          value={form.email}
+                          onChange={(e) => updateField('email', e.target.value)}
+                          placeholder="name@company.com"
+                          className={inputClass}
+                        />
+                        <span className="mt-1 block text-[11.5px] text-[#5B6B63]">
+                          Used for application status updates and your official activation link.
+                          Changing this email resets verification.
+                        </span>
+                      </div>
+                      <ContactOtpPanel
+                        idPrefix="email"
+                        channelLabel="Email OTP Verification"
+                        providerBadge="Brevo Transactional Email"
+                        targetValue={form.email}
+                        targetValid={emailValid}
+                        canSend={emailValid}
+                        otpStatus={emailOtpStatus}
+                        codeInput={emailOtpCode}
+                        countdownSeconds={emailCooldown}
+                        busy={emailBusy}
+                        feedback={emailFeedback}
+                        feedbackKind={emailFeedbackKind}
+                        onCodeChange={setEmailOtpCode}
+                        onSendClick={() => void handleSendEmailOtp()}
+                        onVerifyClick={() => void handleVerifyEmailOtp()}
+                        onResendClick={() => void handleSendEmailOtp()}
                       />
                     </div>
 
                     <div>
-                      <label htmlFor="entity" className={labelClass}>
-                        Business constitution <span className="text-[#176B60]">*</span>
+                      <label htmlFor="contactAddress" className={labelClass}>
+                        Correspondence address <span className="text-[#176B60]">*</span>
+                      </label>
+                      <textarea
+                        id="contactAddress"
+                        rows={3}
+                        required
+                        maxLength={500}
+                        value={form.contactAddress}
+                        onChange={(e) => updateField('contactAddress', e.target.value)}
+                        placeholder="Street, locality, city, state, PIN code"
+                        className={inputClass}
+                      />
+                    </div>
+                  </div>
+                )}
+
+                {/* STEP 2: Business Profile */}
+                {step === 1 && (
+                  <div className="mt-7 space-y-5">
+                    <div>
+                      <h2 className="font-brand-serif text-[26px] font-semibold text-[#0E1F1A]">
+                        Business profile
+                      </h2>
+                      <p className="mt-1 text-[14px] text-[#5B6B63]">
+                        Provide your registered business and tax details where applicable.
+                      </p>
+                    </div>
+
+                    <div className="grid gap-4 sm:grid-cols-2">
+                      <div className="sm:col-span-2">
+                        <label htmlFor="businessName" className={labelClass}>
+                          {isBuilder ? 'Builder / developer company name' : 'Agency / business name'}
+                        </label>
+                        <input
+                          id="businessName"
+                          type="text"
+                          maxLength={150}
+                          value={form.businessName}
+                          onChange={(e) => updateField('businessName', e.target.value)}
+                          placeholder="Registered or trading name"
+                          className={inputClass}
+                        />
+                      </div>
+
+                      <div>
+                        <label htmlFor="entity" className={labelClass}>
+                          Business constitution <span className="text-[#176B60]">*</span>
+                        </label>
+                        <select
+                          id="entity"
+                          required
+                          value={form.entity}
+                          onChange={(e) => updateField('entity', e.target.value)}
+                          className={inputClass}
+                        >
+                          <option value="">Select type</option>
+                          {ENTITY_TYPES.map((t) => (
+                            <option key={t} value={t}>
+                              {t}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+
+                      <div>
+                        <label htmlFor="registration" className={labelClass}>
+                          CIN / LLPIN / Firm registration no.
+                        </label>
+                        <input
+                          id="registration"
+                          type="text"
+                          maxLength={50}
+                          value={form.registration}
+                          onChange={(e) => updateField('registration', e.target.value)}
+                          placeholder="If applicable"
+                          className={inputClass}
+                        />
+                      </div>
+
+                      <div>
+                        <label htmlFor="pan" className={labelClass}>
+                          PAN (if needed for verification)
+                        </label>
+                        <input
+                          id="pan"
+                          type="text"
+                          maxLength={10}
+                          value={form.pan}
+                          onChange={(e) => updateField('pan', e.target.value.toUpperCase())}
+                          placeholder="ABCDE1234F"
+                          className={`${inputClass} uppercase`}
+                        />
+                      </div>
+
+                      <div>
+                        <label htmlFor="gst" className={labelClass}>
+                          GSTIN (if registered)
+                        </label>
+                        <input
+                          id="gst"
+                          type="text"
+                          maxLength={15}
+                          value={form.gst}
+                          onChange={(e) => updateField('gst', e.target.value.toUpperCase())}
+                          placeholder="15-character GSTIN"
+                          className={`${inputClass} uppercase`}
+                        />
+                      </div>
+
+                      <div className="sm:col-span-2">
+                        <label htmlFor="office" className={labelClass}>
+                          Office address
+                        </label>
+                        <textarea
+                          id="office"
+                          rows={3}
+                          maxLength={500}
+                          value={form.office}
+                          onChange={(e) => updateField('office', e.target.value)}
+                          placeholder="Registered or principal business address"
+                          className={inputClass}
+                        />
+                      </div>
+
+                      <div className="sm:col-span-2">
+                        <label htmlFor="website" className={labelClass}>
+                          Business website
+                        </label>
+                        <input
+                          id="website"
+                          type="url"
+                          maxLength={250}
+                          value={form.website}
+                          onChange={(e) => updateField('website', e.target.value)}
+                          placeholder="https://example.com"
+                          className={inputClass}
+                        />
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                {/* STEP 3: Operating Details */}
+                {step === 2 && (
+                  <div className="mt-7 space-y-5">
+                    <div>
+                      <h2 className="font-brand-serif text-[26px] font-semibold text-[#0E1F1A]">
+                        Operating details
+                      </h2>
+                      <p className="mt-1 text-[14px] text-[#5B6B63]">
+                        Select your service locations and property listing categories.
+                      </p>
+                    </div>
+
+                    <fieldset>
+                      <legend className={labelClass}>
+                        Operating cities <span className="text-[#176B60]">*</span>
+                      </legend>
+                      <div className="mt-2 flex flex-wrap gap-5">
+                        {OPERATING_CITIES.map((city) => (
+                          <label
+                            key={city}
+                            className="inline-flex cursor-pointer items-center gap-2 text-[14px]"
+                          >
+                            <input
+                              type="checkbox"
+                              checked={form.cities.includes(city)}
+                              onChange={() => toggleMulti('cities', city)}
+                              className="h-4 w-4 accent-[#176B60]"
+                            />
+                            <span>{city}</span>
+                          </label>
+                        ))}
+                      </div>
+                    </fieldset>
+
+                    <div>
+                      <label htmlFor="localities" className={labelClass}>
+                        Preferred localities
+                      </label>
+                      <textarea
+                        id="localities"
+                        rows={2}
+                        maxLength={500}
+                        value={form.localities}
+                        onChange={(e) => updateField('localities', e.target.value)}
+                        placeholder="e.g. Whitefield, Electronic City, Patia"
+                        className={inputClass}
+                      />
+                    </div>
+
+                    <fieldset>
+                      <legend className={labelClass}>
+                        Listing purposes <span className="text-[#176B60]">*</span>
+                      </legend>
+                      <div className="mt-2 flex flex-wrap gap-5">
+                        {LISTING_CATEGORIES.map((cat) => (
+                          <label
+                            key={cat}
+                            className="inline-flex cursor-pointer items-center gap-2 text-[14px]"
+                          >
+                            <input
+                              type="checkbox"
+                              checked={form.categories.includes(cat)}
+                              onChange={() => toggleMulti('categories', cat)}
+                              className="h-4 w-4 accent-[#176B60]"
+                            />
+                            <span>{cat}</span>
+                          </label>
+                        ))}
+                      </div>
+                    </fieldset>
+
+                    <div className="grid gap-4 sm:grid-cols-2">
+                      <div>
+                        <label htmlFor="experience" className={labelClass}>
+                          Years of experience
+                        </label>
+                        <input
+                          id="experience"
+                          type="number"
+                          min={0}
+                          max={100}
+                          step={1}
+                          value={form.experience}
+                          onChange={(e) => updateField('experience', e.target.value)}
+                          placeholder="e.g. 5"
+                          className={inputClass}
+                        />
+                      </div>
+                      <div>
+                        <label htmlFor="listings" className={labelClass}>
+                          Approximate number of active listings
+                        </label>
+                        <input
+                          id="listings"
+                          type="number"
+                          min={0}
+                          step={1}
+                          value={form.listings}
+                          onChange={(e) => updateField('listings', e.target.value)}
+                          placeholder="e.g. 25"
+                          className={inputClass}
+                        />
+                      </div>
+                    </div>
+
+                    <div>
+                      <label htmlFor="notes" className={labelClass}>
+                        Additional information
+                      </label>
+                      <textarea
+                        id="notes"
+                        rows={3}
+                        maxLength={1000}
+                        value={form.notes}
+                        onChange={(e) => updateField('notes', e.target.value)}
+                        placeholder="Tell us about your business"
+                        className={inputClass}
+                      />
+                    </div>
+                  </div>
+                )}
+
+                {/* STEP 4: Regulatory Details */}
+                {step === 3 && (
+                  <div className="mt-7 space-y-5">
+                    <div>
+                      <h2 className="font-brand-serif text-[26px] font-semibold text-[#0E1F1A]">
+                        Regulatory details
+                      </h2>
+                      <p className="mt-1 text-[14px] text-[#5B6B63]">
+                        Provide the applicable RERA information for your business activities.
+                      </p>
+                    </div>
+
+                    <div className="rounded-xl border border-[#D4E3DC] bg-[#F3F9F5] p-3.5 text-[12.5px] leading-relaxed text-[#34574E]">
+                      Agent registration and project registration are separate. Requirements depend
+                      on the relevant state, project, and activity. Odibrick’s KYC team verifies
+                      applicability during onboarding.
+                    </div>
+
+                    <fieldset>
+                      <legend className={labelClass}>
+                        {isBuilder
+                          ? 'Project RERA registration status'
+                          : 'Agent RERA registration status'}{' '}
+                        <span className="text-[#176B60]">*</span>
+                      </legend>
+                      <div className="mt-2.5 flex flex-wrap gap-5">
+                        {(
+                          [
+                            ['Registered', 'Registered'],
+                            ['Pending', 'Application pending'],
+                            ['Not applicable / not registered', 'Not applicable / not registered'],
+                          ] as const
+                        ).map(([val, label]) => (
+                          <label
+                            key={val}
+                            className="inline-flex cursor-pointer items-center gap-2 text-[14px]"
+                          >
+                            <input
+                              type="radio"
+                              name="reraStatus"
+                              value={val}
+                              checked={form.reraStatus === val}
+                              onChange={() => updateField('reraStatus', val)}
+                              className="accent-[#176B60]"
+                            />
+                            <span>{label}</span>
+                          </label>
+                        ))}
+                      </div>
+                    </fieldset>
+
+                    {isReraRegistered && (
+                      <div className="grid gap-4 rounded-xl border border-[#DCE5E1] bg-[#FAFBF9] p-4 sm:grid-cols-2">
+                        <div>
+                          <label htmlFor="reraNo" className={labelClass}>
+                            {isBuilder
+                              ? 'Project RERA registration number'
+                              : 'Agent RERA registration number'}{' '}
+                            <span className="text-[#176B60]">*</span>
+                          </label>
+                          <input
+                            id="reraNo"
+                            type="text"
+                            required
+                            maxLength={100}
+                            value={form.reraNo}
+                            onChange={(e) => updateField('reraNo', e.target.value)}
+                            className={inputClass}
+                          />
+                        </div>
+                        <div>
+                          <label htmlFor="reraState" className={labelClass}>
+                            Issuing state <span className="text-[#176B60]">*</span>
+                          </label>
+                          <select
+                            id="reraState"
+                            required
+                            value={form.reraState}
+                            onChange={(e) => updateField('reraState', e.target.value)}
+                            className={inputClass}
+                          >
+                            <option value="">Select state</option>
+                            <option value="Karnataka">Karnataka</option>
+                            <option value="Odisha">Odisha</option>
+                            <option value="Other">Other</option>
+                          </select>
+                        </div>
+                        <div>
+                          <label htmlFor="reraExpiry" className={labelClass}>
+                            Registration validity / expiry
+                          </label>
+                          <input
+                            id="reraExpiry"
+                            type="date"
+                            value={form.reraExpiry}
+                            onChange={(e) => updateField('reraExpiry', e.target.value)}
+                            className={inputClass}
+                          />
+                        </div>
+                        <div>
+                          <label htmlFor="extraRera" className={labelClass}>
+                            Additional registration numbers
+                          </label>
+                          <input
+                            id="extraRera"
+                            type="text"
+                            maxLength={300}
+                            value={form.extraRera}
+                            onChange={(e) => updateField('extraRera', e.target.value)}
+                            placeholder="If operating in multiple states/projects"
+                            className={inputClass}
+                          />
+                        </div>
+                      </div>
+                    )}
+
+                    {needsReraExplanation && (
+                      <div>
+                        <label htmlFor="reraExplanation" className={labelClass}>
+                          Application reference or explanation{' '}
+                          <span className="text-[#176B60]">*</span>
+                        </label>
+                        <textarea
+                          id="reraExplanation"
+                          rows={3}
+                          required
+                          maxLength={500}
+                          value={form.reraExplanation}
+                          onChange={(e) => updateField('reraExplanation', e.target.value)}
+                          placeholder="Explain pending status or why registration is not applicable"
+                          className={inputClass}
+                        />
+                      </div>
+                    )}
+
+                    {isBuilder && (
+                      <div>
+                        <label htmlFor="project" className={labelClass}>
+                          Project name(s) <span className="text-[#176B60]">*</span>
+                        </label>
+                        <textarea
+                          id="project"
+                          rows={2}
+                          required
+                          maxLength={500}
+                          value={form.project}
+                          onChange={(e) => updateField('project', e.target.value)}
+                          placeholder="Enter project name(s)"
+                          className={inputClass}
+                        />
+                      </div>
+                    )}
+
+                    <div>
+                      <label htmlFor="authority" className={labelClass}>
+                        {isBuilder
+                          ? 'Promoter / authorised signatory details'
+                          : 'Owner / agency authorisation details'}
+                      </label>
+                      <textarea
+                        id="authority"
+                        rows={3}
+                        maxLength={500}
+                        value={form.authority}
+                        onChange={(e) => updateField('authority', e.target.value)}
+                        placeholder="Authorisation or representative details, if applicable"
+                        className={inputClass}
+                      />
+                    </div>
+                  </div>
+                )}
+
+                {/* STEP 5: Supporting Documents */}
+                {step === 4 && (
+                  <div className="mt-7 space-y-5">
+                    <div>
+                      <h2 className="font-brand-serif text-[26px] font-semibold text-[#0E1F1A]">
+                        Supporting documents
+                      </h2>
+                      <p className="mt-1 text-[14px] text-[#5B6B63]">
+                        Upload required supporting documents individually (PDF, JPG, JPEG, or PNG;
+                        max 4 MiB per file).
+                      </p>
+                    </div>
+
+                    <div className="rounded-xl border border-[#D4E3DC] bg-[#F3F9F5] p-3.5 text-[12.5px] leading-relaxed text-[#34574E]">
+                      Documents are stored privately in an isolated KYC vault separate from property
+                      photographs and retained in quarantine until security screening completes.
+                    </div>
+
+                    <div>
+                      <label htmlFor="idType" className={labelClass}>
+                        Identity proof type <span className="text-[#176B60]">*</span>
                       </label>
                       <select
-                        id="entity"
+                        id="idType"
                         required
-                        value={form.entity}
-                        onChange={(e) => updateField('entity', e.target.value)}
+                        value={form.idType}
+                        onChange={(e) => updateField('idType', e.target.value)}
                         className={inputClass}
                       >
-                        <option value="">Select type</option>
-                        {ENTITY_TYPES.map((t) => (
+                        <option value="">Select identity proof</option>
+                        {ID_TYPES.map((t) => (
                           <option key={t} value={t}>
                             {t}
                           </option>
@@ -763,651 +1503,274 @@ export function PartnerKycWizard({ initialRole }: { initialRole: WizardPartnerRo
                       </select>
                     </div>
 
-                    <div>
-                      <label htmlFor="registration" className={labelClass}>
-                        CIN / LLPIN / Firm registration no.
-                      </label>
-                      <input
-                        id="registration"
-                        type="text"
-                        maxLength={50}
-                        value={form.registration}
-                        onChange={(e) => updateField('registration', e.target.value)}
-                        placeholder="If applicable"
-                        className={inputClass}
-                      />
-                    </div>
-
-                    <div>
-                      <label htmlFor="pan" className={labelClass}>
-                        PAN (if needed for verification)
-                      </label>
-                      <input
-                        id="pan"
-                        type="text"
-                        maxLength={10}
-                        value={form.pan}
-                        onChange={(e) => updateField('pan', e.target.value.toUpperCase())}
-                        placeholder="ABCDE1234F"
-                        className={`${inputClass} uppercase`}
-                      />
-                    </div>
-
-                    <div>
-                      <label htmlFor="gst" className={labelClass}>
-                        GSTIN (if registered)
-                      </label>
-                      <input
-                        id="gst"
-                        type="text"
-                        maxLength={15}
-                        value={form.gst}
-                        onChange={(e) => updateField('gst', e.target.value.toUpperCase())}
-                        placeholder="15-character GSTIN"
-                        className={`${inputClass} uppercase`}
-                      />
-                    </div>
-
-                    <div className="sm:col-span-2">
-                      <label htmlFor="office" className={labelClass}>
-                        Office address
-                      </label>
-                      <textarea
-                        id="office"
-                        rows={3}
-                        maxLength={500}
-                        value={form.office}
-                        onChange={(e) => updateField('office', e.target.value)}
-                        placeholder="Registered or principal business address"
-                        className={inputClass}
-                      />
-                    </div>
-
-                    <div className="sm:col-span-2">
-                      <label htmlFor="website" className={labelClass}>
-                        Business website
-                      </label>
-                      <input
-                        id="website"
-                        type="url"
-                        maxLength={250}
-                        value={form.website}
-                        onChange={(e) => updateField('website', e.target.value)}
-                        placeholder="https://example.com"
-                        className={inputClass}
-                      />
+                    <div className="grid gap-4 sm:grid-cols-2">
+                      {[
+                        { id: 'identityFile', label: 'Identity proof', required: true },
+                        { id: 'addressFile', label: 'Address proof', required: true },
+                        { id: 'panFile', label: 'PAN proof (if needed)', required: false },
+                        { id: 'gstFile', label: 'GST certificate (if registered)', required: false },
+                        {
+                          id: 'companyFile',
+                          label: 'Business registration (if applicable)',
+                          required: false,
+                        },
+                        ...(isReraRegistered
+                          ? [{ id: 'reraFile', label: 'RERA certificate', required: true }]
+                          : []),
+                        {
+                          id: 'authFile',
+                          label: 'Authorisation letter / supporting documents (if applicable)',
+                          required: false,
+                          full: true,
+                        },
+                      ].map((slot) => {
+                        const uploaded = uploadedDocs[slot.id];
+                        return (
+                          <div
+                            key={slot.id}
+                            className={`rounded-xl border border-dashed border-[#A7BCB3] bg-[#FAFCFB] p-4 ${
+                              slot.full ? 'sm:col-span-2' : ''
+                            }`}
+                          >
+                            <label htmlFor={slot.id} className={labelClass}>
+                              {slot.label}{' '}
+                              {slot.required && <span className="text-[#176B60]">*</span>}
+                            </label>
+                            <input
+                              id={slot.id}
+                              type="file"
+                              accept=".pdf,.jpg,.jpeg,.png"
+                              disabled={uploadingSlot === slot.id}
+                              onChange={(e) => void handleFileUpload(slot.id, e)}
+                              className="mt-2 block w-full text-[12px] text-[#465E57] file:mr-3 file:rounded-md file:border file:border-[#CCDBD3] file:bg-white file:px-3 file:py-1.5 file:text-[12px] file:font-medium file:text-[#0E1F1A]"
+                            />
+                            {uploadingSlot === slot.id && (
+                              <p className="mt-1.5 text-[11.5px] text-[#2C5A78]">Uploading…</p>
+                            )}
+                            {uploaded && (
+                              <div className="mt-2 flex items-center justify-between gap-2 text-[11.5px] text-[#176B60]">
+                                <span className="truncate">
+                                  Uploaded: {uploaded.filename} ({uploaded.status})
+                                </span>
+                                <button
+                                  type="button"
+                                  onClick={() => void handleRemoveDoc(slot.id)}
+                                  className="text-[#9B3B2E] underline"
+                                >
+                                  Remove
+                                </button>
+                              </div>
+                            )}
+                            {fileErrors[slot.id] && (
+                              <p className="mt-1.5 text-[12px] text-[#9B3B2E]" role="alert">
+                                {fileErrors[slot.id]}
+                              </p>
+                            )}
+                          </div>
+                        );
+                      })}
                     </div>
                   </div>
-                </div>
-              )}
+                )}
 
-              {/* STEP 3: Operating Details */}
-              {step === 2 && (
-                <div className="mt-7 space-y-5">
-                  <div>
-                    <h2 className="font-brand-serif text-[26px] font-semibold text-[#0E1F1A]">
-                      Operating details
-                    </h2>
-                    <p className="mt-1 text-[14px] text-[#5B6B63]">
-                      Select your service locations and property listing categories.
-                    </p>
-                  </div>
+                {/* STEP 6: Review & Declaration */}
+                {step === 5 && (
+                  <div className="mt-7 space-y-5">
+                    <div>
+                      <h2 className="font-brand-serif text-[26px] font-semibold text-[#0E1F1A]">
+                        Review &amp; declaration
+                      </h2>
+                      <p className="mt-1 text-[14px] text-[#5B6B63]">
+                        Confirm your application summary and complete the onboarding declaration.
+                      </p>
+                    </div>
 
-                  <fieldset>
-                    <legend className={labelClass}>
-                      Operating cities <span className="text-[#176B60]">*</span>
-                    </legend>
-                    <div className="mt-2 flex flex-wrap gap-5">
-                      {OPERATING_CITIES.map((city) => (
-                        <label
-                          key={city}
-                          className="inline-flex cursor-pointer items-center gap-2 text-[14px]"
+                    <div className="rounded-xl border border-[#DCE5E1] bg-[#FAFBF9] p-4">
+                      <dl className="grid grid-cols-1 gap-x-6 gap-y-2.5 text-[13px] sm:grid-cols-[180px_1fr]">
+                        <dt className="text-[#5B6B63]">Partner track</dt>
+                        <dd className="font-semibold text-[#0E1F1A]">
+                          {isBuilder ? 'Builder / Developer' : 'Agent / Broker'}
+                        </dd>
+
+                        <dt className="text-[#5B6B63]">Applicant</dt>
+                        <dd className="font-semibold text-[#0E1F1A]">{form.fullName || '—'}</dd>
+
+                        <dt className="text-[#5B6B63]">Mobile OTP status</dt>
+                        <dd
+                          className={`font-semibold ${
+                            mobileOtpStatus === 'verified' ? 'text-[#11574E]' : 'text-[#9B3B2E]'
+                          }`}
                         >
-                          <input
-                            type="checkbox"
-                            checked={form.cities.includes(city)}
-                            onChange={() => toggleMulti('cities', city)}
-                            className="h-4 w-4 accent-[#176B60]"
-                          />
-                          <span>{city}</span>
-                        </label>
-                      ))}
-                    </div>
-                  </fieldset>
+                          {mobileOtpStatus === 'verified'
+                            ? `Verified (${form.mobile})`
+                            : 'Not verified — return to Step 1'}
+                        </dd>
 
-                  <div>
-                    <label htmlFor="localities" className={labelClass}>
-                      Preferred localities
-                    </label>
-                    <textarea
-                      id="localities"
-                      rows={2}
-                      maxLength={500}
-                      value={form.localities}
-                      onChange={(e) => updateField('localities', e.target.value)}
-                      placeholder="e.g. Whitefield, Electronic City, Patia"
-                      className={inputClass}
-                    />
-                  </div>
-
-                  <fieldset>
-                    <legend className={labelClass}>
-                      Listing purposes <span className="text-[#176B60]">*</span>
-                    </legend>
-                    <div className="mt-2 flex flex-wrap gap-5">
-                      {LISTING_CATEGORIES.map((cat) => (
-                        <label
-                          key={cat}
-                          className="inline-flex cursor-pointer items-center gap-2 text-[14px]"
+                        <dt className="text-[#5B6B63]">Email OTP status</dt>
+                        <dd
+                          className={`font-semibold ${
+                            emailOtpStatus === 'verified' ? 'text-[#11574E]' : 'text-[#9B3B2E]'
+                          }`}
                         >
-                          <input
-                            type="checkbox"
-                            checked={form.categories.includes(cat)}
-                            onChange={() => toggleMulti('categories', cat)}
-                            className="h-4 w-4 accent-[#176B60]"
-                          />
-                          <span>{cat}</span>
-                        </label>
-                      ))}
-                    </div>
-                  </fieldset>
+                          {emailOtpStatus === 'verified'
+                            ? `Verified (${form.email})`
+                            : 'Not verified — return to Step 1'}
+                        </dd>
 
-                  <div className="grid gap-4 sm:grid-cols-2">
+                        <dt className="text-[#5B6B63]">Business</dt>
+                        <dd className="font-semibold text-[#0E1F1A]">
+                          {form.businessName || 'Individual / not provided'} ({form.entity || '—'})
+                        </dd>
+
+                        <dt className="text-[#5B6B63]">Operating cities</dt>
+                        <dd className="font-semibold text-[#0E1F1A]">
+                          {form.cities.join(', ') || '—'}
+                        </dd>
+
+                        <dt className="text-[#5B6B63]">Listing purposes</dt>
+                        <dd className="font-semibold text-[#0E1F1A]">
+                          {form.categories.join(', ') || '—'}
+                        </dd>
+
+                        <dt className="text-[#5B6B63]">RERA status</dt>
+                        <dd className="font-semibold text-[#0E1F1A]">{form.reraStatus || '—'}</dd>
+
+                        <dt className="text-[#5B6B63]">Uploaded documents</dt>
+                        <dd className="font-semibold text-[#0E1F1A]">{uploadedDocCount} file(s)</dd>
+                      </dl>
+                    </div>
+
                     <div>
-                      <label htmlFor="experience" className={labelClass}>
-                        Years of experience
+                      <strong className="text-[14px] text-[#0E1F1A]">Applicant declaration</strong>
+                      <ol className="mt-2 list-decimal space-y-1.5 pl-5 text-[13px] text-[#38524F]">
+                        <li>
+                          I confirm that the information and documents provided are accurate to the
+                          best of my knowledge.
+                        </li>
+                        <li>
+                          I confirm that I have the necessary authority to act on behalf of my
+                          business and to list properties that I am authorised to represent.
+                        </li>
+                        <li>
+                          I agree to comply with applicable laws and Odibrick’s published partner
+                          terms once supplied.
+                        </li>
+                        <li>
+                          I understand that onboarding is subject to internal KYC review and
+                          administrator approval, and does not automatically create an account or
+                          approve any individual property or project.
+                        </li>
+                      </ol>
+                    </div>
+
+                    <div className="rounded-xl border border-[#D4E3DC] bg-[#F3F9F5] p-3.5 text-[12.5px] leading-relaxed text-[#34574E]">
+                      <strong>Privacy notice:</strong> Odibrick processes KYC information strictly
+                      for partner verification, account governance, and regulatory compliance.
+                    </div>
+
+                    <div className="space-y-2.5">
+                      <label className="flex cursor-pointer items-start gap-2.5 text-[13px]">
+                        <input
+                          type="checkbox"
+                          checked={form.declare}
+                          onChange={(e) => updateField('declare', e.target.checked)}
+                          className="mt-0.5 h-4 w-4 accent-[#176B60]"
+                        />
+                        <span>I confirm the above applicant declaration. *</span>
                       </label>
-                      <input
-                        id="experience"
-                        type="number"
-                        min={0}
-                        max={100}
-                        step={1}
-                        value={form.experience}
-                        onChange={(e) => updateField('experience', e.target.value)}
-                        placeholder="e.g. 5"
-                        className={inputClass}
-                      />
-                    </div>
-                    <div>
-                      <label htmlFor="listings" className={labelClass}>
-                        Approximate number of active listings
+                      <label className="flex cursor-pointer items-start gap-2.5 text-[13px]">
+                        <input
+                          type="checkbox"
+                          checked={form.consent}
+                          onChange={(e) => updateField('consent', e.target.checked)}
+                          className="mt-0.5 h-4 w-4 accent-[#176B60]"
+                        />
+                        <span>I acknowledge the privacy notice. *</span>
                       </label>
-                      <input
-                        id="listings"
-                        type="number"
-                        min={0}
-                        step={1}
-                        value={form.listings}
-                        onChange={(e) => updateField('listings', e.target.value)}
-                        placeholder="e.g. 25"
-                        className={inputClass}
-                      />
                     </div>
-                  </div>
 
-                  <div>
-                    <label htmlFor="notes" className={labelClass}>
-                      Additional information
-                    </label>
-                    <textarea
-                      id="notes"
-                      rows={3}
-                      maxLength={1000}
-                      value={form.notes}
-                      onChange={(e) => updateField('notes', e.target.value)}
-                      placeholder="Tell us about your business"
-                      className={inputClass}
-                    />
-                  </div>
-                </div>
-              )}
-
-              {/* STEP 4: Regulatory Details */}
-              {step === 3 && (
-                <div className="mt-7 space-y-5">
-                  <div>
-                    <h2 className="font-brand-serif text-[26px] font-semibold text-[#0E1F1A]">
-                      Regulatory details
-                    </h2>
-                    <p className="mt-1 text-[14px] text-[#5B6B63]">
-                      Provide the applicable RERA information for your business activities.
-                    </p>
-                  </div>
-
-                  <div className="rounded-xl border border-[#D4E3DC] bg-[#F3F9F5] p-3.5 text-[12.5px] leading-relaxed text-[#34574E]">
-                    Agent registration and project registration are separate. Requirements depend on
-                    the relevant state, project, and activity. Odibrick’s KYC team verifies
-                    applicability during onboarding.
-                  </div>
-
-                  <fieldset>
-                    <legend className={labelClass}>
-                      {isBuilder ? 'Project RERA registration status' : 'Agent RERA registration status'}{' '}
-                      <span className="text-[#176B60]">*</span>
-                    </legend>
-                    <div className="mt-2.5 flex flex-wrap gap-5">
-                      {(
-                        [
-                          ['Registered', 'Registered'],
-                          ['Pending', 'Application pending'],
-                          ['Not applicable / not registered', 'Not applicable / not registered'],
-                        ] as const
-                      ).map(([val, label]) => (
-                        <label
-                          key={val}
-                          className="inline-flex cursor-pointer items-center gap-2 text-[14px]"
-                        >
-                          <input
-                            type="radio"
-                            name="reraStatus"
-                            value={val}
-                            checked={form.reraStatus === val}
-                            onChange={() => updateField('reraStatus', val)}
-                            className="accent-[#176B60]"
-                          />
-                          <span>{label}</span>
-                        </label>
-                      ))}
-                    </div>
-                  </fieldset>
-
-                  {isReraRegistered && (
-                    <div className="grid gap-4 rounded-xl border border-[#DCE5E1] bg-[#FAFBF9] p-4 sm:grid-cols-2">
+                    <div className="grid gap-4 sm:grid-cols-2">
                       <div>
-                        <label htmlFor="reraNo" className={labelClass}>
-                          {isBuilder ? 'Project RERA registration number' : 'Agent RERA registration number'}{' '}
+                        <label htmlFor="signName" className={labelClass}>
+                          Applicant / authorised signatory name{' '}
                           <span className="text-[#176B60]">*</span>
                         </label>
                         <input
-                          id="reraNo"
+                          id="signName"
                           type="text"
-                          required
-                          maxLength={100}
-                          value={form.reraNo}
-                          onChange={(e) => updateField('reraNo', e.target.value)}
+                          maxLength={120}
+                          value={form.signName}
+                          onChange={(e) => updateField('signName', e.target.value)}
+                          placeholder="Type full name"
                           className={inputClass}
                         />
                       </div>
                       <div>
-                        <label htmlFor="reraState" className={labelClass}>
-                          Issuing state <span className="text-[#176B60]">*</span>
-                        </label>
-                        <select
-                          id="reraState"
-                          required
-                          value={form.reraState}
-                          onChange={(e) => updateField('reraState', e.target.value)}
-                          className={inputClass}
-                        >
-                          <option value="">Select state</option>
-                          <option value="Karnataka">Karnataka</option>
-                          <option value="Odisha">Odisha</option>
-                          <option value="Other">Other</option>
-                        </select>
-                      </div>
-                      <div>
-                        <label htmlFor="reraExpiry" className={labelClass}>
-                          Registration validity / expiry
+                        <label htmlFor="signDate" className={labelClass}>
+                          Date <span className="text-[#176B60]">*</span>
                         </label>
                         <input
-                          id="reraExpiry"
+                          id="signDate"
                           type="date"
-                          value={form.reraExpiry}
-                          onChange={(e) => updateField('reraExpiry', e.target.value)}
-                          className={inputClass}
-                        />
-                      </div>
-                      <div>
-                        <label htmlFor="extraRera" className={labelClass}>
-                          Additional registration numbers
-                        </label>
-                        <input
-                          id="extraRera"
-                          type="text"
-                          maxLength={300}
-                          value={form.extraRera}
-                          onChange={(e) => updateField('extraRera', e.target.value)}
-                          placeholder="If operating in multiple states/projects"
+                          value={form.signDate}
+                          onChange={(e) => updateField('signDate', e.target.value)}
                           className={inputClass}
                         />
                       </div>
                     </div>
-                  )}
-
-                  {needsReraExplanation && (
-                    <div>
-                      <label htmlFor="reraExplanation" className={labelClass}>
-                        Application reference or explanation <span className="text-[#176B60]">*</span>
-                      </label>
-                      <textarea
-                        id="reraExplanation"
-                        rows={3}
-                        required
-                        maxLength={500}
-                        value={form.reraExplanation}
-                        onChange={(e) => updateField('reraExplanation', e.target.value)}
-                        placeholder="Explain pending status or why registration is not applicable"
-                        className={inputClass}
-                      />
-                    </div>
-                  )}
-
-                  {isBuilder && (
-                    <div>
-                      <label htmlFor="project" className={labelClass}>
-                        Project name(s) <span className="text-[#176B60]">*</span>
-                      </label>
-                      <textarea
-                        id="project"
-                        rows={2}
-                        required
-                        maxLength={500}
-                        value={form.project}
-                        onChange={(e) => updateField('project', e.target.value)}
-                        placeholder="Enter project name(s)"
-                        className={inputClass}
-                      />
-                    </div>
-                  )}
-
-                  <div>
-                    <label htmlFor="authority" className={labelClass}>
-                      {isBuilder
-                        ? 'Promoter / authorised signatory details'
-                        : 'Owner / agency authorisation details'}
-                    </label>
-                    <textarea
-                      id="authority"
-                      rows={3}
-                      maxLength={500}
-                      value={form.authority}
-                      onChange={(e) => updateField('authority', e.target.value)}
-                      placeholder="Authorisation or representative details, if applicable"
-                      className={inputClass}
-                    />
                   </div>
-                </div>
-              )}
+                )}
 
-              {/* STEP 5: Supporting Documents */}
-              {step === 4 && (
-                <div className="mt-7 space-y-5">
-                  <div>
-                    <h2 className="font-brand-serif text-[26px] font-semibold text-[#0E1F1A]">
-                      Supporting documents
-                    </h2>
-                    <p className="mt-1 text-[14px] text-[#5B6B63]">
-                      Review the required document checklist. Actual document uploads are disabled
-                      in Phase 9A UI preview.
-                    </p>
-                  </div>
-
-                  <div className="rounded-xl border border-[#E5D5B2] bg-[#FCF7EC] p-3.5 text-[12.5px] leading-relaxed text-[#6B4A10]">
-                    <strong>Do not select real KYC documents yet:</strong> Accepted formats are PDF,
-                    JPG, JPEG, and PNG (max 4 MiB per file). Files selected here are validated
-                    locally in your browser only and are never uploaded in Phase 9A.
-                  </div>
-
-                  <div>
-                    <label htmlFor="idType" className={labelClass}>
-                      Identity proof type <span className="text-[#176B60]">*</span>
-                    </label>
-                    <select
-                      id="idType"
-                      required
-                      value={form.idType}
-                      onChange={(e) => updateField('idType', e.target.value)}
-                      className={inputClass}
-                    >
-                      <option value="">Select identity proof</option>
-                      {ID_TYPES.map((t) => (
-                        <option key={t} value={t}>
-                          {t}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-
-                  <div className="grid gap-4 sm:grid-cols-2">
-                    {[
-                      { id: 'identityFile', label: 'Identity proof', required: true },
-                      { id: 'addressFile', label: 'Address proof', required: true },
-                      { id: 'panFile', label: 'PAN proof (if needed)', required: false },
-                      { id: 'gstFile', label: 'GST certificate (if registered)', required: false },
-                      { id: 'companyFile', label: 'Business registration (if applicable)', required: false },
-                      ...(isReraRegistered
-                        ? [{ id: 'reraFile', label: 'RERA certificate', required: true }]
-                        : []),
-                      {
-                        id: 'authFile',
-                        label: 'Authorisation letter / supporting documents (if applicable)',
-                        required: false,
-                        full: true,
-                      },
-                    ].map((slot) => (
-                      <div
-                        key={slot.id}
-                        className={`rounded-xl border border-dashed border-[#A7BCB3] bg-[#FAFCFB] p-4 ${
-                          slot.full ? 'sm:col-span-2' : ''
-                        }`}
-                      >
-                        <label htmlFor={slot.id} className={labelClass}>
-                          {slot.label}{' '}
-                          {slot.required && <span className="text-[#176B60]">*</span>}
-                        </label>
-                        <input
-                          id={slot.id}
-                          type="file"
-                          accept=".pdf,.jpg,.jpeg,.png"
-                          onChange={(e) => handleFileChange(slot.id, e)}
-                          className="mt-2 block w-full text-[12px] text-[#465E57] file:mr-3 file:rounded-md file:border file:border-[#CCDBD3] file:bg-white file:px-3 file:py-1.5 file:text-[12px] file:font-medium file:text-[#0E1F1A]"
-                        />
-                        {fileMeta[slot.id] && (
-                          <p className="mt-1.5 text-[11.5px] text-[#176B60]">
-                            Sample selected (local only): {fileMeta[slot.id]!.name}
-                          </p>
-                        )}
-                        {fileErrors[slot.id] && (
-                          <p className="mt-1.5 text-[12px] text-[#9B3B2E]" role="alert">
-                            {fileErrors[slot.id]}
-                          </p>
-                        )}
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              )}
-
-              {/* STEP 6: Review & Declaration */}
-              {step === 5 && (
-                <div className="mt-7 space-y-5">
-                  <div>
-                    <h2 className="font-brand-serif text-[26px] font-semibold text-[#0E1F1A]">
-                      Review &amp; declaration
-                    </h2>
-                    <p className="mt-1 text-[14px] text-[#5B6B63]">
-                      Confirm your application summary and review the onboarding declaration.
-                    </p>
-                  </div>
-
-                  <div className="rounded-xl border border-[#DCE5E1] bg-[#FAFBF9] p-4">
-                    <dl className="grid grid-cols-1 gap-x-6 gap-y-2.5 text-[13px] sm:grid-cols-[180px_1fr]">
-                      <dt className="text-[#5B6B63]">Partner track</dt>
-                      <dd className="font-semibold text-[#0E1F1A]">
-                        {isBuilder ? 'Builder / Developer' : 'Agent / Broker'}
-                      </dd>
-
-                      <dt className="text-[#5B6B63]">Applicant</dt>
-                      <dd className="font-semibold text-[#0E1F1A]">{form.fullName || '—'}</dd>
-
-                      <dt className="text-[#5B6B63]">Mobile OTP status</dt>
-                      <dd className="font-semibold text-[#7A5413]">
-                        Unverified (Firebase verification activates in Phase 9B)
-                      </dd>
-
-                      <dt className="text-[#5B6B63]">Email OTP status</dt>
-                      <dd className="font-semibold text-[#7A5413]">
-                        Unverified (Brevo OTP activates in Phase 9B)
-                      </dd>
-
-                      <dt className="text-[#5B6B63]">Business</dt>
-                      <dd className="font-semibold text-[#0E1F1A]">
-                        {form.businessName || 'Individual / not provided'} ({form.entity || '—'})
-                      </dd>
-
-                      <dt className="text-[#5B6B63]">Operating cities</dt>
-                      <dd className="font-semibold text-[#0E1F1A]">
-                        {form.cities.join(', ') || '—'}
-                      </dd>
-
-                      <dt className="text-[#5B6B63]">Listing purposes</dt>
-                      <dd className="font-semibold text-[#0E1F1A]">
-                        {form.categories.join(', ') || '—'}
-                      </dd>
-
-                      <dt className="text-[#5B6B63]">RERA status</dt>
-                      <dd className="font-semibold text-[#0E1F1A]">{form.reraStatus || '—'}</dd>
-
-                      <dt className="text-[#5B6B63]">Sample files selected</dt>
-                      <dd className="font-semibold text-[#0E1F1A]">
-                        {selectedDocCount} (local preview only — not uploaded)
-                      </dd>
-                    </dl>
-                  </div>
-
-                  <div>
-                    <strong className="text-[14px] text-[#0E1F1A]">Applicant declaration</strong>
-                    <ol className="mt-2 list-decimal space-y-1.5 pl-5 text-[13px] text-[#38524F]">
-                      <li>
-                        I confirm that the information and documents provided are accurate to the
-                        best of my knowledge.
-                      </li>
-                      <li>
-                        I confirm that I have the necessary authority to act on behalf of my
-                        business and to list properties that I am authorised to represent.
-                      </li>
-                      <li>
-                        I agree to comply with applicable laws and Odibrick’s published partner
-                        terms once supplied.
-                      </li>
-                      <li>
-                        I understand that onboarding is subject to internal KYC review and
-                        administrator approval, and does not automatically create an account or
-                        approve any individual property or project.
-                      </li>
-                    </ol>
-                  </div>
-
-                  <div className="rounded-xl border border-[#D4E3DC] bg-[#F3F9F5] p-3.5 text-[12.5px] leading-relaxed text-[#34574E]">
-                    <strong>Draft privacy notice:</strong> Odibrick will process KYC information
-                    strictly for partner verification, account governance, and regulatory
-                    compliance. Final published privacy policy, retention schedule, and grievance
-                    officer details will be enforced before live submissions are opened.
-                  </div>
-
-                  <div className="space-y-2.5">
-                    <label className="flex cursor-pointer items-start gap-2.5 text-[13px]">
-                      <input
-                        type="checkbox"
-                        checked={form.declare}
-                        onChange={(e) => updateField('declare', e.target.checked)}
-                        className="mt-0.5 h-4 w-4 accent-[#176B60]"
-                      />
-                      <span>I confirm the above applicant declaration. *</span>
-                    </label>
-                    <label className="flex cursor-pointer items-start gap-2.5 text-[13px]">
-                      <input
-                        type="checkbox"
-                        checked={form.consent}
-                        onChange={(e) => updateField('consent', e.target.checked)}
-                        className="mt-0.5 h-4 w-4 accent-[#176B60]"
-                      />
-                      <span>I acknowledge the draft privacy notice. *</span>
-                    </label>
-                  </div>
-
-                  <div className="grid gap-4 sm:grid-cols-2">
-                    <div>
-                      <label htmlFor="signName" className={labelClass}>
-                        Applicant / authorised signatory name <span className="text-[#176B60]">*</span>
-                      </label>
-                      <input
-                        id="signName"
-                        type="text"
-                        maxLength={120}
-                        value={form.signName}
-                        onChange={(e) => updateField('signName', e.target.value)}
-                        placeholder="Type full name"
-                        className={inputClass}
-                      />
-                    </div>
-                    <div>
-                      <label htmlFor="signDate" className={labelClass}>
-                        Date <span className="text-[#176B60]">*</span>
-                      </label>
-                      <input
-                        id="signDate"
-                        type="date"
-                        value={form.signDate}
-                        onChange={(e) => updateField('signDate', e.target.value)}
-                        className={inputClass}
-                      />
-                    </div>
-                  </div>
-                </div>
-              )}
-
-              {stepError && (
-                <div
-                  role="alert"
-                  className="mt-5 rounded-lg border border-[#E5B8B3] bg-[#FDF3F2] px-4 py-3 text-[13px] text-[#9B3B2E]"
-                >
-                  {stepError}
-                </div>
-              )}
-            </div>
-
-            {/* Footer Actions */}
-            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#DCE5E1] bg-[#FCFDFC] px-6 py-4 md:px-9">
-              <button
-                type="button"
-                disabled={step === 0}
-                onClick={() => goToStep(step - 1)}
-                className="inline-flex min-h-[44px] items-center justify-center rounded-lg border border-[#DCE5E1] bg-white px-5 text-[14px] font-semibold text-[#0E1F1A] hover:bg-[#F2F6F3] disabled:cursor-not-allowed disabled:opacity-45"
-              >
-                ← Back
-              </button>
-
-              <div className="flex flex-wrap items-center gap-3">
-                <Link
-                  href="/login"
-                  className="text-[13px] font-medium text-[#465E57] underline-offset-4 hover:text-[#133D31] hover:underline"
-                >
-                  Already approved? Partner Login
-                </Link>
-
-                {step < STEPS.length - 1 ? (
-                  <button
-                    type="button"
-                    onClick={handleNext}
-                    className="inline-flex min-h-[44px] items-center justify-center rounded-lg bg-[#133D31] px-6 text-[14px] font-semibold text-white hover:bg-[#0B2A21]"
+                {stepError && (
+                  <div
+                    role="alert"
+                    className="mt-5 rounded-lg border border-[#E5B8B3] bg-[#FDF3F2] px-4 py-3 text-[13px] text-[#9B3B2E]"
                   >
-                    Continue →
-                  </button>
-                ) : (
-                  <button
-                    type="submit"
-                    disabled
-                    title="Submission is disabled until Phase 9B backend OTP and private KYC upload integration is complete."
-                    className="inline-flex min-h-[44px] cursor-not-allowed items-center justify-center rounded-lg bg-[#133D31] px-6 text-[14px] font-semibold text-white opacity-50"
-                  >
-                    Submit Application (Pending Phase 9B)
-                  </button>
+                    {stepError}
+                  </div>
                 )}
               </div>
-            </div>
-          </form>
+
+              {/* Footer Actions */}
+              <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#DCE5E1] bg-[#FCFDFC] px-6 py-4 md:px-9">
+                <button
+                  type="button"
+                  disabled={step === 0}
+                  onClick={() => goToStep(step - 1)}
+                  className="inline-flex min-h-[44px] items-center justify-center rounded-lg border border-[#DCE5E1] bg-white px-5 text-[14px] font-semibold text-[#0E1F1A] hover:bg-[#F2F6F3] disabled:cursor-not-allowed disabled:opacity-45"
+                >
+                  ← Back
+                </button>
+
+                <div className="flex flex-wrap items-center gap-3">
+                  <Link
+                    href="/login"
+                    className="text-[13px] font-medium text-[#465E57] underline-offset-4 hover:text-[#133D31] hover:underline"
+                  >
+                    Already approved? Partner Login
+                  </Link>
+
+                  {step < STEPS.length - 1 ? (
+                    <button
+                      type="button"
+                      onClick={handleNext}
+                      className="inline-flex min-h-[44px] items-center justify-center rounded-lg bg-[#133D31] px-6 text-[14px] font-semibold text-white hover:bg-[#0B2A21]"
+                    >
+                      Continue →
+                    </button>
+                  ) : (
+                    <button
+                      type="submit"
+                      disabled={submitting || !bothContactsVerified}
+                      className="inline-flex min-h-[44px] items-center justify-center rounded-lg bg-[#133D31] px-6 text-[14px] font-semibold text-white hover:bg-[#0B2A21] disabled:cursor-not-allowed disabled:opacity-50"
+                    >
+                      {submitting ? 'Submitting…' : 'Submit Partner Application'}
+                    </button>
+                  )}
+                </div>
+              </div>
+            </form>
+          )}
         </section>
       </main>
 

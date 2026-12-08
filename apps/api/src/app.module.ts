@@ -37,6 +37,7 @@ import { IntegrationsModule } from './modules/integrations/integrations.module';
 import { PersonalizationModule } from './modules/personalization/personalization.module';
 import { AdminModule } from './modules/admin/admin.module';
 import { HealthModule } from './modules/health/health.module';
+import { PartnerOnboardingModule } from './modules/partner-onboarding/partner-onboarding.module';
 
 @Module({
   imports: [
@@ -77,6 +78,7 @@ import { HealthModule } from './modules/health/health.module';
     PersonalizationModule,
     AdminModule,
     HealthModule,
+    PartnerOnboardingModule,
   ],
   providers: [
     // SEC-8F2-07: Rate limiting FIRST so burst traffic is rejected before JWT verification,

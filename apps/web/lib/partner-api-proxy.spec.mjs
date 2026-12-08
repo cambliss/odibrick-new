@@ -118,3 +118,25 @@ test('shouldForwardFullModeRequestHeader preserves webhook signatures while stri
   assert.equal(shouldForwardFullModeRequestHeader('connection'), false);
   assert.equal(shouldForwardFullModeRequestHeader('content-length'), false);
 });
+
+test('Phase 9B: partner-onboarding API endpoints are blocked by default and narrowly allowed only when publicOnboardingEnabled=true', () => {
+  const onboardingEndpoints = [
+    ['POST', 'partner-onboarding/sessions'],
+    ['GET', 'partner-onboarding/sessions/current'],
+    ['POST', 'partner-onboarding/sessions/verify-mobile'],
+    ['POST', 'partner-onboarding/sessions/email-otp/send'],
+    ['POST', 'partner-onboarding/sessions/email-otp/verify'],
+    ['POST', 'partner-onboarding/documents'],
+    ['DELETE', 'partner-onboarding/documents/01M8Y0TXMZETE44JBE0AQ1AS40'],
+    ['POST', 'partner-onboarding/applications/submit'],
+  ];
+  for (const [m, p] of onboardingEndpoints) {
+    assert.equal(isAllowedPartnerApiRequest(m, p, false), false, `Expected ${m} ${p} blocked when flag=false`);
+    assert.equal(isAllowedPartnerApiRequest(m, p, true), true, `Expected ${m} ${p} allowed when flag=true`);
+  }
+  // Wildcard / admin / generic signup / arbitrary paths MUST remain blocked even when enabled
+  assert.equal(isAllowedPartnerApiRequest('GET', 'partner-onboarding/applications', true), false);
+  assert.equal(isAllowedPartnerApiRequest('POST', 'auth/register', true), false);
+  assert.equal(isAllowedPartnerApiRequest('GET', 'admin/users', true), false);
+  assert.equal(isAllowedPartnerApiRequest('GET', 'storage/private-kyc-applications/a/b/c.pdf', true), false);
+});

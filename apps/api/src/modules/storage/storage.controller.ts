@@ -54,6 +54,7 @@ const PRIVATE_STORAGE_SEGMENTS = new Set([
   'receipts',
   'disputes',
   'private',
+  'private-kyc-applications',
 ]);
 
 const LEGACY_PUBLIC_IMAGE_KEY = /^img_[a-zA-Z0-9_-]+$/;

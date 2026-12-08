@@ -198,4 +198,23 @@ export default () => ({
         : null,
     },
   },
+  partnerOnboarding: {
+    publicEnabled: process.env.PARTNER_PUBLIC_ONBOARDING_ENABLED ?? 'false',
+    otpHmacKey: process.env.OTP_HMAC_KEY ?? '',
+    mobileProvider: process.env.MOBILE_VERIFICATION_PROVIDER ?? 'disabled',
+    firebaseProjectId: process.env.FIREBASE_PROJECT_ID ?? '',
+    firebaseClientEmail: process.env.FIREBASE_CLIENT_EMAIL ?? '',
+    firebasePrivateKey: process.env.FIREBASE_PRIVATE_KEY ?? '',
+    firebaseAuthEmulatorHost: process.env.FIREBASE_AUTH_EMULATOR_HOST ?? '',
+    brevoApiKey: process.env.BREVO_API_KEY ?? '',
+    brevoSenderEmail: process.env.BREVO_SENDER_EMAIL ?? 'partners@odibrick.com',
+    brevoSenderName: process.env.BREVO_SENDER_NAME ?? 'Odibrick Partner Onboarding',
+    emailOtpDailyBudget: resolvePositiveIntEnv(
+      'EMAIL_OTP_DAILY_BUDGET',
+      process.env.EMAIL_OTP_DAILY_BUDGET,
+      1000,
+      1,
+      100_000,
+    ),
+  },
 });
