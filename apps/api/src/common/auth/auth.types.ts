@@ -40,6 +40,10 @@ export interface AuthUser {
   tokenIssuedAt?: number;
   /** Monotonic database-backed session version carried in the access token (`sv`). */
   sessionVersion?: number;
+  /** Phase 9D.1: Staff MFA assurance claim verified via TOTP or recovery code. */
+  mfaVerified?: boolean;
+  /** Epoch seconds when staff MFA was verified for this session. */
+  mfaVerifiedAt?: number;
   /** Computed server-side from authoritative DB state; never read from JWT or client input. */
   partnerOnboarding?: PartnerOnboardingCapability;
 }
@@ -54,6 +58,8 @@ export interface AccessTokenPayload {
   ev?: boolean;
   pv?: boolean;
   sv?: number;
+  mfa?: boolean;
+  mfaAt?: number;
   iat?: number;
 }
 

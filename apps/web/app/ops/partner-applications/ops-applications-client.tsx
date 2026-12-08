@@ -133,10 +133,22 @@ export function OpsPartnerApplicationsClient({
               </h1>
             </div>
           </div>
-          <div className="flex items-center gap-3 text-[12.5px] text-[#C6D9D1]">
+          <div className="flex flex-wrap items-center gap-2.5 text-[12.5px] text-[#C6D9D1]">
             <span className="rounded-full border border-white/20 bg-white/10 px-3 py-1">
               KYC_TEAM · ADMIN · SUPER_ADMIN
             </span>
+            <Link
+              href="/ops/security"
+              className="rounded-full border border-white/25 bg-white/10 px-3.5 py-1 font-medium text-white transition hover:bg-white/20"
+            >
+              Staff Security &amp; MFA
+            </Link>
+            <Link
+              href="/ops/login"
+              className="rounded-full border border-[#A9D0C6]/40 px-3.5 py-1 font-medium text-[#E5F2EE] transition hover:bg-white/10"
+            >
+              Staff Sign In
+            </Link>
           </div>
         </div>
       </header>

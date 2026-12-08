@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { JwtModule } from '@nestjs/jwt';
 import { StorageModule } from '../storage/storage.module';
 import { KycModule } from '../kyc/kyc.module';
 import {
@@ -18,6 +19,10 @@ import {
 import { PartnerOnboardingController } from './partner-onboarding.controller';
 import { PartnerOpsController } from './partner-ops.controller';
 import { PartnerOpsReviewService } from './partner-ops-review.service';
+import { StaffMfaCryptoService } from './staff-mfa-crypto.service';
+import { StaffMfaGuard } from './staff-mfa.guard';
+import { StaffMfaService } from './staff-mfa.service';
+import { StaffMfaController } from './staff-mfa.controller';
 import {
   PARTNER_EMAIL_PROVIDER_TOKEN,
   PARTNER_MALWARE_SCANNER_TOKEN,
@@ -26,11 +31,14 @@ import {
 } from './partner-onboarding.service';
 
 @Module({
-  imports: [StorageModule, KycModule],
-  controllers: [PartnerOnboardingController, PartnerOpsController],
+  imports: [StorageModule, KycModule, JwtModule.register({})],
+  controllers: [PartnerOnboardingController, PartnerOpsController, StaffMfaController],
   providers: [
     PartnerOnboardingService,
     PartnerOpsReviewService,
+    StaffMfaCryptoService,
+    StaffMfaGuard,
+    StaffMfaService,
     {
       provide: PARTNER_EMAIL_PROVIDER_TOKEN,
       inject: [ConfigService],

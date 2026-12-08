@@ -239,5 +239,13 @@ export default () => ({
       1000,
       60_000,
     ),
+    staffMfaEncryptionKey: (process.env.STAFF_MFA_ENCRYPTION_KEY ?? '').trim(),
+    staffMfaChallengeTtlSeconds: resolvePositiveIntEnv(
+      'STAFF_MFA_CHALLENGE_TTL_SECONDS',
+      process.env.STAFF_MFA_CHALLENGE_TTL_SECONDS,
+      300,
+      60,
+      900,
+    ),
   },
 });

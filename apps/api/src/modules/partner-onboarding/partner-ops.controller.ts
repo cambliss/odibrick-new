@@ -9,11 +9,13 @@ import {
   Query,
   Req,
   Res,
+  UseGuards,
 } from '@nestjs/common';
 import { Request, Response } from 'express';
 import { CurrentUser, RequirePermissions, Roles } from '../../common/auth/decorators';
 import { AuthUser } from '../../common/auth/auth.types';
 import { PartnerOpsReviewService } from './partner-ops-review.service';
+import { StaffMfaGuard } from './staff-mfa.guard';
 
 /**
  * Separate internal Partner Operations staff API surface (`/api/ops/partner-applications/*`).
@@ -22,6 +24,7 @@ import { PartnerOpsReviewService } from './partner-ops-review.service';
  * - Enabled ONLY when PARTNER_OPS_STAFF_SURFACE_ENABLED=true on a dedicated internal staff host.
  */
 @Controller('ops/partner-applications')
+@UseGuards(StaffMfaGuard)
 export class PartnerOpsController {
   constructor(private readonly ops: PartnerOpsReviewService) {}
 

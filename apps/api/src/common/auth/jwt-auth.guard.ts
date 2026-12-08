@@ -41,6 +41,8 @@ export class JwtAuthGuard implements CanActivate {
         permissions: payload.perms ?? [],
         ...(payload.iat !== undefined ? { tokenIssuedAt: payload.iat } : {}),
         ...(payload.sv !== undefined ? { sessionVersion: payload.sv } : {}),
+        ...(payload.mfa !== undefined ? { mfaVerified: Boolean(payload.mfa) } : {}),
+        ...(payload.mfaAt !== undefined ? { mfaVerifiedAt: payload.mfaAt } : {}),
         ...(payload.ev !== undefined ? { emailVerified: payload.ev } : {}),
         ...(payload.pv !== undefined ? { phoneVerified: payload.pv } : {}),
         ...(payload.ev !== undefined && payload.pv !== undefined

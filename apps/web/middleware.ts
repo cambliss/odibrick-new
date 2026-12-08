@@ -71,9 +71,15 @@ export async function middleware(req: NextRequest) {
     return withPrivacyHeaders(res);
   }
 
-  // Phase 9C: Dedicated internal Partner Operations staff surface (`/ops/partner-applications/*`)
-  // is allowed ONLY when PARTNER_OPS_STAFF_SURFACE_ENABLED=true on the internal staff deployment.
-  if (isPartnerOpsStaffSurfaceEnabled() && (pathname === '/ops/partner-applications' || pathname.startsWith('/ops/partner-applications/'))) {
+  // Phase 9C & 9D.1: Dedicated internal Partner Operations staff surface (`/ops/login`,
+  // `/ops/security`, `/ops/partner-applications/*`) is allowed ONLY when
+  // PARTNER_OPS_STAFF_SURFACE_ENABLED=true on the internal staff deployment.
+  const isOpsStaffRoute =
+    pathname === '/ops/login' ||
+    pathname === '/ops/security' ||
+    pathname === '/ops/partner-applications' ||
+    pathname.startsWith('/ops/partner-applications/');
+  if (isPartnerOpsStaffSurfaceEnabled() && isOpsStaffRoute) {
     const headers = new Headers(req.headers);
     headers.set(PARTNER_PATH_HEADER, pathname);
     return withPrivacyHeaders(NextResponse.next({ request: { headers } }));
