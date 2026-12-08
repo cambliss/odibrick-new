@@ -124,15 +124,41 @@ export function OpsApplicationDetailClient({ applicationId }: { applicationId: n
 
               {/* Supporting Documents */}
               <section className="rounded-2xl border border-[#DCE5E1] bg-white p-6 shadow-sm">
-                <h2 className="font-brand-serif text-[20px] font-semibold">Supporting Documents (Malware-Gated)</h2>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h2 className="font-brand-serif text-[20px] font-semibold">Supporting Documents (Antivirus &amp; KYC Verification)</h2>
+                  <span className="text-[11.5px] text-[#5B6B63]">
+                    Antivirus CLEAN ≠ KYC authentic (manual review required)
+                  </span>
+                </div>
                 <div className="mt-4 space-y-3">
                   {(detail.documents || []).map((doc: any) => (
                     <div key={doc.publicId} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#DCE5E1] bg-[#FAFBF9] p-4 text-[13px]">
-                      <div>
+                      <div className="space-y-1">
                         <strong className="block">{doc.docSlot} — {doc.filename}</strong>
-                        <span className="text-[12px] text-[#5B6B63]">
-                          Scan: <strong>{doc.scanStatus}</strong> · Review: <strong>{doc.reviewStatus}</strong>
-                        </span>
+                        <div className="flex flex-wrap items-center gap-2 text-[11.5px]">
+                          <span
+                            className={`rounded-full px-2.5 py-0.5 font-semibold ${
+                              doc.scanStatus === 'CLEAN'
+                                ? 'bg-[#D6F0E3] text-[#11574E]'
+                                : doc.scanStatus === 'INFECTED' || doc.scanStatus === 'SCAN_FAILED'
+                                  ? 'bg-[#FBE4E2] text-[#9B3B2E]'
+                                  : 'bg-[#F6EEDC] text-[#7A5413]'
+                            }`}
+                          >
+                            AV: {doc.scanStatus}
+                          </span>
+                          <span className="rounded-full bg-[#E9EFEC] px-2.5 py-0.5 font-semibold text-[#2C453D]">
+                            KYC Review: {doc.reviewStatus}
+                          </span>
+                          {doc.scannedAt && (
+                            <span className="text-[#5B6B63]">
+                              Last scan: {new Date(doc.scannedAt).toLocaleString('en-IN')}
+                            </span>
+                          )}
+                        </div>
+                        {doc.lastScanError && doc.scanStatus !== 'CLEAN' && (
+                          <div className="text-[11.5px] text-[#9B3B2E]">{doc.lastScanError}</div>
+                        )}
                       </div>
                       <div className="flex flex-wrap gap-2">
                         {doc.canDownload ? (
@@ -142,12 +168,21 @@ export function OpsApplicationDetailClient({ applicationId }: { applicationId: n
                             rel="noreferrer"
                             className="rounded-lg border border-[#133D31] bg-white px-3 py-1.5 text-[12px] font-semibold text-[#133D31]"
                           >
-                            Audited Stream
+                            Audited Download
                           </a>
                         ) : (
                           <span className="rounded-lg bg-[#F5EBD6] px-3 py-1.5 text-[12px] font-semibold text-[#7A5413]">
                             Blocked ({doc.scanStatus})
                           </span>
+                        )}
+                        {doc.canRescan && (
+                          <button
+                            type="button"
+                            onClick={() => void postAction(`/documents/${doc.publicId}/rescan`, 'POST')}
+                            className="rounded-lg border border-[#2C5A4C] bg-[#EDF5F1] px-3 py-1.5 text-[12px] font-semibold text-[#133D31]"
+                          >
+                            Rescan Document
+                          </button>
                         )}
                         <button
                           type="button"

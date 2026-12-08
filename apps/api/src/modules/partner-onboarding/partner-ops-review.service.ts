@@ -21,7 +21,11 @@ import {
   renderPartnerKycDecisionTemplate,
   renderPartnerMoreInfoRequiredTemplate,
 } from '../notifications/partner-email-templates';
-import { PARTNER_EMAIL_PROVIDER_TOKEN } from './partner-onboarding.service';
+import {
+  PARTNER_EMAIL_PROVIDER_TOKEN,
+  PARTNER_MALWARE_SCANNER_TOKEN,
+} from './partner-onboarding.service';
+import { MalwareScanner } from './partner-document-scanner';
 import { PartnerTransactionalEmailService } from './partner-transactional-email.service';
 
 const STRONG_PASSWORD_RE = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^A-Za-z0-9]).{12,128}$/;
@@ -34,6 +38,7 @@ export class PartnerOpsReviewService {
     private readonly storage: StorageService,
     @Inject(PARTNER_EMAIL_PROVIDER_TOKEN) private readonly emailProvider: EmailProvider,
     @Optional() private readonly transactionalEmail?: PartnerTransactionalEmailService,
+    @Optional() @Inject(PARTNER_MALWARE_SCANNER_TOKEN) private readonly malwareScanner?: MalwareScanner,
   ) {}
 
   isOpsStaffSurfaceEnabled(): boolean {
@@ -185,8 +190,9 @@ export class PartnerOpsReviewService {
 
     const docs = await this.db.query<any>(
       `SELECT id, public_id, doc_slot, status, original_filename, detected_mime, size_bytes,
-              sha256, malware_scan_status, malware_scan_detail, review_status, review_comment,
-              reviewed_by, reviewed_at, scanned_at, attached_at
+              sha256, scanned_sha256, malware_scan_status, malware_scan_detail,
+              scan_engine_version, scan_attempts, last_scan_error,
+              review_status, review_comment, reviewed_by, reviewed_at, scanned_at, attached_at
          FROM partner_application_documents
         WHERE application_id = ? AND status NOT IN ('REPLACED','DELETED')
         ORDER BY id ASC`,
@@ -295,7 +301,12 @@ export class PartnerOpsReviewService {
         sizeBytes: Number(d.size_bytes),
         scanStatus: d.malware_scan_status,
         scanDetail: d.malware_scan_detail,
-        canDownload: d.malware_scan_status === 'CLEAN',
+        scanEngineVersion: d.scan_engine_version ?? null,
+        scanAttempts: Number(d.scan_attempts ?? 0),
+        lastScanError: d.last_scan_error ?? null,
+        scannedAt: d.scanned_at ?? null,
+        canDownload: d.malware_scan_status === 'CLEAN' && (!d.scanned_sha256 || d.scanned_sha256 === d.sha256),
+        canRescan: ['PENDING', 'QUARANTINED', 'SCAN_FAILED'].includes(d.malware_scan_status),
         reviewStatus: d.review_status,
         reviewComment: d.review_comment,
         reviewedAt: d.reviewed_at,
@@ -389,6 +400,137 @@ export class PartnerOpsReviewService {
       buffer,
       mime: doc.detected_mime,
       filename: doc.original_filename,
+    };
+  }
+
+  /**
+   * Authorized staff rescan for QUARANTINED / PENDING / SCAN_FAILED documents.
+   * - Re-reads private storage object and verifies SHA-256 integrity before scanning.
+   * - Runs live MalwareScanner (ClamAV zINSTREAM); never bypasses quarantine on failure.
+   * - Guarded against concurrent document replacement via FOR UPDATE + sha256 re-check.
+   * - NEVER auto-approves manual KYC review_status when CLEAN.
+   */
+  async rescanDocument(
+    applicationId: number,
+    docPublicId: string,
+    actor: AuthUser,
+    ip?: string,
+  ) {
+    this.assertOpsSurfaceEnabled();
+    if (!this.malwareScanner) {
+      throw new ConflictException('Antivirus scanner service is not available.');
+    }
+
+    const doc = await this.db.one<any>(
+      `SELECT id, application_id, storage_key, detected_mime, sha256, malware_scan_status, status
+         FROM partner_application_documents
+        WHERE public_id = ? AND application_id = ? AND status NOT IN ('REPLACED','DELETED')
+        LIMIT 1`,
+      [docPublicId, applicationId],
+    );
+    if (!doc) throw new NotFoundException('Supporting document not found.');
+    if (doc.malware_scan_status === 'INFECTED') {
+      throw new ForbiddenException('Infected documents cannot be cleared via rescan; request a replacement.');
+    }
+
+    let buffer: Buffer;
+    try {
+      buffer = await this.storage.readRaw(doc.storage_key);
+    } catch {
+      await this.db.execute(
+        `UPDATE partner_application_documents
+            SET malware_scan_status = 'SCAN_FAILED',
+                scan_attempts = scan_attempts + 1,
+                last_scan_error = 'Stored document object is missing or unreadable.'
+          WHERE id = ?`,
+        [doc.id],
+      );
+      throw new ConflictException('Stored document object is missing or unreadable.');
+    }
+
+    const actualSha = crypto.createHash('sha256').update(buffer).digest('hex');
+    if (actualSha !== doc.sha256) {
+      await this.db.execute(
+        `UPDATE partner_application_documents
+            SET malware_scan_status = 'SCAN_FAILED',
+                scan_attempts = scan_attempts + 1,
+                last_scan_error = 'SHA-256 content integrity mismatch.'
+          WHERE id = ?`,
+        [doc.id],
+      );
+      await this.db.execute(
+        `INSERT INTO partner_application_document_access_logs (document_id, application_id, actor_user_id, actor_role, action, ip_hash)
+         VALUES (?, ?, ?, ?, 'CHECKSUM_MISMATCH', ?)`,
+        [doc.id, applicationId, actor.id, actor.roles?.[0] ?? 'KYC_TEAM', ip ? this.sha256(ip) : null],
+      );
+      throw new ConflictException('Document integrity verification failed (SHA-256 mismatch).');
+    }
+
+    await this.db.execute(
+      `UPDATE partner_application_documents SET malware_scan_status = 'SCANNING' WHERE id = ? AND sha256 = ?`,
+      [doc.id, doc.sha256],
+    );
+
+    const outcome = await this.malwareScanner.scan(buffer, doc.detected_mime);
+    const engineVersion = this.malwareScanner.getVersion
+      ? await this.malwareScanner.getVersion().catch(() => null)
+      : null;
+
+    await this.db.transaction(async (conn) => {
+      const [lockedRows]: any = await conn.query(
+        `SELECT id, status, sha256 FROM partner_application_documents WHERE id = ? FOR UPDATE`,
+        [doc.id],
+      );
+      const locked = lockedRows?.[0];
+      if (!locked || locked.status === 'REPLACED' || locked.status === 'DELETED' || locked.sha256 !== actualSha) {
+        throw new ConflictException('Document was replaced or modified during scanning.');
+      }
+
+      const nextStatus =
+        outcome.status === 'CLEAN'
+          ? 'CLEAN'
+          : outcome.status === 'INFECTED'
+            ? 'INFECTED'
+            : 'QUARANTINED';
+
+      await conn.execute(
+        `UPDATE partner_application_documents
+            SET malware_scan_status = ?,
+                malware_scan_detail = ?,
+                scanned_sha256 = ?,
+                scanned_at = NOW(),
+                scan_engine_version = COALESCE(?, scan_engine_version),
+                scan_attempts = scan_attempts + 1,
+                last_scan_error = ?
+          WHERE id = ?`,
+        [
+          nextStatus,
+          outcome.detail.slice(0, 250),
+          nextStatus === 'CLEAN' ? actualSha : null,
+          engineVersion,
+          nextStatus === 'CLEAN' ? null : outcome.detail.slice(0, 250),
+          doc.id,
+        ],
+      );
+
+      await conn.execute(
+        `INSERT INTO audit_logs (actor_id, actor_role, action, object_type, object_id, result, metadata)
+         VALUES (?, ?, 'partner_application.document_rescanned', 'partner_application_document', ?, 'SUCCESS', ?)`,
+        [
+          actor.id,
+          actor.roles?.[0] ?? 'KYC_TEAM',
+          doc.id,
+          JSON.stringify({ applicationId, scanStatus: nextStatus, engineVersion }),
+        ],
+      );
+    });
+
+    return {
+      publicId: docPublicId,
+      scanStatus: outcome.status,
+      detail: outcome.detail,
+      engineVersion,
+      scannedSha256: outcome.status === 'CLEAN' ? actualSha : null,
     };
   }
 

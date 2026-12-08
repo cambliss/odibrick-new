@@ -7,7 +7,8 @@ import {
   renderPartnerApplicationSubmittedTemplate,
   renderPartnerKycDecisionTemplate,
 } from '../notifications/partner-email-templates';
-import { PARTNER_EMAIL_PROVIDER_TOKEN } from './partner-onboarding.service';
+
+const PARTNER_EMAIL_PROVIDER_TOKEN = 'PARTNER_ONBOARDING_EMAIL_PROVIDER';
 
 export type PartnerEmailPriority = 'ESSENTIAL' | 'STANDARD';
 

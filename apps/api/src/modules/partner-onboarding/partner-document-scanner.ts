@@ -26,10 +26,43 @@ const SUSPICIOUS_SCRIPT_RE = /<script\b|<?php\b/i;
 export interface MalwareScanOutcome {
   status: 'CLEAN' | 'QUARANTINED' | 'INFECTED';
   detail: string;
+  engineVersion?: string;
+  durationMs?: number;
+  retryable?: boolean;
+}
+
+export interface ClamAvVersionInfo {
+  raw: string;
+  engineVersion: string;
+  signatureVersion: number;
+  signatureDate: Date | null;
+  isFresh: boolean;
+}
+
+export function parseClamAvVersionInfo(raw: string, maxAgeHours = 72, nowMs = Date.now()): ClamAvVersionInfo | null {
+  const clean = String(raw ?? '').trim();
+  // Typical format: "ClamAV 1.5.5/28205/Tue Dec  8 06:27:31 2026"
+  const parts = clean.split('/');
+  if (parts.length < 3 || !parts[0].toLowerCase().startsWith('clamav')) return null;
+  const sigVer = Number(parts[1]);
+  if (!Number.isFinite(sigVer) || sigVer <= 0) return null;
+  const parsedDate = new Date(parts.slice(2).join('/').trim());
+  const validDate = !Number.isNaN(parsedDate.getTime()) ? parsedDate : null;
+  const ageHours = validDate ? (nowMs - validDate.getTime()) / 3_600_000 : Number.POSITIVE_INFINITY;
+  return {
+    raw: clean.slice(0, 120),
+    engineVersion: parts[0].trim(),
+    signatureVersion: sigVer,
+    signatureDate: validDate,
+    isFresh: Boolean(validDate && ageHours <= maxAgeHours),
+  };
 }
 
 export interface MalwareScanner {
   scan(buf: Buffer, mime: string): Promise<MalwareScanOutcome>;
+  ping?(): Promise<boolean>;
+  getVersion?(): Promise<string | null>;
+  reloadDatabase?(): Promise<boolean>;
 }
 
 /**
@@ -38,49 +71,139 @@ export interface MalwareScanner {
  */
 export class FailClosedQuarantineScanner implements MalwareScanner {
   async scan(buf: Buffer, _mime: string): Promise<MalwareScanOutcome> {
-    // Standard EICAR test signature check for deterministic negative security testing
     if (buf.includes('X5O!P%@AP[4\\PZX54(P^)7CC)7}$EICAR-STANDARD-ANTIVIRUS-TEST-FILE!$H+H*')) {
       return {
         status: 'INFECTED',
         detail: 'EICAR test malware signature detected.',
+        retryable: false,
       };
     }
     return {
       status: 'QUARANTINED',
       detail: 'Fail-closed quarantine: external antivirus scanner not configured in this environment.',
+      retryable: true,
     };
+  }
+
+  async ping(): Promise<boolean> {
+    return false;
+  }
+
+  async getVersion(): Promise<string | null> {
+    return null;
   }
 }
 
 /**
  * Real ClamAV daemon TCP INSTREAM protocol scanner (`zINSTREAM\0`).
- * - Positively scanned clean files return `CLEAN`.
- * - Detected malware returns `INFECTED`.
- * - Any connection error, timeout, or unexpected response FAILS CLOSED to `QUARANTINED`.
+ * - Enforces separate connect timeout, scan timeout, and max stream size.
+ * - Supports `zPING\0` health checks and `zVERSION\0` engine/signature-DB verification.
+ * - Positively scanned clean files (`stream: OK`) return `CLEAN`.
+ * - Detected malware (`FOUND`) returns `INFECTED`.
+ * - Any connection error, timeout, size-limit error, or inconclusive response FAILS CLOSED to `QUARANTINED`.
+ * - Sanitizes all returned details (never exposes internal host/port).
  */
 export class ClamAvMalwareScanner implements MalwareScanner {
+  private readonly connectTimeoutMs: number;
+  private readonly maxStreamBytes: number;
+
   constructor(
     private readonly host: string,
     private readonly port = 3310,
-    private readonly timeoutMs = 10_000,
-  ) {}
+    private readonly scanTimeoutMs = 10_000,
+    opts?: { connectTimeoutMs?: number; maxStreamBytes?: number },
+  ) {
+    this.connectTimeoutMs = Math.max(500, Math.min(scanTimeoutMs, opts?.connectTimeoutMs ?? 3_000));
+    this.maxStreamBytes = opts?.maxStreamBytes ?? KYC_MAX_DOC_BYTES + 1024;
+  }
 
-  async scan(buf: Buffer, _mime: string): Promise<MalwareScanOutcome> {
-    return new Promise<MalwareScanOutcome>((resolve) => {
+  private sendSimpleCommand(cmd: string): Promise<string | null> {
+    return new Promise((resolve) => {
       let settled = false;
-      const done = (outcome: MalwareScanOutcome) => {
+      const done = (val: string | null) => {
         if (!settled) {
           settled = true;
           socket.destroy();
-          resolve(outcome);
+          resolve(val);
+        }
+      };
+      const socket = net.createConnection({ host: this.host, port: this.port });
+      socket.setTimeout(this.connectTimeoutMs);
+      const chunks: Buffer[] = [];
+      socket.on('connect', () => socket.write(Buffer.from(cmd, 'ascii')));
+      socket.on('data', (d) => chunks.push(Buffer.from(d)));
+      socket.on('end', () => {
+        const reply = Buffer.concat(chunks).toString('utf8').replace(/\0+$/, '').trim();
+        done(reply || null);
+      });
+      socket.on('timeout', () => done(null));
+      socket.on('error', () => done(null));
+    });
+  }
+
+  async ping(): Promise<boolean> {
+    const reply = await this.sendSimpleCommand('zPING\0');
+    return reply === 'PONG';
+  }
+
+  async getVersion(): Promise<string | null> {
+    const reply = await this.sendSimpleCommand('zVERSION\0');
+    return reply ? reply.slice(0, 120) : null;
+  }
+
+  async reloadDatabase(): Promise<boolean> {
+    const reply = await this.sendSimpleCommand('zRELOAD\0');
+    return Boolean(reply && /RELOADING/i.test(reply));
+  }
+
+  async scan(buf: Buffer, _mime: string): Promise<MalwareScanOutcome> {
+    const started = Date.now();
+    if (!Buffer.isBuffer(buf) || buf.length === 0) {
+      return {
+        status: 'QUARANTINED',
+        detail: 'Empty buffer cannot be verified CLEAN.',
+        durationMs: 0,
+        retryable: false,
+      };
+    }
+    if (buf.length > this.maxStreamBytes) {
+      return {
+        status: 'QUARANTINED',
+        detail: 'Document exceeds antivirus maximum stream size limit.',
+        durationMs: 0,
+        retryable: false,
+      };
+    }
+
+    return new Promise<MalwareScanOutcome>((resolve) => {
+      let settled = false;
+      let connected = false;
+      const done = (outcome: MalwareScanOutcome) => {
+        if (!settled) {
+          settled = true;
+          clearTimeout(connectTimer);
+          socket.destroy();
+          resolve({ ...outcome, durationMs: Date.now() - started });
         }
       };
 
       const socket = net.createConnection({ host: this.host, port: this.port });
-      socket.setTimeout(this.timeoutMs);
+      socket.setTimeout(this.scanTimeoutMs);
+
+      const connectTimer = setTimeout(() => {
+        if (!connected) {
+          done({
+            status: 'QUARANTINED',
+            detail: 'Antivirus scanner connection timed out — fail-closed quarantine.',
+            retryable: true,
+          });
+        }
+      }, this.connectTimeoutMs);
 
       const chunks: Buffer[] = [];
       socket.on('connect', () => {
+        connected = true;
+        clearTimeout(connectTimer);
         socket.write(Buffer.from('zINSTREAM\0', 'ascii'));
         const chunkSize = 32 * 1024;
         for (let offset = 0; offset < buf.length; offset += chunkSize) {
@@ -97,21 +220,47 @@ export class ClamAvMalwareScanner implements MalwareScanner {
       socket.on('end', () => {
         const reply = Buffer.concat(chunks).toString('utf8').replace(/\0+$/, '').trim();
         if (/^stream:\s*OK$/i.test(reply)) {
-          done({ status: 'CLEAN', detail: 'Verified CLEAN by ClamAV INSTREAM scan.' });
+          done({
+            status: 'CLEAN',
+            detail: 'Verified CLEAN by ClamAV INSTREAM scan.',
+            retryable: false,
+          });
         } else if (/FOUND$/i.test(reply)) {
-          done({ status: 'INFECTED', detail: `ClamAV detected malware: ${reply.slice(0, 140)}` });
+          // Sanitize signature name only (strip any path/host noise)
+          const sigMatch = reply.match(/^stream:\s*(.+?)\s+FOUND$/i);
+          const sigName = sigMatch ? sigMatch[1].slice(0, 80) : 'Malware';
+          done({
+            status: 'INFECTED',
+            detail: `Antivirus detected threat signature: ${sigName}`,
+            retryable: false,
+          });
+        } else if (/ERROR$/i.test(reply)) {
+          done({
+            status: 'QUARANTINED',
+            detail: 'Antivirus daemon reported a scan error — fail-closed quarantine.',
+            retryable: true,
+          });
         } else {
           done({
             status: 'QUARANTINED',
-            detail: `ClamAV inconclusive reply — fail-closed quarantine (${reply.slice(0, 80)}).`,
+            detail: 'Antivirus returned an inconclusive response — fail-closed quarantine.',
+            retryable: true,
           });
         }
       });
       socket.on('timeout', () => {
-        done({ status: 'QUARANTINED', detail: 'ClamAV scan timed out — fail-closed quarantine.' });
+        done({
+          status: 'QUARANTINED',
+          detail: 'Antivirus scan timed out — fail-closed quarantine.',
+          retryable: true,
+        });
       });
       socket.on('error', () => {
-        done({ status: 'QUARANTINED', detail: 'ClamAV unreachable — fail-closed quarantine.' });
+        done({
+          status: 'QUARANTINED',
+          detail: 'Antivirus scanner unavailable — fail-closed quarantine.',
+          retryable: true,
+        });
       });
     });
   }

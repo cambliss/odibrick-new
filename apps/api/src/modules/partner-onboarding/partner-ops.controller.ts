@@ -79,10 +79,24 @@ export class PartnerOpsController {
       req.ip,
     );
     res.setHeader('Content-Type', mime);
-    res.setHeader('Content-Disposition', `inline; filename="${filename.replace(/"/g, '')}"`);
+    // Safe download + sandbox CSP: never render untrusted active PDFs inline inside privileged staff origin
+    res.setHeader('Content-Disposition', `attachment; filename="${filename.replace(/["\r\n]/g, '')}"`);
     res.setHeader('Cache-Control', 'private, no-store');
     res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('Content-Security-Policy', 'sandbox');
     res.send(buffer);
+  }
+
+  @Post(':id/documents/:docPublicId/rescan')
+  @Roles('KYC_TEAM', 'ADMIN', 'SUPER_ADMIN')
+  @RequirePermissions('document.verify')
+  rescanDocument(
+    @Param('id', ParseIntPipe) id: number,
+    @Param('docPublicId') docPublicId: string,
+    @CurrentUser() actor: AuthUser,
+    @Req() req: Request,
+  ) {
+    return this.ops.rescanDocument(id, docPublicId, actor, req.ip);
   }
 
   @Post(':id/start-review')
