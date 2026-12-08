@@ -23,6 +23,7 @@ export const PARTNER_PUBLIC_ONBOARDING_PATHS: ReadonlySet<string> = new Set([
   '/builder',
   '/agent/apply',
   '/builder/apply',
+  '/activate',
 ]);
 
 export function isPartnerPublicOnboardingPath(pathname: string): boolean {

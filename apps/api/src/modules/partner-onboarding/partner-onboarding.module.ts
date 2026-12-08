@@ -11,8 +11,13 @@ import {
   DisabledMobileVerificationProvider,
   FirebaseMobileVerificationProvider,
 } from './mobile-verification.provider';
-import { FailClosedQuarantineScanner } from './partner-document-scanner';
+import {
+  ClamAvMalwareScanner,
+  FailClosedQuarantineScanner,
+} from './partner-document-scanner';
 import { PartnerOnboardingController } from './partner-onboarding.controller';
+import { PartnerOpsController } from './partner-ops.controller';
+import { PartnerOpsReviewService } from './partner-ops-review.service';
 import {
   PARTNER_EMAIL_PROVIDER_TOKEN,
   PARTNER_MALWARE_SCANNER_TOKEN,
@@ -22,9 +27,10 @@ import {
 
 @Module({
   imports: [StorageModule, KycModule],
-  controllers: [PartnerOnboardingController],
+  controllers: [PartnerOnboardingController, PartnerOpsController],
   providers: [
     PartnerOnboardingService,
+    PartnerOpsReviewService,
     {
       provide: PARTNER_EMAIL_PROVIDER_TOKEN,
       inject: [ConfigService],
@@ -73,9 +79,20 @@ import {
     },
     {
       provide: PARTNER_MALWARE_SCANNER_TOKEN,
-      useFactory: () => new FailClosedQuarantineScanner(),
+      inject: [ConfigService],
+      useFactory: (config: ConfigService) => {
+        const host = (config.get<string>('partnerOnboarding.clamavHost') ?? '').trim();
+        if (host) {
+          return new ClamAvMalwareScanner(
+            host,
+            Number(config.get<number>('partnerOnboarding.clamavPort') ?? 3310),
+            Number(config.get<number>('partnerOnboarding.clamavTimeoutMs') ?? 10_000),
+          );
+        }
+        return new FailClosedQuarantineScanner();
+      },
     },
   ],
-  exports: [PartnerOnboardingService],
+  exports: [PartnerOnboardingService, PartnerOpsReviewService],
 })
 export class PartnerOnboardingModule {}

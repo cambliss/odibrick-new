@@ -79,3 +79,19 @@ export function isPartnerPublicOnboardingEnabled(rawFlag?: string): boolean {
   const normalized = value.trim().toLowerCase();
   return normalized === 'true' || normalized === '1';
 }
+
+/**
+ * Phase 9C fail-closed gate for the separate internal Partner Operations staff surface
+ * (`/ops/partner-applications/*`, proposed hostname `ops.odibrick.com`).
+ * Always `false` on the public partner portal.
+ */
+export function isPartnerOpsStaffSurfaceEnabled(rawFlag?: string): boolean {
+  const value =
+    rawFlag !== undefined
+      ? rawFlag
+      : (process.env.PARTNER_OPS_STAFF_SURFACE_ENABLED ??
+          process.env.NEXT_PUBLIC_PARTNER_OPS_STAFF_SURFACE_ENABLED ??
+          '');
+  const normalized = value.trim().toLowerCase();
+  return normalized === 'true' || normalized === '1';
+}

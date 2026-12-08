@@ -122,23 +122,44 @@ export function renderPartnerKycDecisionTemplate(params: {
 
 export function renderPartnerActivationInviteTemplate(params: {
   applicantName: string;
+  referenceCode: string;
+  roleTrack: 'AGENT' | 'BUILDER';
+  loginEmail: string;
   activationUrl: string;
   expiresHours: number;
   isResend?: boolean;
 }): RenderedEmailTemplate {
+  const track = params.roleTrack === 'BUILDER' ? 'Builder / Developer' : 'Agent / Broker';
   const templateCode = params.isResend
     ? 'PARTNER_ACTIVATION_EXPIRED_RESEND'
     : 'PARTNER_ACTIVATION_INVITE';
   const subject = params.isResend
-    ? 'Your renewed Odibrick Partner activation link'
-    : 'Activate your Odibrick Partner account';
+    ? `Your renewed Odibrick Partner activation link (${params.referenceCode})`
+    : `Activate your Odibrick Partner account (${params.referenceCode})`;
   const htmlContent = wrapBrandedHtml(
     'Set your password & activate your account',
     `<p style="margin:0 0 12px;font-size:14px;">Hello ${escapeHtml(params.applicantName)},</p>` +
-      `<p style="margin:0 0 16px;font-size:14px;">Your Odibrick Partner account has been provisioned. Use this single-use link to set your password and activate access to My Properties:</p>` +
-      `<p style="margin:0 0 16px;"><a href="${escapeHtml(params.activationUrl)}" style="display:inline-block;padding:12px 20px;background:#133D31;color:#FFFFFF;text-decoration:none;border-radius:8px;font-weight:600;">Activate Partner Account</a></p>` +
-      `<p style="margin:0;font-size:12px;color:#5B6B63;">This single-use link expires in ${params.expiresHours} hours. Odibrick never emails permanent passwords.</p>`,
+      `<p style="margin:0 0 14px;font-size:14px;">Your Odibrick <strong>${escapeHtml(track)}</strong> partner account has been provisioned following KYC approval.</p>` +
+      `<div style="margin:14px 0;padding:12px 16px;background:#F7FAF8;border:1px solid #DCE5E1;border-radius:8px;font-size:13px;line-height:1.7;">` +
+      `<div><strong>Application Reference:</strong> ${escapeHtml(params.referenceCode)}</div>` +
+      `<div><strong>Approved Role:</strong> ${escapeHtml(track)}</div>` +
+      `<div><strong>Login Email:</strong> ${escapeHtml(params.loginEmail)}</div>` +
+      `</div>` +
+      `<p style="margin:16px 0;"><a href="${escapeHtml(params.activationUrl)}" style="display:inline-block;padding:12px 20px;background:#133D31;color:#FFFFFF;text-decoration:none;border-radius:8px;font-weight:600;">Set Password &amp; Activate Account</a></p>` +
+      `<p style="margin:0;font-size:12px;color:#5B6B63;">This single-use link expires in ${params.expiresHours} hours. Odibrick never sends permanent passwords by email.</p>`,
   );
-  const textContent = `Hello ${params.applicantName},\n\nActivate your Odibrick Partner account and set your password using this single-use link (expires in ${params.expiresHours} hours):\n${params.activationUrl}`;
+  const textContent = [
+    `Hello ${params.applicantName},`,
+    '',
+    `Your Odibrick ${track} partner account has been provisioned following KYC approval.`,
+    `Application Reference: ${params.referenceCode}`,
+    `Approved Role: ${track}`,
+    `Login Email: ${params.loginEmail}`,
+    '',
+    `Set your password and activate your account (single-use link, expires in ${params.expiresHours} hours):`,
+    params.activationUrl,
+    '',
+    'Odibrick never sends permanent passwords by email.',
+  ].join('\n');
   return { templateCode, subject, htmlContent, textContent };
 }

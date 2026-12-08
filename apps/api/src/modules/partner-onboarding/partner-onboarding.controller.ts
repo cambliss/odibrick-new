@@ -20,6 +20,7 @@ import {
   APP_SESSION_COOKIE,
   PartnerOnboardingService,
 } from './partner-onboarding.service';
+import { PartnerOpsReviewService } from './partner-ops-review.service';
 import {
   CreateApplicationSessionDto,
   SendEmailOtpDto,
@@ -32,6 +33,7 @@ import {
 export class PartnerOnboardingController {
   constructor(
     private readonly onboarding: PartnerOnboardingService,
+    private readonly opsReview: PartnerOpsReviewService,
     private readonly config: ConfigService,
   ) {}
 
@@ -131,5 +133,43 @@ export class PartnerOnboardingController {
     );
     res.clearCookie(APP_SESSION_COOKIE, { path: '/api/partner-onboarding' });
     return result;
+  }
+
+  /** Phase 9C: Applicant correction resubmission scoped strictly by 256-bit correction token */
+  @Public()
+  @PartnerPortalPublic()
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
+  @Post('corrections/submit')
+  async submitCorrection(
+    @Body()
+    body: {
+      token: string;
+      businessName?: string;
+      reraExplanation?: string;
+      notes?: string;
+    },
+  ) {
+    this.onboarding.assertFeatureEnabled();
+    return this.opsReview.submitApplicantCorrection(body.token, body);
+  }
+
+  /** Phase 9C: POST-only activation token inspection (GET never consumes or leaks token) */
+  @Public()
+  @PartnerPortalPublic()
+  @Throttle({ default: { limit: 15, ttl: 60_000 } })
+  @Post('activate/inspect')
+  async inspectActivation(@Body() body: { token: string }) {
+    this.onboarding.assertFeatureEnabled();
+    return this.opsReview.inspectActivationToken(body.token);
+  }
+
+  /** Phase 9C: Complete partner activation (sets Argon2id password, activates user & grant) */
+  @Public()
+  @PartnerPortalPublic()
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
+  @Post('activate/complete')
+  async completeActivation(@Body() body: { token: string; password: string }) {
+    this.onboarding.assertFeatureEnabled();
+    return this.opsReview.completeActivation(body.token, body.password);
   }
 }

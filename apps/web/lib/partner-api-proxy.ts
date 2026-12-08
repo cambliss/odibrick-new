@@ -98,6 +98,9 @@ export function isAllowedPartnerApiRequest(
       return true;
     }
     if (m === 'POST' && clean === 'partner-onboarding/applications/submit') return true;
+    if (m === 'POST' && clean === 'partner-onboarding/corrections/submit') return true;
+    if (m === 'POST' && clean === 'partner-onboarding/activate/inspect') return true;
+    if (m === 'POST' && clean === 'partner-onboarding/activate/complete') return true;
     return false;
   }
 

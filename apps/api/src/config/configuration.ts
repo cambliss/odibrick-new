@@ -216,5 +216,28 @@ export default () => ({
       1,
       100_000,
     ),
+    opsStaffSurfaceEnabled: process.env.PARTNER_OPS_STAFF_SURFACE_ENABLED ?? 'false',
+    canonicalWebUrl: (
+      process.env.PARTNER_CANONICAL_WEB_URL ??
+      process.env.PUBLIC_WEB_URL ??
+      'https://odibrick.com'
+    ).replace(/\/+$/, ''),
+    activationTokenTtlHours: resolvePositiveIntEnv(
+      'PARTNER_ACTIVATION_TOKEN_TTL_HOURS',
+      process.env.PARTNER_ACTIVATION_TOKEN_TTL_HOURS,
+      48,
+      1,
+      168,
+    ),
+    kycEnforcementMode: (process.env.PARTNER_KYC_ENFORCEMENT_MODE ?? 'ENFORCED').trim().toUpperCase(),
+    clamavHost: (process.env.CLAMAV_HOST ?? '').trim(),
+    clamavPort: resolvePositiveIntEnv('CLAMAV_PORT', process.env.CLAMAV_PORT, 3310, 1, 65535),
+    clamavTimeoutMs: resolvePositiveIntEnv(
+      'CLAMAV_TIMEOUT_MS',
+      process.env.CLAMAV_TIMEOUT_MS,
+      10_000,
+      1000,
+      60_000,
+    ),
   },
 });

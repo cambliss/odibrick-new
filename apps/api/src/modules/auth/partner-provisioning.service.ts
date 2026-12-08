@@ -41,6 +41,8 @@ export interface ProvisioningEnvConfig {
   accessMode: AppAccessMode;
   passwordPepper: string;
   isTestFixture?: boolean;
+  /** Explicit KYC enforcement policy (NEVER derived from NODE_ENV alone): ENFORCED vs DEMO_ISOLATED */
+  kycEnforcementMode?: 'ENFORCED' | 'DEMO_ISOLATED';
 }
 
 export interface CreatePartnerInput {
@@ -52,6 +54,7 @@ export interface CreatePartnerInput {
   notes?: string;
   actorEmail: string;
   actorPassword: string;
+  approvedApplicationId?: number | null;
 }
 
 export interface BootstrapSuperAdminInput {
@@ -137,6 +140,10 @@ export function validateProvisioningEnv(env: Record<string, string | undefined>)
     throw new Error('FATAL: PASSWORD_PEPPER must be configured in production before hashing partner passwords.');
   }
 
+  const rawKycMode = (env.PARTNER_KYC_ENFORCEMENT_MODE ?? '').trim().toUpperCase();
+  const kycEnforcementMode: 'ENFORCED' | 'DEMO_ISOLATED' =
+    rawKycMode === 'ENFORCED' ? 'ENFORCED' : 'DEMO_ISOLATED';
+
   return {
     dbHost,
     dbName,
@@ -145,6 +152,7 @@ export function validateProvisioningEnv(env: Record<string, string | undefined>)
     accessMode,
     passwordPepper,
     isTestFixture,
+    kycEnforcementMode,
   };
 }
 
@@ -373,6 +381,43 @@ export class PartnerProvisioningService {
 
     const email = normalizeEmail(input.email);
     const phone = normalizeOptionalPhone(input.phone);
+
+    // Phase 9C: When PARTNER_KYC_ENFORCEMENT_MODE=ENFORCED, prevent CLI/API provisioning without approved KYC!
+    if (this.env.kycEnforcementMode === 'ENFORCED') {
+      if (!input.approvedApplicationId) {
+        throw new ForbiddenException(
+          'KYC enforcement is ACTIVE: partner provisioning requires an approvedApplicationId in status KYC_APPROVED.',
+        );
+      }
+      const approvedApp = await this.db.one<{
+        id: number;
+        status: string;
+        email: string;
+        role_track: string;
+        current_revision_no: number;
+        approved_revision_no: number | null;
+        provisioned_user_id: number | null;
+      }>(
+        `SELECT id, status, email, role_track, current_revision_no, approved_revision_no, provisioned_user_id
+           FROM partner_applications
+          WHERE id = ?
+          LIMIT 1`,
+        [input.approvedApplicationId],
+      );
+      if (
+        !approvedApp ||
+        approvedApp.status !== 'KYC_APPROVED' ||
+        approvedApp.provisioned_user_id !== null ||
+        approvedApp.email.toLowerCase() !== email ||
+        approvedApp.role_track !== role ||
+        !approvedApp.approved_revision_no ||
+        Number(approvedApp.approved_revision_no) !== Number(approvedApp.current_revision_no)
+      ) {
+        throw new ForbiddenException(
+          'KYC enforcement rejected provisioning: referenced application is not KYC_APPROVED, matches another identity/role, or was modified after approval.',
+        );
+      }
+    }
 
     const existing = phone
       ? await this.db.one<{ id: number }>(

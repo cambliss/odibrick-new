@@ -1,5 +1,9 @@
 import { NextResponse, type NextRequest } from 'next/server';
-import { isPartnerPublicOnboardingEnabled, resolveWebAccessMode } from '@/lib/access-mode';
+import {
+  isPartnerOpsStaffSurfaceEnabled,
+  isPartnerPublicOnboardingEnabled,
+  resolveWebAccessMode,
+} from '@/lib/access-mode';
 import {
   PARTNER_PATH_HEADER,
   decidePartnerRoute,
@@ -65,6 +69,14 @@ export async function middleware(req: NextRequest) {
     res.headers.set('CDN-Cache-Control', 'no-store');
     res.headers.set('Netlify-CDN-Cache-Control', 'no-store');
     return withPrivacyHeaders(res);
+  }
+
+  // Phase 9C: Dedicated internal Partner Operations staff surface (`/ops/partner-applications/*`)
+  // is allowed ONLY when PARTNER_OPS_STAFF_SURFACE_ENABLED=true on the internal staff deployment.
+  if (isPartnerOpsStaffSurfaceEnabled() && (pathname === '/ops/partner-applications' || pathname.startsWith('/ops/partner-applications/'))) {
+    const headers = new Headers(req.headers);
+    headers.set(PARTNER_PATH_HEADER, pathname);
+    return withPrivacyHeaders(NextResponse.next({ request: { headers } }));
   }
 
   const publicOnboardingEnabled = isPartnerPublicOnboardingEnabled();

@@ -1,4 +1,5 @@
 import * as crypto from 'crypto';
+import * as net from 'net';
 import { BadRequestException, PayloadTooLargeException, UnprocessableEntityException } from '@nestjs/common';
 import { detectFileSignature } from '../storage/storage.service';
 
@@ -48,6 +49,71 @@ export class FailClosedQuarantineScanner implements MalwareScanner {
       status: 'QUARANTINED',
       detail: 'Fail-closed quarantine: external antivirus scanner not configured in this environment.',
     };
+  }
+}
+
+/**
+ * Real ClamAV daemon TCP INSTREAM protocol scanner (`zINSTREAM\0`).
+ * - Positively scanned clean files return `CLEAN`.
+ * - Detected malware returns `INFECTED`.
+ * - Any connection error, timeout, or unexpected response FAILS CLOSED to `QUARANTINED`.
+ */
+export class ClamAvMalwareScanner implements MalwareScanner {
+  constructor(
+    private readonly host: string,
+    private readonly port = 3310,
+    private readonly timeoutMs = 10_000,
+  ) {}
+
+  async scan(buf: Buffer, _mime: string): Promise<MalwareScanOutcome> {
+    return new Promise<MalwareScanOutcome>((resolve) => {
+      let settled = false;
+      const done = (outcome: MalwareScanOutcome) => {
+        if (!settled) {
+          settled = true;
+          socket.destroy();
+          resolve(outcome);
+        }
+      };
+
+      const socket = net.createConnection({ host: this.host, port: this.port });
+      socket.setTimeout(this.timeoutMs);
+
+      const chunks: Buffer[] = [];
+      socket.on('connect', () => {
+        socket.write(Buffer.from('zINSTREAM\0', 'ascii'));
+        const chunkSize = 32 * 1024;
+        for (let offset = 0; offset < buf.length; offset += chunkSize) {
+          const slice = buf.subarray(offset, Math.min(offset + chunkSize, buf.length));
+          const len = Buffer.alloc(4);
+          len.writeUInt32BE(slice.length, 0);
+          socket.write(len);
+          socket.write(slice);
+        }
+        socket.write(Buffer.alloc(4, 0)); // 0-length terminator
+      });
+
+      socket.on('data', (d) => chunks.push(Buffer.from(d)));
+      socket.on('end', () => {
+        const reply = Buffer.concat(chunks).toString('utf8').replace(/\0+$/, '').trim();
+        if (/^stream:\s*OK$/i.test(reply)) {
+          done({ status: 'CLEAN', detail: 'Verified CLEAN by ClamAV INSTREAM scan.' });
+        } else if (/FOUND$/i.test(reply)) {
+          done({ status: 'INFECTED', detail: `ClamAV detected malware: ${reply.slice(0, 140)}` });
+        } else {
+          done({
+            status: 'QUARANTINED',
+            detail: `ClamAV inconclusive reply — fail-closed quarantine (${reply.slice(0, 80)}).`,
+          });
+        }
+      });
+      socket.on('timeout', () => {
+        done({ status: 'QUARANTINED', detail: 'ClamAV scan timed out — fail-closed quarantine.' });
+      });
+      socket.on('error', () => {
+        done({ status: 'QUARANTINED', detail: 'ClamAV unreachable — fail-closed quarantine.' });
+      });
+    });
   }
 }
 
