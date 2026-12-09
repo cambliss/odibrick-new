@@ -16,6 +16,7 @@
  *   rotation (while preserving data-encryption keys and password pepper).
  */
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { decryptFdToStream, verifyManifest } from './backup-crypto.mjs';
@@ -35,6 +36,8 @@ export async function runGuardedRestore(opts) {
     allowProtectedTarget = false,
     authorizationTicket = '',
     postBackupDeletedApplicantIds = [],
+    postBackupSuspendedUserIds = [],
+    postBackupRevokedGrantUserIds = [],
     useDockerMysqlClient = true,
     simulateInterruptBeforeReconcile = false,
   } = opts;
@@ -84,19 +87,26 @@ export async function runGuardedRestore(opts) {
   }
 
   const t0 = Date.now();
+  const stageDir = fs.mkdtempSync(path.join(os.tmpdir(), 'odibrick-dr-stage-'));
+  try { fs.chmodSync(stageDir, 0o700); } catch {}
   const openFds = [];
-  const openPinned = (absPath) => {
-    const fd = fs.openSync(absPath, 'r');
+  const openIsolatedCopy = (srcAbsPath, stageName) => {
+    // Copy archive file into an isolated private read-only (0400) staging file BEFORE verification
+    // so in-place modification of the source archive on disk cannot cause TOCTOU tampering.
+    const stagedPath = path.join(stageDir, stageName);
+    fs.copyFileSync(srcAbsPath, stagedPath);
+    try { fs.chmodSync(stagedPath, 0o400); } catch {}
+    const fd = fs.openSync(stagedPath, 'r');
     const st = fs.fstatSync(fd);
-    const handle = { fd, size: st.size, path: absPath };
+    const handle = { fd, size: st.size, path: stagedPath };
     openFds.push(handle);
     return handle;
   };
 
   try {
-    // PHASE 1: Open ALL archive FDs once & pre-verify AES-256-GCM AuthTags + encSha256 + plainSha256
-    // BEFORE modifying a single byte of the restore target (eliminates partial-apply & TOCTOU swap).
-    const dbHandle = openPinned(path.join(backupSetDir, manifest.dbDump.encryptedFile));
+    // PHASE 1: Snapshot ALL archive files into isolated read-only staging & pre-verify AES-256-GCM
+    // AuthTags + encSha256 + plainSha256 BEFORE modifying a single byte of the restore target.
+    const dbHandle = openIsolatedCopy(path.join(backupSetDir, manifest.dbDump.encryptedFile), 'db.sql.enc');
     const dbCheck = await decryptFdToStream(dbHandle.fd, dbHandle.size, null, masterKeyBuf);
     if (
       dbCheck.plainSha256 !== manifest.dbDump.plainSha256 ||
@@ -106,8 +116,9 @@ export async function runGuardedRestore(opts) {
     }
 
     const objHandles = [];
-    for (const obj of manifest.objects || []) {
-      const h = openPinned(path.join(backupSetDir, obj.encryptedFile));
+    for (let i = 0; i < (manifest.objects || []).length; i++) {
+      const obj = manifest.objects[i];
+      const h = openIsolatedCopy(path.join(backupSetDir, obj.encryptedFile), `obj-${i}.enc`);
       const check = await decryptFdToStream(h.fd, h.size, null, masterKeyBuf);
       if (check.plainSha256 !== obj.plainSha256 || check.encSha256 !== obj.encSha256) {
         throw new Error(`Pre-restore object integrity verification FAILED for ${obj.storageKey}`);
@@ -240,6 +251,8 @@ export async function runGuardedRestore(opts) {
           WHERE status = 'CLAIMED'`,
       ),
       postBackupDeletionsReapplied: 0,
+      postBackupSuspensionsReapplied: 0,
+      postBackupGrantRevocationsReapplied: 0,
     };
 
     // Re-apply post-backup applicant deletions so deleted records cannot silently regain active status
@@ -256,6 +269,28 @@ export async function runGuardedRestore(opts) {
             SET status = 'DELETED'
           WHERE application_id IN (${placeholders}) AND status <> 'DELETED'`,
         postBackupDeletedApplicantIds,
+      );
+    }
+
+    // Re-apply post-backup user suspensions so suspended accounts cannot silently reactivate
+    if (Array.isArray(postBackupSuspendedUserIds) && postBackupSuspendedUserIds.length > 0) {
+      const placeholders = postBackupSuspendedUserIds.map(() => '?').join(',');
+      reconciliation.postBackupSuspensionsReapplied = await safeExec(
+        `UPDATE users
+            SET status = 'SUSPENDED', session_version = session_version + 1
+          WHERE id IN (${placeholders}) AND status <> 'SUSPENDED'`,
+        postBackupSuspendedUserIds,
+      );
+    }
+
+    // Re-apply post-backup partner onboarding grant revocations
+    if (Array.isArray(postBackupRevokedGrantUserIds) && postBackupRevokedGrantUserIds.length > 0) {
+      const placeholders = postBackupRevokedGrantUserIds.map(() => '?').join(',');
+      reconciliation.postBackupGrantRevocationsReapplied = await safeExec(
+        `UPDATE partner_onboarding_grants
+            SET revoked_at = NOW()
+          WHERE user_id IN (${placeholders}) AND revoked_at IS NULL`,
+        postBackupRevokedGrantUserIds,
       );
     }
 
@@ -287,5 +322,15 @@ export async function runGuardedRestore(opts) {
     for (const h of openFds) {
       try { fs.closeSync(h.fd); } catch {}
     }
+    try { fs.rmSync(stageDir, { recursive: true, force: true }); } catch {}
   }
+}
+
+export async function assertRestoreSentinelComplete(mysqlConn, targetDb) {
+  await mysqlConn.query(`USE \`${targetDb}\``);
+  const [[row]] = await mysqlConn.query(`SELECT status, backup_set_id FROM _dr_restore_sentinel WHERE id = 1`);
+  if (!row || row.status !== 'RECONCILED_COMPLETE') {
+    throw new Error(`DR restore sentinel is not complete (status=${row?.status ?? 'MISSING'}).`);
+  }
+  return row;
 }

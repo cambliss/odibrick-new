@@ -140,9 +140,9 @@ export function validateProvisioningEnv(env: Record<string, string | undefined>)
     throw new Error('FATAL: PASSWORD_PEPPER must be configured in production before hashing partner passwords.');
   }
 
-  const rawKycMode = (env.PARTNER_KYC_ENFORCEMENT_MODE ?? '').trim().toUpperCase();
+  const rawKycMode = (env.PARTNER_KYC_ENFORCEMENT_MODE ?? 'ENFORCED').trim().toUpperCase();
   const kycEnforcementMode: 'ENFORCED' | 'DEMO_ISOLATED' =
-    rawKycMode === 'ENFORCED' ? 'ENFORCED' : 'DEMO_ISOLATED';
+    rawKycMode === 'DEMO_ISOLATED' ? 'DEMO_ISOLATED' : 'ENFORCED';
 
   return {
     dbHost,
