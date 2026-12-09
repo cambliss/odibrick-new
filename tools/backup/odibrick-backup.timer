@@ -1,0 +1,10 @@
+[Unit]
+Description=Daily 02:00 AM Asia/Kolkata Odibrick Coordinated Encrypted Backup
+
+[Timer]
+OnCalendar=*-*-* 02:00:00 Asia/Kolkata
+Persistent=true
+RandomizedDelaySec=120
+
+[Install]
+WantedBy=timers.target

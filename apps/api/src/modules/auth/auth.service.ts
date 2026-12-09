@@ -276,7 +276,7 @@ export class AuthService {
       }
 
       const [tokenRows] = await conn.query<any[]>(
-        `SELECT id, user_id, family_id, expires_at, revoked_at
+        `SELECT id, user_id, family_id, expires_at, revoked_at, mfa_verified, mfa_verified_at
            FROM refresh_tokens
           WHERE id = ?
           FOR UPDATE`,
@@ -291,6 +291,36 @@ export class AuthService {
           );
         }
         throw new UnauthorizedException('Session expired. Sign in again.');
+      }
+
+      // Phase 9D.1: Refresh token rotation NEVER upgrades a non-MFA session to MFA-verified.
+      // If the refresh token was MFA-verified, re-verify that the staff user's MFA credential
+      // is still ACTIVE before preserving MFA assurance across rotation.
+      let mfaAssurance: { mfaVerified: true; mfaVerifiedAt: Date } | undefined;
+      if (Boolean(lockedToken.mfa_verified)) {
+        const [mfaRows] = await conn.query<any[]>(
+          `SELECT status FROM staff_mfa_credentials WHERE user_id = ? LIMIT 1`,
+          [stored.user_id],
+        );
+        const mfaCred = mfaRows?.[0];
+        if (!mfaCred || mfaCred.status !== 'ACTIVE') {
+          await conn.execute(
+            `UPDATE refresh_tokens SET revoked_at = NOW() WHERE family_id = ? AND revoked_at IS NULL`,
+            [stored.family_id],
+          );
+          await this.audit.record({
+            action: 'staff_mfa.refresh_denied_inactive',
+            objectType: 'user',
+            objectId: stored.user_id,
+            result: 'DENIED',
+            req,
+          });
+          throw new UnauthorizedException('Multi-factor authentication verification required. Sign in again.');
+        }
+        mfaAssurance = {
+          mfaVerified: true,
+          mfaVerifiedAt: lockedToken.mfa_verified_at ? new Date(lockedToken.mfa_verified_at) : new Date(),
+        };
       }
 
       // Restricted partner portal: a refresh token never outlives the administrator grant.
@@ -311,7 +341,11 @@ export class AuthService {
 
       const user = await this.loadAuthUser(stored.user_id, conn);
       user.sessionVersion = Number(lockedUser.session_version ?? 1);
-      const tokens = await this.issueTokens(user, req, stored.family_id, conn);
+      if (mfaAssurance) {
+        user.mfaVerified = true;
+        user.mfaVerifiedAt = Math.floor(mfaAssurance.mfaVerifiedAt.getTime() / 1000);
+      }
+      const tokens = await this.issueTokens(user, req, stored.family_id, conn, mfaAssurance);
       await conn.execute(
         `UPDATE refresh_tokens SET revoked_at = NOW(), replaced_by =
            (SELECT id FROM (SELECT id FROM refresh_tokens WHERE token_hash = ?) t)
@@ -1413,7 +1447,13 @@ export class AuthService {
     return `${'*'.repeat(Math.max(4, clean.length - 4))}${clean.slice(-4)}`;
   }
 
-  private async issueTokens(user: AuthUser, req?: Request, familyId?: string, conn?: any): Promise<TokenPair> {
+  private async issueTokens(
+    user: AuthUser,
+    req?: Request,
+    familyId?: string,
+    conn?: any,
+    mfaAssurance?: { mfaVerified: true; mfaVerifiedAt: Date },
+  ): Promise<TokenPair> {
     const ttl = this.config.get<number>('auth.accessTtl')!;
     const payload: AccessTokenPayload = {
       sub: user.id,
@@ -1425,6 +1465,9 @@ export class AuthService {
       ev: Boolean(user.emailVerified),
       pv: Boolean(user.phoneVerified),
       sv: user.sessionVersion ?? 1,
+      ...(mfaAssurance?.mfaVerified
+        ? { mfa: true, mfaAt: Math.floor(mfaAssurance.mfaVerifiedAt.getTime() / 1000) }
+        : {}),
     };
     const accessToken = await this.jwt.signAsync(payload, {
       secret: this.config.get('auth.accessSecret'),
@@ -1440,11 +1483,19 @@ export class AuthService {
     const expiresAt = new Date(Date.now() + days * 86_400_000);
 
     if (conn) {
-      await conn.execute(
-        `INSERT INTO refresh_tokens (user_id, token_hash, family_id, user_agent, ip, expires_at)
-         VALUES (?, ?, ?, ?, ?, ?)`,
-        [user.id, tokenHash, resolvedFamilyId, userAgent, ip, expiresAt],
-      );
+      if (mfaAssurance?.mfaVerified) {
+        await conn.execute(
+          `INSERT INTO refresh_tokens (user_id, token_hash, family_id, user_agent, ip, expires_at, mfa_verified, mfa_verified_at)
+           VALUES (?, ?, ?, ?, ?, ?, 1, ?)`,
+          [user.id, tokenHash, resolvedFamilyId, userAgent, ip, expiresAt, mfaAssurance.mfaVerifiedAt],
+        );
+      } else {
+        await conn.execute(
+          `INSERT INTO refresh_tokens (user_id, token_hash, family_id, user_agent, ip, expires_at)
+           VALUES (?, ?, ?, ?, ?, ?)`,
+          [user.id, tokenHash, resolvedFamilyId, userAgent, ip, expiresAt],
+        );
+      }
     } else {
       await this.db.insert('refresh_tokens', {
         user_id: user.id,
@@ -1453,6 +1504,9 @@ export class AuthService {
         user_agent: userAgent,
         ip,
         expires_at: expiresAt,
+        ...(mfaAssurance?.mfaVerified
+          ? { mfa_verified: 1, mfa_verified_at: mfaAssurance.mfaVerifiedAt }
+          : {}),
       });
     }
 

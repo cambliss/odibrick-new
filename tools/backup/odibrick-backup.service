@@ -1,0 +1,16 @@
+[Unit]
+Description=Odibrick Coordinated Encrypted MySQL 8.4 + R2 Backup
+After=network-online.target docker.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=odibrick-backup
+Group=odibrick-backup
+EnvironmentFile=/etc/odibrick/backup.env
+WorkingDirectory=/opt/odibrick
+ExecStart=/usr/bin/node /opt/odibrick/tools/backup/backup-coordinated.mjs
+UMask=0077
+TimeoutStartSec=7200
+NoNewPrivileges=true
+PrivateTmp=true

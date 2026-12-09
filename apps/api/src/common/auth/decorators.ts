@@ -38,6 +38,20 @@ export type PartnerPortalAccessKind = 'PUBLIC' | 'SESSION';
 export const PartnerPortalPublic = () => SetMetadata(PARTNER_PORTAL_KEY, 'PUBLIC' as PartnerPortalAccessKind);
 export const PartnerPortalSession = () => SetMetadata(PARTNER_PORTAL_KEY, 'SESSION' as PartnerPortalAccessKind);
 
+/**
+ * Narrowly scoped marker for dedicated Partner Operations staff endpoints (`/api/ops/*`).
+ * Permitted ONLY when PARTNER_OPS_STAFF_SURFACE_ENABLED=true and independently enforced by StaffMfaGuard.
+ */
+export const PARTNER_OPS_SURFACE_KEY = 'partnerOpsSurface';
+export const PartnerOpsSurface = () => SetMetadata(PARTNER_OPS_SURFACE_KEY, true);
+
+/**
+ * Narrowly scoped marker for private outbound-only KYC scan worker endpoints (`/api/ops/scan-worker/*`).
+ * Permitted ONLY when PARTNER_SCAN_WORKER_ENABLED=true and independently authenticated via worker credentials.
+ */
+export const PARTNER_WORKER_SURFACE_KEY = 'partnerWorkerSurface';
+export const PartnerWorkerSurface = () => SetMetadata(PARTNER_WORKER_SURFACE_KEY, true);
+
 export const Roles = (...roles: RoleCode[]) => SetMetadata(ROLES_KEY, roles);
 
 export const RequirePermissions = (...permissions: string[]) =>

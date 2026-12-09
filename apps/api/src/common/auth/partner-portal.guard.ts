@@ -9,7 +9,12 @@ import {
 import { ConfigService } from '@nestjs/config';
 import { Reflector } from '@nestjs/core';
 import { Request } from 'express';
-import { PARTNER_PORTAL_KEY, PartnerPortalAccessKind } from './decorators';
+import {
+  PARTNER_OPS_SURFACE_KEY,
+  PARTNER_PORTAL_KEY,
+  PARTNER_WORKER_SURFACE_KEY,
+  PartnerPortalAccessKind,
+} from './decorators';
 import { AuthUser, RoleCode } from './auth.types';
 import {
   PARTNER_PORTAL_PERMISSIONS,
@@ -42,8 +47,54 @@ export class PartnerPortalGuard implements CanActivate {
     @Optional() private readonly config?: ConfigService,
   ) {}
 
+  private isFlagTrue(configKey: string): boolean {
+    const raw = (this.config?.get<string>(configKey) ?? '').trim().toLowerCase();
+    return raw === 'true' || raw === '1';
+  }
+
   async canActivate(context: ExecutionContext): Promise<boolean> {
-    if (!this.partnerAuth || !this.partnerAuth.isPartnerOnboardingMode()) return true;
+    const mode = (this.config?.get<string>('app.accessMode') ?? '').trim().toUpperCase();
+    const isPartnerOnboarding = Boolean(this.partnerAuth && this.partnerAuth.isPartnerOnboardingMode());
+    const isPartnerOps = mode === 'PARTNER_OPS';
+
+    if (!isPartnerOnboarding && !isPartnerOps) return true;
+
+    const isOpsSurface = Boolean(
+      this.reflector.getAllAndOverride<boolean>(PARTNER_OPS_SURFACE_KEY, [
+        context.getHandler(),
+        context.getClass(),
+      ]),
+    );
+    const isWorkerSurface = Boolean(
+      this.reflector.getAllAndOverride<boolean>(PARTNER_WORKER_SURFACE_KEY, [
+        context.getHandler(),
+        context.getClass(),
+      ]),
+    );
+
+    if (isOpsSurface) {
+      if (!this.isFlagTrue('partnerOnboarding.opsStaffSurfaceEnabled')) {
+        throw new ForbiddenException('Partner Operations staff surface is not enabled.');
+      }
+      return true; // Independently enforced by StaffMfaGuard / StaffMfaController (MFA, CSRF, odb_ops_at)
+    }
+
+    if (isWorkerSurface) {
+      if (!this.isFlagTrue('partnerOnboarding.scanWorkerEnabled')) {
+        throw new ForbiddenException('KYC scanning worker surface is not enabled.');
+      }
+      return true; // Independently authenticated by ScanWorkerService (dedicated worker credentials + lease)
+    }
+
+    if (isPartnerOps) {
+      // Dedicated PARTNER_OPS mode: deny ALL non-ops routes except /api/health
+      const req = context.switchToHttp().getRequest<Request>();
+      const reqPath = String((req as any).path ?? (req as any).originalUrl ?? '').toLowerCase();
+      if (reqPath === '/api/health' || reqPath === '/health') {
+        return true;
+      }
+      throw new ForbiddenException('This endpoint is not available in PARTNER_OPS mode.');
+    }
 
     // Handler-level metadata only: never inherit access from the controller class.
     const kind = this.reflector.get<PartnerPortalAccessKind | undefined>(
@@ -60,7 +111,7 @@ export class PartnerPortalGuard implements CanActivate {
     if (kind === 'PUBLIC') return true;
 
     const user = (req as any).user as AuthUser | undefined;
-    if (!user) throw new UnauthorizedException('Sign in to continue.');
+    if (!user || !this.partnerAuth) throw new UnauthorizedException('Sign in to continue.');
 
     const eligibility = await this.partnerAuth.evaluatePortalEligibility(user.id, {
       sessionVersion: user.sessionVersion,

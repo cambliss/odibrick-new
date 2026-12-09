@@ -9,11 +9,14 @@ import {
   Query,
   Req,
   Res,
+  UseGuards,
 } from '@nestjs/common';
 import { Request, Response } from 'express';
-import { CurrentUser, RequirePermissions, Roles } from '../../common/auth/decorators';
+import { CurrentUser, PartnerOpsSurface, RequirePermissions, Roles } from '../../common/auth/decorators';
 import { AuthUser } from '../../common/auth/auth.types';
 import { PartnerOpsReviewService } from './partner-ops-review.service';
+import { ScanWorkerService } from './scan-worker.service';
+import { StaffMfaGuard } from './staff-mfa.guard';
 
 /**
  * Separate internal Partner Operations staff API surface (`/api/ops/partner-applications/*`).
@@ -22,8 +25,20 @@ import { PartnerOpsReviewService } from './partner-ops-review.service';
  * - Enabled ONLY when PARTNER_OPS_STAFF_SURFACE_ENABLED=true on a dedicated internal staff host.
  */
 @Controller('ops/partner-applications')
+@PartnerOpsSurface()
+@UseGuards(StaffMfaGuard)
 export class PartnerOpsController {
-  constructor(private readonly ops: PartnerOpsReviewService) {}
+  constructor(
+    private readonly ops: PartnerOpsReviewService,
+    private readonly scanWorker: ScanWorkerService,
+  ) {}
+
+  @Get('scanner/status')
+  @Roles('KYC_TEAM', 'ADMIN', 'SUPER_ADMIN')
+  @RequirePermissions('kyc.read')
+  scannerStatus() {
+    return this.scanWorker.getScannerOperationsSummary();
+  }
 
   @Get()
   @Roles('KYC_TEAM', 'ADMIN', 'SUPER_ADMIN')
@@ -76,10 +91,24 @@ export class PartnerOpsController {
       req.ip,
     );
     res.setHeader('Content-Type', mime);
-    res.setHeader('Content-Disposition', `inline; filename="${filename.replace(/"/g, '')}"`);
+    // Safe download + sandbox CSP: never render untrusted active PDFs inline inside privileged staff origin
+    res.setHeader('Content-Disposition', `attachment; filename="${filename.replace(/["\r\n]/g, '')}"`);
     res.setHeader('Cache-Control', 'private, no-store');
     res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('Content-Security-Policy', 'sandbox');
     res.send(buffer);
+  }
+
+  @Post(':id/documents/:docPublicId/rescan')
+  @Roles('KYC_TEAM', 'ADMIN', 'SUPER_ADMIN')
+  @RequirePermissions('document.verify')
+  rescanDocument(
+    @Param('id', ParseIntPipe) id: number,
+    @Param('docPublicId') docPublicId: string,
+    @CurrentUser() actor: AuthUser,
+    @Req() req: Request,
+  ) {
+    return this.ops.rescanDocument(id, docPublicId, actor, req.ip);
   }
 
   @Post(':id/start-review')

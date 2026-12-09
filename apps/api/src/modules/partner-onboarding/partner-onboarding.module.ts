@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { JwtModule } from '@nestjs/jwt';
 import { StorageModule } from '../storage/storage.module';
 import { KycModule } from '../kyc/kyc.module';
 import {
@@ -18,6 +19,13 @@ import {
 import { PartnerOnboardingController } from './partner-onboarding.controller';
 import { PartnerOpsController } from './partner-ops.controller';
 import { PartnerOpsReviewService } from './partner-ops-review.service';
+import { PartnerTransactionalEmailService } from './partner-transactional-email.service';
+import { ScanWorkerController } from './scan-worker.controller';
+import { ScanWorkerService } from './scan-worker.service';
+import { StaffMfaCryptoService } from './staff-mfa-crypto.service';
+import { StaffMfaGuard } from './staff-mfa.guard';
+import { StaffMfaService } from './staff-mfa.service';
+import { StaffMfaController } from './staff-mfa.controller';
 import {
   PARTNER_EMAIL_PROVIDER_TOKEN,
   PARTNER_MALWARE_SCANNER_TOKEN,
@@ -26,11 +34,16 @@ import {
 } from './partner-onboarding.service';
 
 @Module({
-  imports: [StorageModule, KycModule],
-  controllers: [PartnerOnboardingController, PartnerOpsController],
+  imports: [StorageModule, KycModule, JwtModule.register({})],
+  controllers: [PartnerOnboardingController, PartnerOpsController, StaffMfaController, ScanWorkerController],
   providers: [
     PartnerOnboardingService,
     PartnerOpsReviewService,
+    PartnerTransactionalEmailService,
+    ScanWorkerService,
+    StaffMfaCryptoService,
+    StaffMfaGuard,
+    StaffMfaService,
     {
       provide: PARTNER_EMAIL_PROVIDER_TOKEN,
       inject: [ConfigService],
@@ -45,6 +58,10 @@ import {
             senderName:
               config.get<string>('partnerOnboarding.brevoSenderName') ||
               'Odibrick Partner Onboarding',
+            apiBaseUrl:
+              config.get<string>('partnerOnboarding.brevoApiBaseUrl') || 'https://api.brevo.com',
+            timeoutMs: Number(config.get<number>('partnerOnboarding.brevoTimeoutMs') ?? 10_000),
+            maxRetries: Number(config.get<number>('partnerOnboarding.brevoMaxRetries') ?? 2),
           });
         }
         if (provider === 'mock' && nodeEnv !== 'production') {

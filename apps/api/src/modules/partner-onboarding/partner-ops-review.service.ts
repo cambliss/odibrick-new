@@ -6,6 +6,7 @@ import {
   Inject,
   Injectable,
   NotFoundException,
+  Optional,
   UnauthorizedException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
@@ -20,7 +21,12 @@ import {
   renderPartnerKycDecisionTemplate,
   renderPartnerMoreInfoRequiredTemplate,
 } from '../notifications/partner-email-templates';
-import { PARTNER_EMAIL_PROVIDER_TOKEN } from './partner-onboarding.service';
+import {
+  PARTNER_EMAIL_PROVIDER_TOKEN,
+  PARTNER_MALWARE_SCANNER_TOKEN,
+} from './partner-onboarding.service';
+import { MalwareScanner } from './partner-document-scanner';
+import { PartnerTransactionalEmailService } from './partner-transactional-email.service';
 
 const STRONG_PASSWORD_RE = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^A-Za-z0-9]).{12,128}$/;
 
@@ -31,6 +37,8 @@ export class PartnerOpsReviewService {
     private readonly config: ConfigService,
     private readonly storage: StorageService,
     @Inject(PARTNER_EMAIL_PROVIDER_TOKEN) private readonly emailProvider: EmailProvider,
+    @Optional() private readonly transactionalEmail?: PartnerTransactionalEmailService,
+    @Optional() @Inject(PARTNER_MALWARE_SCANNER_TOKEN) private readonly malwareScanner?: MalwareScanner,
   ) {}
 
   isOpsStaffSurfaceEnabled(): boolean {
@@ -182,8 +190,9 @@ export class PartnerOpsReviewService {
 
     const docs = await this.db.query<any>(
       `SELECT id, public_id, doc_slot, status, original_filename, detected_mime, size_bytes,
-              sha256, malware_scan_status, malware_scan_detail, review_status, review_comment,
-              reviewed_by, reviewed_at, scanned_at, attached_at
+              sha256, scanned_sha256, malware_scan_status, malware_scan_detail,
+              scan_engine_version, scan_attempts, last_scan_error,
+              review_status, review_comment, reviewed_by, reviewed_at, scanned_at, attached_at
          FROM partner_application_documents
         WHERE application_id = ? AND status NOT IN ('REPLACED','DELETED')
         ORDER BY id ASC`,
@@ -195,6 +204,26 @@ export class PartnerOpsReviewService {
          FROM partner_application_revisions
         WHERE application_id = ?
         ORDER BY revision_no DESC`,
+      [applicationId],
+    );
+
+    const notifications = await this.db.query<any>(
+      `SELECT id, template_code, channel, priority, status, provider_status, provider,
+              provider_message_id, http_status, attempts, max_attempts, last_error,
+              next_retry_at, sent_at, created_at, updated_at
+         FROM partner_notification_deliveries
+        WHERE application_id = ?
+        ORDER BY id DESC
+        LIMIT 30`,
+      [applicationId],
+    );
+
+    const latestInvite = await this.db.one<any>(
+      `SELECT id, expires_at, used_at, revoked_at, created_at
+         FROM partner_activation_tokens
+        WHERE application_id = ?
+        ORDER BY id DESC
+        LIMIT 1`,
       [applicationId],
     );
 
@@ -272,12 +301,48 @@ export class PartnerOpsReviewService {
         sizeBytes: Number(d.size_bytes),
         scanStatus: d.malware_scan_status,
         scanDetail: d.malware_scan_detail,
-        canDownload: d.malware_scan_status === 'CLEAN',
+        scanEngineVersion: d.scan_engine_version ?? null,
+        scanAttempts: Number(d.scan_attempts ?? 0),
+        lastScanError: d.last_scan_error ?? null,
+        scannedAt: d.scanned_at ?? null,
+        canDownload: d.malware_scan_status === 'CLEAN' && (!d.scanned_sha256 || d.scanned_sha256 === d.sha256),
+        canRescan: ['PENDING', 'QUARANTINED', 'SCAN_FAILED'].includes(d.malware_scan_status),
         reviewStatus: d.review_status,
         reviewComment: d.review_comment,
         reviewedAt: d.reviewed_at,
       })),
       revisions,
+      notifications: (notifications ?? []).map((n: any) => ({
+        id: Number(n.id),
+        templateCode: n.template_code,
+        channel: n.channel,
+        priority: n.priority ?? 'STANDARD',
+        status: n.status,
+        providerStatus: n.provider_status ?? (n.status === 'SENT' ? 'ACCEPTED' : 'FAILED'),
+        provider: n.provider,
+        providerMessageId: n.provider_message_id ?? null,
+        httpStatus: n.http_status ? Number(n.http_status) : null,
+        attempts: Number(n.attempts ?? 0),
+        maxAttempts: Number(n.max_attempts ?? 1),
+        lastError: n.last_error ?? null,
+        nextRetryAt: n.next_retry_at ?? null,
+        sentAt: n.sent_at ?? null,
+        createdAt: n.created_at,
+        updatedAt: n.updated_at,
+      })),
+      activationInvitation: latestInvite
+        ? {
+            expiresAt: latestInvite.expires_at,
+            usedAt: latestInvite.used_at ?? null,
+            revokedAt: latestInvite.revoked_at ?? null,
+            issuedAt: latestInvite.created_at,
+            isExpired:
+              !latestInvite.used_at &&
+              !latestInvite.revoked_at &&
+              new Date(latestInvite.expires_at).getTime() <= Date.now(),
+            canResend: app.status === 'PROVISIONED',
+          }
+        : null,
       submittedAt: app.submitted_at,
       updatedAt: app.updated_at,
     };
@@ -335,6 +400,137 @@ export class PartnerOpsReviewService {
       buffer,
       mime: doc.detected_mime,
       filename: doc.original_filename,
+    };
+  }
+
+  /**
+   * Authorized staff rescan for QUARANTINED / PENDING / SCAN_FAILED documents.
+   * - Re-reads private storage object and verifies SHA-256 integrity before scanning.
+   * - Runs live MalwareScanner (ClamAV zINSTREAM); never bypasses quarantine on failure.
+   * - Guarded against concurrent document replacement via FOR UPDATE + sha256 re-check.
+   * - NEVER auto-approves manual KYC review_status when CLEAN.
+   */
+  async rescanDocument(
+    applicationId: number,
+    docPublicId: string,
+    actor: AuthUser,
+    ip?: string,
+  ) {
+    this.assertOpsSurfaceEnabled();
+    if (!this.malwareScanner) {
+      throw new ConflictException('Antivirus scanner service is not available.');
+    }
+
+    const doc = await this.db.one<any>(
+      `SELECT id, application_id, storage_key, detected_mime, sha256, malware_scan_status, status
+         FROM partner_application_documents
+        WHERE public_id = ? AND application_id = ? AND status NOT IN ('REPLACED','DELETED')
+        LIMIT 1`,
+      [docPublicId, applicationId],
+    );
+    if (!doc) throw new NotFoundException('Supporting document not found.');
+    if (doc.malware_scan_status === 'INFECTED') {
+      throw new ForbiddenException('Infected documents cannot be cleared via rescan; request a replacement.');
+    }
+
+    let buffer: Buffer;
+    try {
+      buffer = await this.storage.readRaw(doc.storage_key);
+    } catch {
+      await this.db.execute(
+        `UPDATE partner_application_documents
+            SET malware_scan_status = 'SCAN_FAILED',
+                scan_attempts = scan_attempts + 1,
+                last_scan_error = 'Stored document object is missing or unreadable.'
+          WHERE id = ?`,
+        [doc.id],
+      );
+      throw new ConflictException('Stored document object is missing or unreadable.');
+    }
+
+    const actualSha = crypto.createHash('sha256').update(buffer).digest('hex');
+    if (actualSha !== doc.sha256) {
+      await this.db.execute(
+        `UPDATE partner_application_documents
+            SET malware_scan_status = 'SCAN_FAILED',
+                scan_attempts = scan_attempts + 1,
+                last_scan_error = 'SHA-256 content integrity mismatch.'
+          WHERE id = ?`,
+        [doc.id],
+      );
+      await this.db.execute(
+        `INSERT INTO partner_application_document_access_logs (document_id, application_id, actor_user_id, actor_role, action, ip_hash)
+         VALUES (?, ?, ?, ?, 'CHECKSUM_MISMATCH', ?)`,
+        [doc.id, applicationId, actor.id, actor.roles?.[0] ?? 'KYC_TEAM', ip ? this.sha256(ip) : null],
+      );
+      throw new ConflictException('Document integrity verification failed (SHA-256 mismatch).');
+    }
+
+    await this.db.execute(
+      `UPDATE partner_application_documents SET malware_scan_status = 'SCANNING' WHERE id = ? AND sha256 = ?`,
+      [doc.id, doc.sha256],
+    );
+
+    const outcome = await this.malwareScanner.scan(buffer, doc.detected_mime);
+    const engineVersion = this.malwareScanner.getVersion
+      ? await this.malwareScanner.getVersion().catch(() => null)
+      : null;
+
+    await this.db.transaction(async (conn) => {
+      const [lockedRows]: any = await conn.query(
+        `SELECT id, status, sha256 FROM partner_application_documents WHERE id = ? FOR UPDATE`,
+        [doc.id],
+      );
+      const locked = lockedRows?.[0];
+      if (!locked || locked.status === 'REPLACED' || locked.status === 'DELETED' || locked.sha256 !== actualSha) {
+        throw new ConflictException('Document was replaced or modified during scanning.');
+      }
+
+      const nextStatus =
+        outcome.status === 'CLEAN'
+          ? 'CLEAN'
+          : outcome.status === 'INFECTED'
+            ? 'INFECTED'
+            : 'QUARANTINED';
+
+      await conn.execute(
+        `UPDATE partner_application_documents
+            SET malware_scan_status = ?,
+                malware_scan_detail = ?,
+                scanned_sha256 = ?,
+                scanned_at = NOW(),
+                scan_engine_version = COALESCE(?, scan_engine_version),
+                scan_attempts = scan_attempts + 1,
+                last_scan_error = ?
+          WHERE id = ?`,
+        [
+          nextStatus,
+          outcome.detail.slice(0, 250),
+          nextStatus === 'CLEAN' ? actualSha : null,
+          engineVersion,
+          nextStatus === 'CLEAN' ? null : outcome.detail.slice(0, 250),
+          doc.id,
+        ],
+      );
+
+      await conn.execute(
+        `INSERT INTO audit_logs (actor_id, actor_role, action, object_type, object_id, result, metadata)
+         VALUES (?, ?, 'partner_application.document_rescanned', 'partner_application_document', ?, 'SUCCESS', ?)`,
+        [
+          actor.id,
+          actor.roles?.[0] ?? 'KYC_TEAM',
+          doc.id,
+          JSON.stringify({ applicationId, scanStatus: nextStatus, engineVersion }),
+        ],
+      );
+    });
+
+    return {
+      publicId: docPublicId,
+      scanStatus: outcome.status,
+      detail: outcome.detail,
+      engineVersion,
+      scannedSha256: outcome.status === 'CLEAN' ? actualSha : null,
     };
   }
 
@@ -461,11 +657,11 @@ export class PartnerOpsReviewService {
 
     const rawCorrectionToken = crypto.randomBytes(32).toString('base64url');
     const tokenHash = this.sha256(rawCorrectionToken);
-    let appInfo: { referenceCode: string; email: string; fullName: string } | null = null;
+    let appInfo: { referenceCode: string; email: string; emailHmac: string; fullName: string; revisionNo: number } | null = null;
 
     await this.db.transaction(async (conn) => {
       const [rows]: any = await conn.query(
-        'SELECT id, reference_code, email, full_name, status, current_revision_no FROM partner_applications WHERE id = ? FOR UPDATE',
+        'SELECT id, reference_code, email, email_hmac, full_name, status, current_revision_no FROM partner_applications WHERE id = ? FOR UPDATE',
         [applicationId],
       );
       if (!rows?.length) throw new NotFoundException('Application not found.');
@@ -502,22 +698,46 @@ export class PartnerOpsReviewService {
          VALUES (?, ?, 'partner_application.more_info_requested', 'partner_application', ?, 'SUCCESS', ?)`,
         [actor.id, actor.roles?.[0] ?? 'KYC_TEAM', applicationId, JSON.stringify({ reason })],
       );
-      appInfo = { referenceCode: app.reference_code, email: app.email, fullName: app.full_name };
+      appInfo = {
+        referenceCode: app.reference_code,
+        email: app.email,
+        emailHmac: app.email_hmac ?? this.sha256(app.email),
+        fullName: app.full_name,
+        revisionNo: nextRev,
+      };
     });
 
     if (appInfo) {
+      const info = appInfo as { referenceCode: string; email: string; emailHmac: string; fullName: string; revisionNo: number };
+      const correctionUrl = `${this.getCanonicalWebUrl()}/partners/apply/correction#token=${rawCorrectionToken}`;
       const rendered = renderPartnerMoreInfoRequiredTemplate({
-        applicantName: (appInfo as any).fullName,
-        referenceCode: (appInfo as any).referenceCode,
+        applicantName: info.fullName,
+        referenceCode: info.referenceCode,
         summary: reason,
+        correctionUrl,
+        expiresHours: 72,
+        canonicalWebUrl: this.getCanonicalWebUrl(),
       });
-      await this.emailProvider.send({
-        to: (appInfo as any).email,
-        subject: rendered.subject,
-        htmlContent: rendered.htmlContent,
-        textContent: rendered.textContent,
-        templateCode: rendered.templateCode,
-      });
+      if (this.transactionalEmail) {
+        await this.transactionalEmail.dispatchTrackedEmail({
+          applicationId,
+          idempotencyKey: `more_info:${applicationId}:rev:${info.revisionNo}`,
+          priority: 'ESSENTIAL',
+          recipientEmail: info.email,
+          recipientHmac: info.emailHmac,
+          rendered,
+          tags: ['partner-onboarding', 'more-info'],
+          allowScheduledRetry: false,
+        });
+      } else {
+        await this.emailProvider.send({
+          to: info.email,
+          subject: rendered.subject,
+          htmlContent: rendered.htmlContent,
+          textContent: rendered.textContent,
+          templateCode: rendered.templateCode,
+        });
+      }
     }
 
     return { status: 'MORE_INFO_REQUIRED', correctionTokenIssued: true };
@@ -587,7 +807,7 @@ export class PartnerOpsReviewService {
     actor: AuthUser,
   ) {
     this.assertOpsSurfaceEnabled();
-    let appInfo: { referenceCode: string; email: string; fullName: string } | null = null;
+    let appInfo: { referenceCode: string; email: string; emailHmac: string; fullName: string; revisionNo: number } | null = null;
 
     await this.db.transaction(async (conn) => {
       const [rows]: any = await conn.query(
@@ -660,22 +880,44 @@ export class PartnerOpsReviewService {
          VALUES (?, ?, 'partner_application.kyc_approved', 'partner_application', ?, 'SUCCESS', ?)`,
         [actor.id, actor.roles?.[0] ?? 'KYC_TEAM', applicationId, JSON.stringify({ approvedRevisionNo: nextRev })],
       );
-      appInfo = { referenceCode: app.reference_code, email: app.email, fullName: app.full_name };
+      appInfo = {
+        referenceCode: app.reference_code,
+        email: app.email,
+        emailHmac: app.email_hmac ?? this.sha256(app.email),
+        fullName: app.full_name,
+        revisionNo: nextRev,
+      };
     });
 
     if (appInfo) {
+      const info = appInfo as { referenceCode: string; email: string; emailHmac: string; fullName: string; revisionNo: number };
       const rendered = renderPartnerKycDecisionTemplate({
-        applicantName: (appInfo as any).fullName,
-        referenceCode: (appInfo as any).referenceCode,
+        applicantName: info.fullName,
+        referenceCode: info.referenceCode,
         decision: 'APPROVED',
+        canonicalWebUrl: this.getCanonicalWebUrl(),
       });
-      await this.emailProvider.send({
-        to: (appInfo as any).email,
-        subject: rendered.subject,
-        htmlContent: rendered.htmlContent,
-        textContent: rendered.textContent,
-        templateCode: rendered.templateCode,
-      });
+      if (this.transactionalEmail) {
+        await this.transactionalEmail.dispatchTrackedEmail({
+          applicationId,
+          idempotencyKey: `kyc_approved:${applicationId}:rev:${info.revisionNo}`,
+          priority: 'ESSENTIAL',
+          recipientEmail: info.email,
+          recipientHmac: info.emailHmac,
+          rendered,
+          tags: ['partner-onboarding', 'kyc-approved'],
+          allowScheduledRetry: true,
+          safeRetrySummary: { applicantName: info.fullName, referenceCode: info.referenceCode, decision: 'APPROVED' },
+        });
+      } else {
+        await this.emailProvider.send({
+          to: info.email,
+          subject: rendered.subject,
+          htmlContent: rendered.htmlContent,
+          textContent: rendered.textContent,
+          templateCode: rendered.templateCode,
+        });
+      }
     }
 
     return { status: 'KYC_APPROVED' };
@@ -685,11 +927,11 @@ export class PartnerOpsReviewService {
     this.assertOpsSurfaceEnabled();
     const reason = (input.reason ?? '').trim();
     if (reason.length < 5) throw new BadRequestException('A rejection reason is required.');
-    let appInfo: { referenceCode: string; email: string; fullName: string } | null = null;
+    let appInfo: { referenceCode: string; email: string; emailHmac: string; fullName: string; revisionNo: number } | null = null;
 
     await this.db.transaction(async (conn) => {
       const [rows]: any = await conn.query(
-        'SELECT id, reference_code, email, full_name, status, current_revision_no FROM partner_applications WHERE id = ? FOR UPDATE',
+        'SELECT id, reference_code, email, email_hmac, full_name, status, current_revision_no FROM partner_applications WHERE id = ? FOR UPDATE',
         [applicationId],
       );
       if (!rows?.length) throw new NotFoundException('Application not found.');
@@ -719,23 +961,45 @@ export class PartnerOpsReviewService {
          VALUES (?, ?, 'partner_application.kyc_rejected', 'partner_application', ?, 'SUCCESS', ?)`,
         [actor.id, actor.roles?.[0] ?? 'KYC_TEAM', applicationId, JSON.stringify({ reason })],
       );
-      appInfo = { referenceCode: app.reference_code, email: app.email, fullName: app.full_name };
+      appInfo = {
+        referenceCode: app.reference_code,
+        email: app.email,
+        emailHmac: app.email_hmac ?? this.sha256(app.email),
+        fullName: app.full_name,
+        revisionNo: nextRev,
+      };
     });
 
     if (appInfo) {
+      const info = appInfo as { referenceCode: string; email: string; emailHmac: string; fullName: string; revisionNo: number };
       const rendered = renderPartnerKycDecisionTemplate({
-        applicantName: (appInfo as any).fullName,
-        referenceCode: (appInfo as any).referenceCode,
+        applicantName: info.fullName,
+        referenceCode: info.referenceCode,
         decision: 'REJECTED',
         reason,
+        canonicalWebUrl: this.getCanonicalWebUrl(),
       });
-      await this.emailProvider.send({
-        to: (appInfo as any).email,
-        subject: rendered.subject,
-        htmlContent: rendered.htmlContent,
-        textContent: rendered.textContent,
-        templateCode: rendered.templateCode,
-      });
+      if (this.transactionalEmail) {
+        await this.transactionalEmail.dispatchTrackedEmail({
+          applicationId,
+          idempotencyKey: `kyc_rejected:${applicationId}:rev:${info.revisionNo}`,
+          priority: 'ESSENTIAL',
+          recipientEmail: info.email,
+          recipientHmac: info.emailHmac,
+          rendered,
+          tags: ['partner-onboarding', 'kyc-rejected'],
+          allowScheduledRetry: true,
+          safeRetrySummary: { applicantName: info.fullName, referenceCode: info.referenceCode, decision: 'REJECTED', reason },
+        });
+      } else {
+        await this.emailProvider.send({
+          to: info.email,
+          subject: rendered.subject,
+          htmlContent: rendered.htmlContent,
+          textContent: rendered.textContent,
+          templateCode: rendered.templateCode,
+        });
+      }
     }
 
     return { status: 'KYC_REJECTED' };
@@ -903,37 +1167,57 @@ export class PartnerOpsReviewService {
       activationUrl,
       expiresHours: ttlHours,
       isResend: false,
-    });
-    const delivery = await this.emailProvider.send({
-      to: inviteCtx!.email,
-      subject: rendered.subject,
-      htmlContent: rendered.htmlContent,
-      textContent: rendered.textContent,
-      templateCode: rendered.templateCode,
-      tags: ['partner-onboarding', 'activation-invite'],
+      canonicalWebUrl: this.getCanonicalWebUrl(),
     });
 
-    await this.db.execute(
-      `INSERT INTO partner_notification_deliveries
-         (application_id, template_code, channel, recipient_hmac, status, provider, provider_message_id, attempts, last_error, next_retry_at, sent_at)
-       VALUES (?, ?, 'EMAIL', ?, ?, ?, ?, 1, ?, ?, ?)`,
-      [
+    let invitationSent = false;
+    let providerStatus = 'FAILED';
+    if (this.transactionalEmail) {
+      const outcome = await this.transactionalEmail.dispatchTrackedEmail({
         applicationId,
-        rendered.templateCode,
-        inviteCtx!.emailHmac,
-        delivery.status === 'SENT' ? 'SENT' : 'RETRY_SCHEDULED',
-        delivery.provider,
-        delivery.messageId ?? null,
-        delivery.error ?? null,
-        delivery.status === 'SENT' ? null : new Date(Date.now() + 15 * 60 * 1000),
-        delivery.status === 'SENT' ? new Date() : null,
-      ],
-    );
+        idempotencyKey: `activation_invite:${applicationId}:${tokenHash.slice(0, 16)}`,
+        priority: 'ESSENTIAL',
+        recipientEmail: inviteCtx!.email,
+        recipientHmac: inviteCtx!.emailHmac,
+        rendered,
+        tags: ['partner-onboarding', 'activation-invite'],
+        allowScheduledRetry: false,
+      });
+      invitationSent = outcome.accepted;
+      providerStatus = outcome.providerStatus;
+    } else {
+      const delivery = await this.emailProvider.send({
+        to: inviteCtx!.email,
+        subject: rendered.subject,
+        htmlContent: rendered.htmlContent,
+        textContent: rendered.textContent,
+        templateCode: rendered.templateCode,
+        tags: ['partner-onboarding', 'activation-invite'],
+      });
+      invitationSent = delivery.status === 'SENT';
+      providerStatus = delivery.providerStatus ?? (invitationSent ? 'ACCEPTED' : 'FAILED');
+      await this.db.execute(
+        `INSERT INTO partner_notification_deliveries
+           (application_id, template_code, channel, recipient_hmac, status, provider, provider_message_id, attempts, last_error, next_retry_at, sent_at)
+         VALUES (?, ?, 'EMAIL', ?, ?, ?, ?, 1, ?, NULL, ?)`,
+        [
+          applicationId,
+          rendered.templateCode,
+          inviteCtx!.emailHmac,
+          invitationSent ? 'SENT' : 'FAILED',
+          delivery.provider,
+          delivery.messageId ?? null,
+          delivery.error ?? null,
+          invitationSent ? new Date() : null,
+        ],
+      );
+    }
 
     return {
       status: 'PROVISIONED',
       provisionedUserId: inviteCtx!.userId,
-      invitationSent: delivery.status === 'SENT',
+      invitationSent,
+      providerStatus,
     };
   }
 
@@ -981,7 +1265,28 @@ export class PartnerOpsReviewService {
       activationUrl,
       expiresHours: ttlHours,
       isResend: true,
+      canonicalWebUrl: this.getCanonicalWebUrl(),
     });
+
+    if (this.transactionalEmail) {
+      await this.transactionalEmail.markSupersededActivationDeliveries(applicationId);
+      const outcome = await this.transactionalEmail.dispatchTrackedEmail({
+        applicationId,
+        idempotencyKey: `activation_resend:${applicationId}:${tokenHash.slice(0, 16)}`,
+        priority: 'ESSENTIAL',
+        recipientEmail: appCtx.email,
+        recipientHmac: appCtx.email_hmac ?? this.sha256(appCtx.email),
+        rendered,
+        tags: ['partner-onboarding', 'activation-resend'],
+        allowScheduledRetry: false,
+      });
+      return {
+        resent: true,
+        invitationSent: outcome.accepted,
+        providerStatus: outcome.providerStatus,
+      };
+    }
+
     const delivery = await this.emailProvider.send({
       to: appCtx.email,
       subject: rendered.subject,
@@ -990,7 +1295,11 @@ export class PartnerOpsReviewService {
       templateCode: rendered.templateCode,
     });
 
-    return { resent: true, invitationSent: delivery.status === 'SENT' };
+    return {
+      resent: true,
+      invitationSent: delivery.status === 'SENT',
+      providerStatus: delivery.providerStatus ?? (delivery.status === 'SENT' ? 'ACCEPTED' : 'FAILED'),
+    };
   }
 
   async inspectActivationToken(rawToken: string) {

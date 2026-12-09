@@ -59,6 +59,7 @@ export class DatabaseService implements OnModuleInit, OnModuleDestroy {
     try {
       const conn = await this.pool.getConnection();
       await conn.ping();
+      await this.verifyDrRestoreSentinel(conn, db.database);
       conn.release();
       this.logger.log(`Connected to MySQL ${db.host}:${db.port}/${db.database}`);
 
@@ -83,6 +84,35 @@ export class DatabaseService implements OnModuleInit, OnModuleDestroy {
       return configured === 'true';
     }
     return process.env.AUTO_RUN_MIGRATIONS === 'true';
+  }
+
+  /**
+   * Fail-closed startup guard: if a DR restore sentinel table exists and its status is not
+   * RECONCILED_COMPLETE, refuse to boot the API so an interrupted restore can never serve traffic.
+   */
+  private async verifyDrRestoreSentinel(conn: any, databaseName: string): Promise<void> {
+    if (!conn || typeof conn.query !== 'function' || !databaseName) return;
+    try {
+      const [tables]: any = await conn.query(
+        `SELECT TABLE_NAME FROM information_schema.TABLES
+          WHERE TABLE_SCHEMA = ? AND TABLE_NAME = '_dr_restore_sentinel'`,
+        [databaseName],
+      );
+      if (!tables?.length) return;
+      const [rows]: any = await conn.query(
+        `SELECT status, backup_set_id FROM _dr_restore_sentinel WHERE id = 1`,
+      );
+      const status = rows?.[0]?.status;
+      if (status !== 'RECONCILED_COMPLETE') {
+        throw new Error(
+          `FATAL: Database "${databaseName}" has incomplete DR restore sentinel status="${status ?? 'MISSING'}" (backupSetId=${rows?.[0]?.backup_set_id ?? 'unknown'}). Complete DR reconciliation before starting API.`,
+        );
+      }
+    } catch (err: any) {
+      if (err?.message?.startsWith('FATAL: Database')) {
+        throw err;
+      }
+    }
   }
 
   private resolveMigrationsDir(): string | null {

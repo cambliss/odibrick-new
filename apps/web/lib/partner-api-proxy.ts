@@ -70,6 +70,26 @@ export function validateAndNormalizeProxySubpath(rawUrlOrPathname: string, segme
   return subpath;
 }
 
+export function isAllowedPartnerOpsApiRequest(method: string, rawSubpath: string): boolean {
+  const m = (method || '').toUpperCase();
+  if (!rawSubpath || AMBIGUOUS_ENCODING_RE.test(rawSubpath) || rawSubpath.includes('\\') || rawSubpath.includes('\0')) {
+    return false;
+  }
+  const clean = rawSubpath.replace(/^\/+|\/+$/g, '');
+  // Never allow browser proxy access to private scan-worker endpoints
+  if (clean === 'ops/scan-worker' || clean.startsWith('ops/scan-worker/')) {
+    return false;
+  }
+  if (clean === 'health' && m === 'GET') return true;
+  if (clean.startsWith('ops/auth/')) {
+    return ['GET', 'POST'].includes(m);
+  }
+  if (clean === 'ops/partner-applications' || clean.startsWith('ops/partner-applications/')) {
+    return ['GET', 'POST', 'PATCH'].includes(m);
+  }
+  return false;
+}
+
 export function isAllowedPartnerApiRequest(
   method: string,
   rawSubpath: string,
