@@ -13,8 +13,8 @@ interface PartnerOnboardingNavProps {
 
 export function PartnerOnboardingNav({
   active,
-  applyHref = '/agent/apply',
-  applyLabel = 'Apply as Agent',
+  applyHref = '/#choose-track',
+  applyLabel = 'Apply Now',
 }: PartnerOnboardingNavProps) {
   const [menuOpen, setMenuOpen] = useState(false);
 

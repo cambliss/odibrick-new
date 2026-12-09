@@ -265,7 +265,8 @@ test('Phase 9A: landing pages and KYC wizard contain no prohibited claims and di
   assert.match(landing, /Apply as Agent/);
   assert.match(landing, /Apply as Builder/);
   assert.match(wizard, /Submit Partner Application/);
-  assert.match(wizard, /Firebase Phone Auth/);
-  assert.match(wizard, /Brevo Transactional Email/);
+  // Technical provider badges removed from ordinary applicant OTP UI while preserving consent disclosure
+  assert.doesNotMatch(wizard, /providerBadge=/);
+  assert.match(wizard, /Google Firebase Phone/);
   assert.match(wizard, /\/api\/partner-onboarding\/applications\/submit/);
 });
