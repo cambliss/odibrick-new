@@ -12,7 +12,7 @@ import { PartnerOnboardingNav } from './partner-onboarding-nav';
 import { PartnerOnboardingFooter } from './partner-onboarding-footer';
 
 export type WizardPartnerRole = 'AGENT' | 'BUILDER';
-export type OtpChannelState = 'unverified' | 'awaiting_code' | 'verified';
+export type OtpChannelState = 'unverified' | 'sending' | 'awaiting_code' | 'verifying' | 'verified';
 
 export interface UploadedDocRecord {
   publicId: string;
@@ -143,7 +143,7 @@ function createInitialState(initialRole: WizardPartnerRole): PartnerKycFormState
 interface OtpBoxProps {
   idPrefix: string;
   channelLabel: string;
-  providerBadge: string;
+  helperText: string;
   targetValue: string;
   targetValid: boolean;
   canSend: boolean;
@@ -159,10 +159,16 @@ interface OtpBoxProps {
   onResendClick: () => void;
 }
 
+function formatFileSize(bytes: number): string {
+  if (!Number.isFinite(bytes) || bytes <= 0) return '0 KB';
+  if (bytes < 1024 * 1024) return `${Math.max(1, Math.round(bytes / 1024))} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(2)} MiB`;
+}
+
 function ContactOtpPanel({
   idPrefix,
   channelLabel,
-  providerBadge,
+  helperText,
   targetValue,
   targetValid,
   canSend,
@@ -177,76 +183,114 @@ function ContactOtpPanel({
   onVerifyClick,
   onResendClick,
 }: OtpBoxProps) {
+  const isVerified = otpStatus === 'verified';
+  const isSending = otpStatus === 'sending';
+  const isVerifying = otpStatus === 'verifying';
+  const isAwaiting = otpStatus === 'awaiting_code' || isVerifying;
+
+  const badgeClass = isVerified
+    ? 'bg-[#D6F0E3] text-[#11574E]'
+    : isSending || isVerifying
+      ? 'bg-[#E1EEF7] text-[#2C5A78]'
+      : isAwaiting
+        ? 'bg-[#E1EEF7] text-[#2C5A78]'
+        : 'bg-[#F5EBD6] text-[#7A5413]';
+
+  const badgeLabel = isVerified
+    ? 'Verified'
+    : isSending
+      ? 'Sending code…'
+      : isVerifying
+        ? 'Verifying…'
+        : isAwaiting
+          ? 'Code sent — enter 6-digit OTP'
+          : 'Verification required';
+
   return (
-    <div className="rounded-xl border border-[#D4E0DA] bg-[#F7FAF8] p-4">
+    <div
+      className={`rounded-xl border p-4 transition-colors ${
+        isVerified
+          ? 'border-[#B8DEC9] bg-[#F2FAF5]'
+          : 'border-[#D4E0DA] bg-[#F7FAF8]'
+      }`}
+    >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <span className="text-[13px] font-semibold text-[#0E1F1A]">{channelLabel}</span>
-          <span className="ml-2 inline-block rounded-full bg-[#E3ECE7] px-2 py-0.5 text-[11px] font-medium text-[#133D31]">
-            {providerBadge}
-          </span>
+          <span className="mt-0.5 block text-[11.5px] text-[#5B6B63]">{helperText}</span>
         </div>
         <span
-          className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
-            otpStatus === 'verified'
-              ? 'bg-[#D6F0E3] text-[#11574E]'
-              : otpStatus === 'awaiting_code'
-                ? 'bg-[#E1EEF7] text-[#2C5A78]'
-                : 'bg-[#F5EBD6] text-[#7A5413]'
-          }`}
+          className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${badgeClass}`}
         >
-          {otpStatus === 'verified'
-            ? 'Verified'
-            : otpStatus === 'awaiting_code'
-              ? 'Code sent — enter OTP'
-              : 'Unverified'}
+          {badgeLabel}
         </span>
       </div>
 
-      <div className="mt-3 flex flex-wrap items-center gap-2">
-        <button
-          type="button"
-          onClick={onSendClick}
-          disabled={!canSend || busy || otpStatus === 'verified' || countdownSeconds > 0}
-          className="inline-flex min-h-[38px] items-center justify-center rounded-lg bg-[#133D31] px-3.5 text-[12.5px] font-semibold text-white transition-colors hover:bg-[#0B2A21] disabled:cursor-not-allowed disabled:opacity-45"
-        >
-          {busy ? 'Working…' : 'Send OTP'}
-        </button>
+      {isVerified ? (
+        <p className="mt-2.5 text-[12.5px] font-medium text-[#11574E]">
+          Verified contact: <strong>{targetValue.trim()}</strong>
+        </p>
+      ) : (
+        <div className="mt-3 flex flex-wrap items-center gap-2.5">
+          {!isAwaiting && (
+            <button
+              type="button"
+              onClick={onSendClick}
+              disabled={!canSend || busy || countdownSeconds > 0}
+              className="inline-flex min-h-[40px] items-center justify-center rounded-lg bg-[#133D31] px-4 text-[13px] font-semibold text-white transition-colors hover:bg-[#0B2A21] disabled:cursor-not-allowed disabled:opacity-45"
+            >
+              {isSending ? 'Sending…' : 'Send OTP'}
+            </button>
+          )}
 
-        <input
-          id={`${idPrefix}-otp-code`}
-          type="text"
-          inputMode="numeric"
-          maxLength={6}
-          value={codeInput}
-          onChange={(e) => onCodeChange(e.target.value.replace(/\D/g, '').slice(0, 6))}
-          placeholder="6-digit OTP"
-          aria-label={`${channelLabel} 6-digit code`}
-          disabled={otpStatus === 'verified'}
-          className="min-h-[38px] w-[132px] rounded-lg border border-[#C6D4CE] bg-white px-3 text-[13px] tracking-[0.15em] text-[#0E1F1A] disabled:bg-[#EFF3F1]"
-        />
+          {isAwaiting && (
+            <>
+              <input
+                id={`${idPrefix}-otp-code`}
+                type="text"
+                inputMode="numeric"
+                autoComplete="one-time-code"
+                pattern="[0-9]*"
+                maxLength={6}
+                value={codeInput}
+                onPaste={(e) => {
+                  const pasted = e.clipboardData.getData('text').replace(/\D/g, '').slice(0, 6);
+                  if (pasted) {
+                    e.preventDefault();
+                    onCodeChange(pasted);
+                  }
+                }}
+                onChange={(e) => onCodeChange(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                placeholder="Enter 6-digit OTP"
+                aria-label={`${channelLabel} 6-digit code`}
+                disabled={busy}
+                className="min-h-[40px] w-[156px] rounded-lg border border-[#C6D4CE] bg-white px-3 text-[13.5px] font-medium tracking-[0.16em] text-[#0E1F1A] focus:border-[#133D31] focus:outline-none focus:ring-2 focus:ring-[#133D31]/20 disabled:bg-[#EFF3F1]"
+              />
 
-        <button
-          type="button"
-          onClick={onVerifyClick}
-          disabled={busy || codeInput.length !== 6 || otpStatus === 'verified'}
-          className="inline-flex min-h-[38px] items-center justify-center rounded-lg border border-[#133D31] bg-white px-3.5 text-[12.5px] font-semibold text-[#133D31] transition-colors hover:bg-[#EAF2EE] disabled:cursor-not-allowed disabled:opacity-45"
-        >
-          Verify
-        </button>
+              <button
+                type="button"
+                onClick={onVerifyClick}
+                disabled={busy || codeInput.length !== 6}
+                className="inline-flex min-h-[40px] items-center justify-center rounded-lg bg-[#133D31] px-4 text-[13px] font-semibold text-white transition-colors hover:bg-[#0B2A21] disabled:cursor-not-allowed disabled:opacity-45"
+              >
+                {isVerifying ? 'Verifying…' : 'Verify OTP'}
+              </button>
 
-        <button
-          type="button"
-          onClick={onResendClick}
-          disabled={!canSend || busy || countdownSeconds > 0 || otpStatus === 'verified'}
-          className="inline-flex min-h-[38px] items-center justify-center rounded-lg border border-[#DCE5E1] bg-white px-3 text-[12px] font-medium text-[#465E57] hover:bg-[#F2F6F3] disabled:cursor-not-allowed disabled:opacity-45"
-        >
-          {countdownSeconds > 0 ? `Resend (${countdownSeconds}s)` : 'Resend'}
-        </button>
-      </div>
+              <button
+                type="button"
+                onClick={onResendClick}
+                disabled={!canSend || busy || countdownSeconds > 0}
+                className="inline-flex min-h-[40px] items-center justify-center rounded-lg border border-[#C6D4CE] bg-white px-3.5 text-[12.5px] font-medium text-[#39524A] hover:bg-[#EAF1EE] disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                {countdownSeconds > 0 ? `Resend in ${countdownSeconds}s` : 'Resend OTP'}
+              </button>
+            </>
+          )}
+        </div>
+      )}
 
-      {!targetValid && targetValue.trim().length > 0 && (
-        <p className="mt-2 text-[11.5px] text-[#9B3B2E]">
+      {!isVerified && !targetValid && targetValue.trim().length > 0 && (
+        <p className="mt-2 text-[11.5px] text-[#9B3B2E]" role="alert">
           Enter a valid{' '}
           {channelLabel.toLowerCase().includes('mobile')
             ? 'Indian (+91) 10-digit mobile number'
@@ -257,8 +301,8 @@ function ContactOtpPanel({
 
       {feedback && (
         <p
-          role="status"
-          className={`mt-2 rounded-lg border px-3 py-2 text-[12px] leading-relaxed ${
+          role={feedbackKind === 'error' ? 'alert' : 'status'}
+          className={`mt-2.5 rounded-lg border px-3 py-2 text-[12px] leading-relaxed ${
             feedbackKind === 'success'
               ? 'border-[#B8DEC9] bg-[#EAF6EF] text-[#11574E]'
               : feedbackKind === 'error'
@@ -309,6 +353,7 @@ export function PartnerKycWizard({ initialRole }: { initialRole: WizardPartnerRo
     acknowledgementSent: boolean;
   } | null>(null);
 
+  const [pendingRoleSwitch, setPendingRoleSwitch] = useState<WizardPartnerRole | null>(null);
   const panelRef = useRef<HTMLDivElement | null>(null);
 
   const isBuilder = form.role === 'BUILDER';
@@ -318,7 +363,33 @@ export function PartnerKycWizard({ initialRole }: { initialRole: WizardPartnerRo
   const mobileValid = normalizeIndianMobileE164(form.mobile) !== null;
   const emailValid = EMAIL_RE.test(form.email.trim());
   const bothContactsVerified = mobileOtpStatus === 'verified' && emailOtpStatus === 'verified';
-  const pct = Math.round(((step + 1) / STEPS.length) * 100);
+
+  const hasRoleSpecificData = Boolean(
+    form.businessName.trim() ||
+      form.reraStatus ||
+      form.reraNo.trim() ||
+      form.project.trim() ||
+      form.authority.trim() ||
+      Object.values(uploadedDocs).some(Boolean) ||
+      mobileOtpStatus === 'verified' ||
+      emailOtpStatus === 'verified',
+  );
+
+  function requestRoleChange(nextRole: WizardPartnerRole) {
+    if (nextRole === form.role) return;
+    if (hasRoleSpecificData) {
+      setPendingRoleSwitch(nextRole);
+      return;
+    }
+    updateField('role', nextRole);
+  }
+
+  function confirmRoleSwitch() {
+    if (!pendingRoleSwitch) return;
+    const next = pendingRoleSwitch;
+    setPendingRoleSwitch(null);
+    updateField('role', next);
+  }
 
   // Cooldown timers
   useEffect(() => {
@@ -403,21 +474,23 @@ export function PartnerKycWizard({ initialRole }: { initialRole: WizardPartnerRo
   async function handleSendMobileOtp() {
     if (!mobileValid || !form.firebaseConsentAccepted) return;
     setMobileBusy(true);
+    setMobileOtpStatus('sending');
     setMobileFeedback(null);
     try {
       if (!sessionReady) {
         const ok = await ensureApplicationSession(form.role);
-        if (!ok) throw new Error('Unable to initialize application session.');
+        if (!ok) throw new Error('Verification service is currently unavailable. Please try again shortly.');
       }
       const confirmation = await requestFirebasePhoneOtp(form.mobile, 'firebase-recaptcha-host');
       firebaseConfirmationRef.current = confirmation;
       setMobileOtpStatus('awaiting_code');
       setMobileCooldown(60);
       setMobileFeedbackKind('info');
-      setMobileFeedback('SMS verification code requested via Firebase. Enter the 6-digit code received on your phone.');
+      setMobileFeedback('A 6-digit verification code has been requested for your mobile number.');
     } catch (err: any) {
+      setMobileOtpStatus('unverified');
       setMobileFeedbackKind('error');
-      setMobileFeedback(err?.message || 'Unable to send mobile OTP.');
+      setMobileFeedback(err?.message || 'Unable to send mobile verification code. Please try again.');
     } finally {
       setMobileBusy(false);
     }
@@ -430,6 +503,7 @@ export function PartnerKycWizard({ initialRole }: { initialRole: WizardPartnerRo
       return;
     }
     setMobileBusy(true);
+    setMobileOtpStatus('verifying');
     setMobileFeedback(null);
     try {
       const idToken = await confirmFirebasePhoneOtpAndGetToken(
@@ -447,15 +521,16 @@ export function PartnerKycWizard({ initialRole }: { initialRole: WizardPartnerRo
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        throw new Error(data?.message || 'Backend mobile verification failed.');
+        throw new Error(data?.message || 'Verification code is invalid or expired.');
       }
       setMobileOtpStatus('verified');
       firebaseConfirmationRef.current = null;
       setMobileFeedbackKind('success');
-      setMobileFeedback(`Mobile number ${data.mobileE164 ?? ''} verified by backend.`);
+      setMobileFeedback(`Mobile number ${data.mobileE164 ?? ''} verified.`);
     } catch (err: any) {
+      setMobileOtpStatus('awaiting_code');
       setMobileFeedbackKind('error');
-      setMobileFeedback(err?.message || 'Mobile OTP verification failed.');
+      setMobileFeedback(err?.message || 'Invalid or expired verification code.');
     } finally {
       setMobileBusy(false);
     }
@@ -464,11 +539,12 @@ export function PartnerKycWizard({ initialRole }: { initialRole: WizardPartnerRo
   async function handleSendEmailOtp() {
     if (!emailValid) return;
     setEmailBusy(true);
+    setEmailOtpStatus('sending');
     setEmailFeedback(null);
     try {
       if (!sessionReady) {
         const ok = await ensureApplicationSession(form.role);
-        if (!ok) throw new Error('Unable to initialize application session.');
+        if (!ok) throw new Error('Verification service is currently unavailable. Please try again shortly.');
       }
       const res = await fetch('/api/partner-onboarding/sessions/email-otp/send', {
         method: 'POST',
@@ -484,8 +560,9 @@ export function PartnerKycWizard({ initialRole }: { initialRole: WizardPartnerRo
       setEmailFeedbackKind('info');
       setEmailFeedback('Verification code sent to your business email (valid for 5 minutes).');
     } catch (err: any) {
+      setEmailOtpStatus('unverified');
       setEmailFeedbackKind('error');
-      setEmailFeedback(err?.message || 'Unable to send email OTP.');
+      setEmailFeedback(err?.message || 'Unable to send email verification code. Please try again.');
     } finally {
       setEmailBusy(false);
     }
@@ -494,6 +571,7 @@ export function PartnerKycWizard({ initialRole }: { initialRole: WizardPartnerRo
   async function handleVerifyEmailOtp() {
     if (emailOtpCode.length !== 6) return;
     setEmailBusy(true);
+    setEmailOtpStatus('verifying');
     setEmailFeedback(null);
     try {
       const res = await fetch('/api/partner-onboarding/sessions/email-otp/verify', {
@@ -509,6 +587,7 @@ export function PartnerKycWizard({ initialRole }: { initialRole: WizardPartnerRo
       setEmailFeedbackKind('success');
       setEmailFeedback(`Business email ${data.email ?? form.email.trim()} verified.`);
     } catch (err: any) {
+      setEmailOtpStatus('awaiting_code');
       setEmailFeedbackKind('error');
       setEmailFeedback(err?.message || 'Email verification failed.');
     } finally {
@@ -703,6 +782,34 @@ export function PartnerKycWizard({ initialRole }: { initialRole: WizardPartnerRo
   const labelClass = 'block text-[13px] font-semibold text-[#0E1F1A]';
   const uploadedDocCount = Object.values(uploadedDocs).filter(Boolean).length;
 
+  const step0FieldsValid = validateStep(0) === null;
+  const step0FullyComplete = step0FieldsValid && bothContactsVerified;
+  const stepStatuses = [
+    step0FullyComplete ? 'complete' : step0FieldsValid ? 'otp_pending' : 'pending',
+    validateStep(1) === null ? 'complete' : 'pending',
+    validateStep(2) === null ? 'complete' : 'pending',
+    validateStep(3) === null ? 'complete' : 'pending',
+    validateStep(4) === null ? 'complete' : 'pending',
+    bothContactsVerified && form.declare && form.consent && form.signName.trim().length >= 2
+      ? 'complete'
+      : 'pending',
+  ] as const;
+
+  const completedSectionCount = submittedResult
+    ? STEPS.length
+    : stepStatuses.filter((s) => s === 'complete').length;
+  const verifiedPct = Math.round((completedSectionCount / STEPS.length) * 100);
+  const readyToSubmit =
+    bothContactsVerified &&
+    step0FieldsValid &&
+    validateStep(1) === null &&
+    validateStep(2) === null &&
+    validateStep(3) === null &&
+    validateStep(4) === null &&
+    form.declare &&
+    form.consent &&
+    form.signName.trim().length >= 2;
+
   return (
     <div className="min-h-screen bg-[#F7F5F0] font-brand-sans text-[#0E1F1A]">
       <PartnerOnboardingNav
@@ -734,37 +841,61 @@ export function PartnerKycWizard({ initialRole }: { initialRole: WizardPartnerRo
           >
             {STEPS.map((item, idx) => {
               const active = idx === step && !submittedResult;
-              const done = idx < step || Boolean(submittedResult);
+              const status = submittedResult ? 'complete' : stepStatuses[idx];
+              const isDone = status === 'complete';
+              const isOtpPending = status === 'otp_pending';
+              const canJump = !submittedResult && (idx <= step || isDone || isOtpPending);
               return (
                 <li
                   key={item.num}
                   aria-current={active ? 'step' : undefined}
-                  className={`flex items-center gap-3 border-b border-white/10 py-3 text-[13px] ${
-                    active ? 'font-semibold text-white' : done ? 'text-[#C5E4DA]' : 'text-[#95B2A8]'
-                  }`}
+                  className="border-b border-white/10"
                 >
-                  <span
-                    className={`grid h-7 w-7 flex-none place-items-center rounded-full border text-[11px] ${
+                  <button
+                    type="button"
+                    disabled={!canJump}
+                    onClick={() => canJump && goToStep(idx)}
+                    className={`flex w-full items-center justify-between gap-2 py-3 text-left text-[13px] transition-colors disabled:cursor-default ${
                       active
-                        ? 'border-[#A6D9C8] bg-[#A6D9C8] font-bold text-[#133D31]'
-                        : done
-                          ? 'border-[#438B79] bg-[#266458] text-white'
-                          : 'border-white/25 text-[#B7CEC6]'
+                        ? 'font-semibold text-white'
+                        : isDone
+                          ? 'text-[#C5E4DA] hover:text-white'
+                          : isOtpPending
+                            ? 'text-[#F6D79A] hover:text-white'
+                            : 'text-[#95B2A8]'
                     }`}
                   >
-                    {done ? '✓' : item.num}
-                  </span>
-                  <span>{item.title}</span>
+                    <span className="flex items-center gap-3">
+                      <span
+                        className={`grid h-7 w-7 flex-none place-items-center rounded-full border text-[11px] ${
+                          active
+                            ? 'border-[#A6D9C8] bg-[#A6D9C8] font-bold text-[#133D31]'
+                            : isDone
+                              ? 'border-[#438B79] bg-[#266458] text-white'
+                              : isOtpPending
+                                ? 'border-[#E6B85C] bg-[#5C4315] font-bold text-[#FCE3AF]'
+                                : 'border-white/25 text-[#B7CEC6]'
+                        }`}
+                      >
+                        {isDone ? '✓' : isOtpPending ? '!' : item.num}
+                      </span>
+                      <span>{item.title}</span>
+                    </span>
+                    {isOtpPending && !active && (
+                      <span className="rounded-full bg-[#5C4315] px-2 py-0.5 text-[10px] font-semibold text-[#FCE3AF]">
+                        OTP pending
+                      </span>
+                    )}
+                  </button>
                 </li>
               );
             })}
           </ol>
 
           <div className="mt-5 border-t border-white/15 pt-4 text-[12px] leading-relaxed text-[#C6D9D1]">
-            <strong className="block text-white">Governed KYC approval</strong>
-            Account activation follows mobile &amp; email OTP verification, internal KYC review, and
-            authorised administrator approval. Submitting this form does not automatically create an
-            account.
+            <strong className="block text-white">KYC verification &amp; activation</strong>
+            Account activation follows mobile &amp; email verification, internal KYC review, and
+            approval. Submitting this form does not automatically create an account.
           </div>
         </aside>
 
@@ -808,24 +939,33 @@ export function PartnerKycWizard({ initialRole }: { initialRole: WizardPartnerRo
           ) : (
             <form onSubmit={handleSubmit} noValidate autoComplete="off">
               <div className="p-6 md:p-9">
-                {/* Progress */}
-                <div className="flex items-center justify-between text-[12px] font-semibold text-[#5B6B63]">
+                {/* Progress — distinguishes current step from actual completed/verified sections */}
+                <div className="flex flex-wrap items-center justify-between gap-2 text-[12px] font-semibold text-[#5B6B63]">
                   <span>
-                    STEP {step + 1} OF {STEPS.length}
+                    STEP {step + 1} OF {STEPS.length} · {STEPS[step].title.toUpperCase()}
                   </span>
-                  <span>{pct}% complete</span>
+                  <span className="flex items-center gap-2">
+                    {!bothContactsVerified && step > 0 && (
+                      <span className="rounded-full bg-[#F5EBD6] px-2.5 py-0.5 text-[11px] font-semibold text-[#7A5413]">
+                        Contact OTP pending
+                      </span>
+                    )}
+                    <span>
+                      {completedSectionCount} of {STEPS.length} sections ready ({verifiedPct}%)
+                    </span>
+                  </span>
                 </div>
                 <div
                   className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-[#E8EFEB]"
                   role="progressbar"
-                  aria-label="KYC application progress"
+                  aria-label="KYC application completion"
                   aria-valuemin={0}
                   aria-valuemax={100}
-                  aria-valuenow={pct}
+                  aria-valuenow={verifiedPct}
                 >
                   <div
                     className="h-full rounded-full bg-[#176B60] transition-all duration-200"
-                    style={{ width: `${pct}%` }}
+                    style={{ width: `${verifiedPct}%` }}
                   />
                 </div>
 
@@ -859,7 +999,7 @@ export function PartnerKycWizard({ initialRole }: { initialRole: WizardPartnerRo
                             name="role"
                             value="AGENT"
                             checked={form.role === 'AGENT'}
-                            onChange={() => updateField('role', 'AGENT')}
+                            onChange={() => requestRoleChange('AGENT')}
                             className="mt-1 accent-[#176B60]"
                           />
                           <span>
@@ -884,7 +1024,7 @@ export function PartnerKycWizard({ initialRole }: { initialRole: WizardPartnerRo
                             name="role"
                             value="BUILDER"
                             checked={form.role === 'BUILDER'}
-                            onChange={() => updateField('role', 'BUILDER')}
+                            onChange={() => requestRoleChange('BUILDER')}
                             className="mt-1 accent-[#176B60]"
                           />
                           <span>
@@ -897,6 +1037,36 @@ export function PartnerKycWizard({ initialRole }: { initialRole: WizardPartnerRo
                           </span>
                         </label>
                       </div>
+                      {pendingRoleSwitch && (
+                        <div
+                          role="alert"
+                          className="mt-3 rounded-xl border border-[#E5C98B] bg-[#FCF7EC] p-3.5 text-[12.5px] text-[#6B4A10]"
+                        >
+                          <p className="font-semibold">
+                            Switch to {pendingRoleSwitch === 'BUILDER' ? 'Builder / Developer' : 'Agent / Broker'}?
+                          </p>
+                          <p className="mt-1">
+                            Switching partner tracks clears regulatory details, uploaded documents,
+                            and contact verifications for this session.
+                          </p>
+                          <div className="mt-2.5 flex flex-wrap gap-2">
+                            <button
+                              type="button"
+                              onClick={confirmRoleSwitch}
+                              className="inline-flex min-h-[34px] items-center rounded-lg bg-[#133D31] px-3.5 text-[12px] font-semibold text-white hover:bg-[#0B2A21]"
+                            >
+                              Confirm switch
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setPendingRoleSwitch(null)}
+                              className="inline-flex min-h-[34px] items-center rounded-lg border border-[#C6D4CE] bg-white px-3.5 text-[12px] font-medium text-[#0E1F1A] hover:bg-[#F2F6F3]"
+                            >
+                              Keep current track
+                            </button>
+                          </div>
+                        </div>
+                      )}
                     </fieldset>
 
                     <div className="grid gap-4 sm:grid-cols-2">
@@ -969,7 +1139,7 @@ export function PartnerKycWizard({ initialRole }: { initialRole: WizardPartnerRo
                       <ContactOtpPanel
                         idPrefix="mobile"
                         channelLabel="Mobile OTP Verification"
-                        providerBadge="Firebase Phone Auth · +91"
+                        helperText="6-digit SMS code sent to your Indian (+91) mobile number."
                         targetValue={form.mobile}
                         targetValid={mobileValid}
                         canSend={mobileValid && form.firebaseConsentAccepted}
@@ -1010,7 +1180,7 @@ export function PartnerKycWizard({ initialRole }: { initialRole: WizardPartnerRo
                       <ContactOtpPanel
                         idPrefix="email"
                         channelLabel="Email OTP Verification"
-                        providerBadge="Brevo Transactional Email"
+                        helperText="6-digit verification code sent to your business email (valid 5 minutes)."
                         targetValue={form.email}
                         targetValid={emailValid}
                         canSend={emailValid}
@@ -1505,67 +1675,171 @@ export function PartnerKycWizard({ initialRole }: { initialRole: WizardPartnerRo
 
                     <div className="grid gap-4 sm:grid-cols-2">
                       {[
-                        { id: 'identityFile', label: 'Identity proof', required: true },
-                        { id: 'addressFile', label: 'Address proof', required: true },
-                        { id: 'panFile', label: 'PAN proof (if needed)', required: false },
-                        { id: 'gstFile', label: 'GST certificate (if registered)', required: false },
+                        {
+                          id: 'identityFile',
+                          label: 'Identity proof',
+                          hint: 'Government-issued photo ID matching your selected ID type',
+                          required: true,
+                        },
+                        {
+                          id: 'addressFile',
+                          label: 'Address proof',
+                          hint: 'Recent utility bill, bank statement, or official address document',
+                          required: true,
+                        },
+                        {
+                          id: 'panFile',
+                          label: 'PAN card copy',
+                          hint: 'Individual or business PAN card if applicable',
+                          required: false,
+                        },
+                        {
+                          id: 'gstFile',
+                          label: 'GST certificate',
+                          hint: 'Upload if your agency or company is GST registered',
+                          required: false,
+                        },
                         {
                           id: 'companyFile',
-                          label: 'Business registration (if applicable)',
+                          label: isBuilder
+                            ? 'Company / incorporation certificate'
+                            : 'Business registration',
+                          hint: isBuilder
+                            ? 'COI, LLP agreement, or firm registration certificate'
+                            : 'Shop & Establishment, partnership deed, or COI (if applicable)',
                           required: false,
                         },
                         ...(isReraRegistered
-                          ? [{ id: 'reraFile', label: 'RERA certificate', required: true }]
+                          ? [
+                              {
+                                id: 'reraFile',
+                                label: isBuilder
+                                  ? 'Project RERA certificate'
+                                  : 'Agent RERA certificate',
+                                hint: 'Copy of valid state RERA registration certificate',
+                                required: true,
+                              },
+                            ]
                           : []),
                         {
                           id: 'authFile',
-                          label: 'Authorisation letter / supporting documents (if applicable)',
+                          label: 'Authorisation letter / supporting documents',
+                          hint: 'Board resolution or signatory authorisation letter, if applicable',
                           required: false,
                           full: true,
                         },
                       ].map((slot) => {
                         const uploaded = uploadedDocs[slot.id];
+                        const isUploading = uploadingSlot === slot.id;
+                        const errText = fileErrors[slot.id];
                         return (
                           <div
                             key={slot.id}
-                            className={`rounded-xl border border-dashed border-[#A7BCB3] bg-[#FAFCFB] p-4 ${
-                              slot.full ? 'sm:col-span-2' : ''
-                            }`}
+                            className={`flex flex-col justify-between rounded-xl border p-4 transition-colors ${
+                              errText
+                                ? 'border-[#E5B8B3] bg-[#FDF7F6]'
+                                : uploaded
+                                  ? 'border-[#A7D3BE] bg-[#F2FAF5]'
+                                  : 'border-dashed border-[#A7BCB3] bg-[#FAFCFB] hover:border-[#176B60]'
+                            } ${slot.full ? 'sm:col-span-2' : ''}`}
                           >
-                            <label htmlFor={slot.id} className={labelClass}>
-                              {slot.label}{' '}
-                              {slot.required && <span className="text-[#176B60]">*</span>}
-                            </label>
+                            <div>
+                              <div className="flex items-start justify-between gap-2">
+                                <span className="text-[13.5px] font-semibold text-[#0E1F1A]">
+                                  {slot.label}
+                                  {slot.required && <span className="ml-0.5 text-[#176B60]">*</span>}
+                                </span>
+                                <span
+                                  className={`flex-none rounded-full px-2 py-0.5 text-[10.5px] font-semibold ${
+                                    slot.required
+                                      ? 'bg-[#E3EFEA] text-[#133D31]'
+                                      : 'bg-[#EEF2F0] text-[#5B6B63]'
+                                  }`}
+                                >
+                                  {slot.required ? 'Required' : 'Optional'}
+                                </span>
+                              </div>
+                              <p className="mt-1 text-[12px] leading-relaxed text-[#5B6B63]">
+                                {slot.hint}
+                              </p>
+                              <p className="mt-1 text-[11px] font-medium text-[#6C7F78]">
+                                PDF, JPG, JPEG, or PNG · Max 4 MiB
+                              </p>
+                            </div>
+
                             <input
                               id={slot.id}
                               type="file"
                               accept=".pdf,.jpg,.jpeg,.png"
-                              disabled={uploadingSlot === slot.id}
+                              disabled={isUploading}
                               onChange={(e) => void handleFileUpload(slot.id, e)}
-                              className="mt-2 block w-full text-[12px] text-[#465E57] file:mr-3 file:rounded-md file:border file:border-[#CCDBD3] file:bg-white file:px-3 file:py-1.5 file:text-[12px] file:font-medium file:text-[#0E1F1A]"
+                              className="sr-only"
                             />
-                            {uploadingSlot === slot.id && (
-                              <p className="mt-1.5 text-[11.5px] text-[#2C5A78]">Uploading…</p>
-                            )}
-                            {uploaded && (
-                              <div className="mt-2 flex items-center justify-between gap-2 text-[11.5px] text-[#176B60]">
-                                <span className="truncate">
-                                  Uploaded: {uploaded.filename} ({uploaded.status})
-                                </span>
-                                <button
-                                  type="button"
-                                  onClick={() => void handleRemoveDoc(slot.id)}
-                                  className="text-[#9B3B2E] underline"
+
+                            <div className="mt-3.5">
+                              {isUploading ? (
+                                <div className="flex items-center gap-2 rounded-lg border border-[#C6DCEB] bg-[#F0F7FC] px-3 py-2 text-[12px] font-medium text-[#2C5A78]">
+                                  <span className="inline-block h-2 w-2 animate-pulse rounded-full bg-[#2C5A78]" />
+                                  Uploading securely…
+                                </div>
+                              ) : uploaded ? (
+                                <div className="rounded-lg border border-[#B8DEC9] bg-white px-3 py-2.5">
+                                  <div className="flex items-center justify-between gap-2">
+                                    <span className="truncate text-[12.5px] font-semibold text-[#11574E]">
+                                      {uploaded.filename}
+                                    </span>
+                                    <span className="flex-none rounded-full bg-[#D6F0E3] px-2 py-0.5 text-[10.5px] font-semibold text-[#11574E]">
+                                      {uploaded.scanStatus || uploaded.status}
+                                    </span>
+                                  </div>
+                                  <div className="mt-1.5 flex items-center justify-between gap-2 text-[11.5px] text-[#5B6B63]">
+                                    <span>{formatFileSize(uploaded.sizeBytes)}</span>
+                                    <div className="flex items-center gap-3">
+                                      <label
+                                        htmlFor={slot.id}
+                                        className="cursor-pointer font-semibold text-[#133D31] underline underline-offset-2 hover:text-[#0B2A21]"
+                                      >
+                                        Replace
+                                      </label>
+                                      <button
+                                        type="button"
+                                        onClick={() => void handleRemoveDoc(slot.id)}
+                                        className="font-semibold text-[#9B3B2E] underline underline-offset-2 hover:text-[#78291E]"
+                                      >
+                                        Remove
+                                      </button>
+                                    </div>
+                                  </div>
+                                </div>
+                              ) : (
+                                <label
+                                  htmlFor={slot.id}
+                                  className="inline-flex min-h-[38px] cursor-pointer items-center justify-center gap-2 rounded-lg border border-[#C6D4CE] bg-white px-3.5 text-[12.5px] font-semibold text-[#133D31] shadow-xs transition-colors hover:border-[#133D31] hover:bg-[#EAF1EE]"
                                 >
-                                  Remove
-                                </button>
-                              </div>
-                            )}
-                            {fileErrors[slot.id] && (
-                              <p className="mt-1.5 text-[12px] text-[#9B3B2E]" role="alert">
-                                {fileErrors[slot.id]}
-                              </p>
-                            )}
+                                  <svg
+                                    viewBox="0 0 20 20"
+                                    fill="none"
+                                    stroke="currentColor"
+                                    strokeWidth="1.75"
+                                    className="h-4 w-4"
+                                    aria-hidden="true"
+                                  >
+                                    <path
+                                      d="M10 13V4m0 0L6.5 7.5M10 4l3.5 3.5M4 14.5v1A1.5 1.5 0 005.5 17h9a1.5 1.5 0 001.5-1.5v-1"
+                                      strokeLinecap="round"
+                                      strokeLinejoin="round"
+                                    />
+                                  </svg>
+                                  Browse files
+                                </label>
+                              )}
+
+                              {errText && (
+                                <p className="mt-2 text-[12px] font-medium text-[#9B3B2E]" role="alert">
+                                  {errText}
+                                </p>
+                              )}
+                            </div>
                           </div>
                         );
                       })}
@@ -1585,59 +1859,197 @@ export function PartnerKycWizard({ initialRole }: { initialRole: WizardPartnerRo
                       </p>
                     </div>
 
-                    <div className="rounded-xl border border-[#DCE5E1] bg-[#FAFBF9] p-4">
-                      <dl className="grid grid-cols-1 gap-x-6 gap-y-2.5 text-[13px] sm:grid-cols-[180px_1fr]">
-                        <dt className="text-[#5B6B63]">Partner track</dt>
-                        <dd className="font-semibold text-[#0E1F1A]">
-                          {isBuilder ? 'Builder / Developer' : 'Agent / Broker'}
-                        </dd>
+                    {/* Readiness status summary */}
+                    <div
+                      className={`rounded-xl border p-4 ${
+                        readyToSubmit
+                          ? 'border-[#B8DEC9] bg-[#EAF6EF]'
+                          : 'border-[#E5C98B] bg-[#FCF7EC]'
+                      }`}
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-3">
+                        <div>
+                          <p
+                            className={`text-[13.5px] font-semibold ${
+                              readyToSubmit ? 'text-[#11574E]' : 'text-[#6B4A10]'
+                            }`}
+                          >
+                            {readyToSubmit
+                              ? 'Application ready for submission'
+                              : !bothContactsVerified
+                                ? 'Contact verification pending before submission'
+                                : 'Complete declaration and signatory details below'}
+                          </p>
+                          <p className="mt-0.5 text-[12px] text-[#465E57]">
+                            Details entered · Mobile:{' '}
+                            <strong>{mobileOtpStatus === 'verified' ? 'Verified' : 'Pending'}</strong>{' '}
+                            · Email:{' '}
+                            <strong>{emailOtpStatus === 'verified' ? 'Verified' : 'Pending'}</strong>{' '}
+                            · Documents uploaded: <strong>{uploadedDocCount}</strong>
+                          </p>
+                        </div>
+                        {!bothContactsVerified && (
+                          <button
+                            type="button"
+                            onClick={() => goToStep(0)}
+                            className="inline-flex min-h-[36px] items-center justify-center rounded-lg bg-[#133D31] px-3.5 text-[12px] font-semibold text-white hover:bg-[#0B2A21]"
+                          >
+                            Verify contacts in Step 1 →
+                          </button>
+                        )}
+                      </div>
+                    </div>
 
-                        <dt className="text-[#5B6B63]">Applicant</dt>
-                        <dd className="font-semibold text-[#0E1F1A]">{form.fullName || '—'}</dd>
+                    {/* Section-by-section summary with direct Edit buttons */}
+                    <div className="space-y-3">
+                      <div className="rounded-xl border border-[#DCE5E1] bg-[#FAFBF9] p-4">
+                        <div className="flex items-center justify-between gap-2 border-b border-[#E5ECE9] pb-2.5">
+                          <h3 className="text-[13px] font-semibold text-[#0E1F1A]">
+                            1. Partner &amp; contact verification
+                          </h3>
+                          <button
+                            type="button"
+                            onClick={() => goToStep(0)}
+                            className="text-[12px] font-semibold text-[#133D31] underline underline-offset-2 hover:text-[#0B2A21]"
+                          >
+                            Edit
+                          </button>
+                        </div>
+                        <dl className="mt-3 grid grid-cols-1 gap-x-6 gap-y-2 text-[13px] sm:grid-cols-[180px_1fr]">
+                          <dt className="text-[#5B6B63]">Partner track</dt>
+                          <dd className="font-semibold text-[#0E1F1A]">
+                            {isBuilder ? 'Builder / Developer' : 'Agent / Broker'}
+                          </dd>
+                          <dt className="text-[#5B6B63]">Applicant</dt>
+                          <dd className="font-semibold text-[#0E1F1A]">{form.fullName || '—'}</dd>
+                          <dt className="text-[#5B6B63]">Mobile OTP</dt>
+                          <dd
+                            className={`font-semibold ${
+                              mobileOtpStatus === 'verified' ? 'text-[#11574E]' : 'text-[#9B3B2E]'
+                            }`}
+                          >
+                            {mobileOtpStatus === 'verified' ? (
+                              `Verified (${form.mobile})`
+                            ) : (
+                              <button
+                                type="button"
+                                onClick={() => goToStep(0)}
+                                className="text-left font-semibold text-[#9B3B2E] underline underline-offset-2 hover:text-[#78291E]"
+                              >
+                                Not verified — verify in Step 1
+                              </button>
+                            )}
+                          </dd>
+                          <dt className="text-[#5B6B63]">Email OTP</dt>
+                          <dd
+                            className={`font-semibold ${
+                              emailOtpStatus === 'verified' ? 'text-[#11574E]' : 'text-[#9B3B2E]'
+                            }`}
+                          >
+                            {emailOtpStatus === 'verified' ? (
+                              `Verified (${form.email})`
+                            ) : (
+                              <button
+                                type="button"
+                                onClick={() => goToStep(0)}
+                                className="text-left font-semibold text-[#9B3B2E] underline underline-offset-2 hover:text-[#78291E]"
+                              >
+                                Not verified — verify in Step 1
+                              </button>
+                            )}
+                          </dd>
+                        </dl>
+                      </div>
 
-                        <dt className="text-[#5B6B63]">Mobile OTP status</dt>
-                        <dd
-                          className={`font-semibold ${
-                            mobileOtpStatus === 'verified' ? 'text-[#11574E]' : 'text-[#9B3B2E]'
-                          }`}
-                        >
-                          {mobileOtpStatus === 'verified'
-                            ? `Verified (${form.mobile})`
-                            : 'Not verified — return to Step 1'}
-                        </dd>
+                      <div className="grid gap-3 sm:grid-cols-2">
+                        <div className="rounded-xl border border-[#DCE5E1] bg-[#FAFBF9] p-4">
+                          <div className="flex items-center justify-between gap-2 border-b border-[#E5ECE9] pb-2">
+                            <h3 className="text-[13px] font-semibold text-[#0E1F1A]">
+                              2. Business profile
+                            </h3>
+                            <button
+                              type="button"
+                              onClick={() => goToStep(1)}
+                              className="text-[12px] font-semibold text-[#133D31] underline underline-offset-2 hover:text-[#0B2A21]"
+                            >
+                              Edit
+                            </button>
+                          </div>
+                          <p className="mt-2.5 text-[13px] font-semibold text-[#0E1F1A]">
+                            {form.businessName || 'Individual / not provided'}
+                          </p>
+                          <p className="mt-0.5 text-[12px] text-[#5B6B63]">
+                            {form.entity || 'Constitution not selected'}
+                            {form.pan ? ` · PAN: ${form.pan}` : ''}
+                          </p>
+                        </div>
 
-                        <dt className="text-[#5B6B63]">Email OTP status</dt>
-                        <dd
-                          className={`font-semibold ${
-                            emailOtpStatus === 'verified' ? 'text-[#11574E]' : 'text-[#9B3B2E]'
-                          }`}
-                        >
-                          {emailOtpStatus === 'verified'
-                            ? `Verified (${form.email})`
-                            : 'Not verified — return to Step 1'}
-                        </dd>
+                        <div className="rounded-xl border border-[#DCE5E1] bg-[#FAFBF9] p-4">
+                          <div className="flex items-center justify-between gap-2 border-b border-[#E5ECE9] pb-2">
+                            <h3 className="text-[13px] font-semibold text-[#0E1F1A]">
+                              3. Operating details
+                            </h3>
+                            <button
+                              type="button"
+                              onClick={() => goToStep(2)}
+                              className="text-[12px] font-semibold text-[#133D31] underline underline-offset-2 hover:text-[#0B2A21]"
+                            >
+                              Edit
+                            </button>
+                          </div>
+                          <p className="mt-2.5 text-[13px] font-semibold text-[#0E1F1A]">
+                            {form.cities.join(', ') || 'No cities selected'}
+                          </p>
+                          <p className="mt-0.5 text-[12px] text-[#5B6B63]">
+                            {form.categories.join(', ') || 'No categories selected'}
+                          </p>
+                        </div>
 
-                        <dt className="text-[#5B6B63]">Business</dt>
-                        <dd className="font-semibold text-[#0E1F1A]">
-                          {form.businessName || 'Individual / not provided'} ({form.entity || '—'})
-                        </dd>
+                        <div className="rounded-xl border border-[#DCE5E1] bg-[#FAFBF9] p-4">
+                          <div className="flex items-center justify-between gap-2 border-b border-[#E5ECE9] pb-2">
+                            <h3 className="text-[13px] font-semibold text-[#0E1F1A]">
+                              4. Regulatory details
+                            </h3>
+                            <button
+                              type="button"
+                              onClick={() => goToStep(3)}
+                              className="text-[12px] font-semibold text-[#133D31] underline underline-offset-2 hover:text-[#0B2A21]"
+                            >
+                              Edit
+                            </button>
+                          </div>
+                          <p className="mt-2.5 text-[13px] font-semibold text-[#0E1F1A]">
+                            RERA: {form.reraStatus || 'Not selected'}
+                          </p>
+                          <p className="mt-0.5 text-[12px] text-[#5B6B63]">
+                            {isReraRegistered
+                              ? `${form.reraNo || '—'} (${form.reraState || '—'})`
+                              : form.reraExplanation || 'Explanation pending'}
+                            {isBuilder && form.project ? ` · Project: ${form.project}` : ''}
+                          </p>
+                        </div>
 
-                        <dt className="text-[#5B6B63]">Operating cities</dt>
-                        <dd className="font-semibold text-[#0E1F1A]">
-                          {form.cities.join(', ') || '—'}
-                        </dd>
-
-                        <dt className="text-[#5B6B63]">Listing purposes</dt>
-                        <dd className="font-semibold text-[#0E1F1A]">
-                          {form.categories.join(', ') || '—'}
-                        </dd>
-
-                        <dt className="text-[#5B6B63]">RERA status</dt>
-                        <dd className="font-semibold text-[#0E1F1A]">{form.reraStatus || '—'}</dd>
-
-                        <dt className="text-[#5B6B63]">Uploaded documents</dt>
-                        <dd className="font-semibold text-[#0E1F1A]">{uploadedDocCount} file(s)</dd>
-                      </dl>
+                        <div className="rounded-xl border border-[#DCE5E1] bg-[#FAFBF9] p-4">
+                          <div className="flex items-center justify-between gap-2 border-b border-[#E5ECE9] pb-2">
+                            <h3 className="text-[13px] font-semibold text-[#0E1F1A]">
+                              5. Supporting documents
+                            </h3>
+                            <button
+                              type="button"
+                              onClick={() => goToStep(4)}
+                              className="text-[12px] font-semibold text-[#133D31] underline underline-offset-2 hover:text-[#0B2A21]"
+                            >
+                              Edit
+                            </button>
+                          </div>
+                          <p className="mt-2.5 text-[13px] font-semibold text-[#0E1F1A]">
+                            {uploadedDocCount} file(s) uploaded
+                          </p>
+                          <p className="mt-0.5 text-[12px] text-[#5B6B63]">
+                            ID type: {form.idType || 'Not selected'}
+                          </p>
+                        </div>
+                      </div>
                     </div>
 
                     <div>
