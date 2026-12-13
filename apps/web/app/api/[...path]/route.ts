@@ -93,7 +93,7 @@ async function handleProxy(
   const partnerMode = mode === 'PARTNER_ONBOARDING';
   const partnerOpsMode = mode === 'PARTNER_OPS';
 
-  // SEC-8F3F-01: Strict path canonicalization — reject traversal, encoded slashes/dots,
+  // Strict path canonicalization - reject traversal, encoded slashes/dots,
   // backslashes, or malformed encoding BEFORE allowlist check or URL construction.
   const subpath = validateAndNormalizeProxySubpath(req.url, segments);
   if (!subpath) {
@@ -138,7 +138,7 @@ async function handleProxy(
   const rawBase = (process.env.API_INTERNAL_URL ?? 'http://127.0.0.1:4000').trim();
   const base = rawBase.replace(/\/+$/, '').replace(/\/api$/, '');
 
-  // SEC-8F3F-01: Verify upstream partner compatibility BEFORE forwarding any mutation
+  // Verify upstream partner compatibility BEFORE forwarding any mutation
   // (protects even against outdated backends that do not implement X-Odibrick-Expected-Mode).
   const methodUpper = req.method.toUpperCase();
   if (partnerMode && !SAFE_METHODS.has(methodUpper)) {
@@ -168,7 +168,7 @@ async function handleProxy(
     // Always set server-controlled expected-mode header (overwrites/strips any client-supplied value).
     outHeaders.set('x-odibrick-expected-mode', 'PARTNER_ONBOARDING');
   } else {
-    // SEC-8F3F-02: FULL mode preserves webhook signature headers & raw body while stripping
+    // FULL mode preserves webhook signature headers & raw body while stripping
     // hop-by-hop, untrusted Host/Forwarded, and internal x-odibrick-* headers.
     req.headers.forEach((value, key) => {
       if (shouldForwardFullModeRequestHeader(key)) {
@@ -179,7 +179,7 @@ async function handleProxy(
 
   const hasBody = !['GET', 'HEAD'].includes(methodUpper);
 
-  // Phase 8G.3A.1 (FINDING-2): Enforce partner-mode 4 MiB upload ceiling in the API proxy
+  // Enforce partner-mode 4 MiB upload ceiling in the API proxy
   // before buffering/forwarding to Render (keeps FULL-mode 10 MB uploads untouched).
   if (
     partnerMode &&
@@ -233,7 +233,7 @@ async function handleProxy(
     );
   }
 
-  // Defense-in-depth: verify upstream response attestation on every partner-mode request.
+  // verify upstream response attestation on every partner-mode request.
   if (partnerMode && !isUpstreamPartnerModeVerified(upstream.headers.get('x-odibrick-access-mode'))) {
     backendAttestationCache.delete(base);
     return NextResponse.json(
@@ -248,7 +248,7 @@ async function handleProxy(
     );
   }
 
-  // SEC-8F3F-01: Prevent unsafe upstream 3xx Location headers from redirecting authenticated
+  // Prevent unsafe upstream 3xx Location headers from redirecting authenticated
   // partner requests to external/unintended destinations.
   if (partnerMode && upstream.status >= 300 && upstream.status < 400) {
     return NextResponse.json(

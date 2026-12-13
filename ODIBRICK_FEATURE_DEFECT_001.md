@@ -1,16 +1,16 @@
-# ODIBRICK RUNTIME DEFECT REPORT — #001
+# ODIBRICK RUNTIME DEFECT REPORT - #001
 
-**Defect ID**: `ODIBRICK-DEFECT-001`  
-**Severity**: `P1 — Major Feature Broken`  
-**Status**: `CLOSED / VERIFIED FIXED`  
-**Module**: `PROVIDER / PERSONALIZATION`  
-**Feature**: Provider Action Centre Overview  
-**Role**: `OWNER` / `AGENT` / `BUILDER`  
-**Page**: `/dashboard/provider`  
-**API Endpoint**: `GET /api/provider/action-centre`  
-**Discovery Date**: 2026-10-05  
-**Resolution Date**: 2026-10-05  
-**Resolved In**: `apps/api/src/modules/personalization/personalization.service.ts`  
+**Defect ID**: `ODIBRICK-DEFECT-001`
+**Severity**: `P1 - Major Feature Broken`
+**Status**: `CLOSED / VERIFIED FIXED`
+**Module**: `PROVIDER / PERSONALIZATION`
+**Feature**: Provider Action Centre Overview
+**Role**: `OWNER` / `AGENT` / `BUILDER`
+**Page**: `/dashboard/provider`
+**API Endpoint**: `GET /api/provider/action-centre`
+**Discovery Date**: 2026-10-05
+**Resolution Date**: 2026-10-05
+**Resolved In**: `apps/api/src/modules/personalization/personalization.service.ts`
 
 ---
 
@@ -37,9 +37,9 @@ Rebuilt API workspace via `npm run build --workspace=@odibrick/api` and restarte
 
 ## 4. Verification & Regression Evidence
 Executed live automated regression across all provider roles:
-- `OWNER` (`owner1@demo.odibrick.test`): `HTTP 200 OK` — Returned 52 owned properties, 4 enquiries, 1 visit, 2 applications.
-- `AGENT` (`agent1@demo.odibrick.test`): `HTTP 200 OK` — Returned 1 managed property, 0 pending items.
-- `BUILDER` (`builder1@demo.odibrick.test`): `HTTP 200 OK` — Returned 2 managed project units, 0 pending items.
+- `OWNER` (`owner1@demo.odibrick.test`): `HTTP 200 OK` - Returned 52 owned properties, 4 enquiries, 1 visit, 2 applications.
+- `AGENT` (`agent1@demo.odibrick.test`): `HTTP 200 OK` - Returned 1 managed property, 0 pending items.
+- `BUILDER` (`builder1@demo.odibrick.test`): `HTTP 200 OK` - Returned 2 managed project units, 0 pending items.
 - Web UI `/dashboard/provider`: Renders clean dashboard cards without React error boundaries.
 
 **Defect Status**: **RESOLVED & VERIFIED**.

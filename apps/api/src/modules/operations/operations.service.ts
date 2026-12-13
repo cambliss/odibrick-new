@@ -21,7 +21,7 @@ export class OperationsService {
     private readonly payments: PaymentsService,
   ) {}
 
-  // ----------------------------------------------------------- maintenance
+  // maintenance
   async createMaintenance(user: AuthUser, dto: CreateMaintenanceDto) {
     const tenancy = await this.db.one<any>(
       'SELECT * FROM tenancies WHERE id = ? AND (tenant_user_id = ? OR owner_user_id = ?)',
@@ -286,11 +286,11 @@ export class OperationsService {
     return { id, status: nextStatus };
   }
 
-  // ----------------------------------------------------------- maintenance financial
+  // maintenance financial
   /**
-   * Approves financial obligations for completed maintenance and creates payment records via PaymentsService.
-   * Idempotent: repeated approvals return existing payment records rather than creating duplicates.
-   */
+    * Approves financial obligations for completed maintenance and creates payment records via PaymentsService.
+    * Idempotent: repeated approvals return existing payment records rather than creating duplicates.
+    */
   async approveMaintenanceFinancial(user: AuthUser, id: number, dto: MaintenanceFinancialApprovalDto) {
     const isStaff =
       user.permissions.includes('maintenance.manage') ||
@@ -303,9 +303,9 @@ export class OperationsService {
     }
 
     const request = await this.db.one<any>(
-      `SELECT m.*, 
-              COALESCE(t.owner_user_id, p.owner_id, p.listed_by_user_id, m.raised_by) AS owner_user_id, 
-              COALESCE(t.tenant_user_id, m.raised_by) AS tenant_user_id, 
+      `SELECT m.*,
+              COALESCE(t.owner_user_id, p.owner_id, p.listed_by_user_id, m.raised_by) AS owner_user_id,
+              COALESCE(t.tenant_user_id, m.raised_by) AS tenant_user_id,
               p.title AS property_title
          FROM maintenance_requests m
          LEFT JOIN tenancies t ON t.id = m.tenancy_id
@@ -392,8 +392,8 @@ export class OperationsService {
 
     // Idempotency: Check if active payments already exist for this ticket
     const existingPayments = await this.db.query(
-      `SELECT * FROM payments 
-        WHERE purpose = 'MAINTENANCE' 
+      `SELECT * FROM payments
+        WHERE purpose = 'MAINTENANCE'
           AND notes LIKE ?
           AND status <> 'CANCELLED'
         ORDER BY id ASC`,
@@ -504,9 +504,7 @@ export class OperationsService {
     };
   }
 
-  /**
-   * Rejects maintenance financial obligation review.
-   */
+  // Rejects maintenance financial obligation review.
   async rejectMaintenanceFinancial(user: AuthUser, id: number, dto: MaintenanceFinancialRejectDto) {
     const isStaff =
       user.permissions.includes('maintenance.manage') ||
@@ -544,9 +542,7 @@ export class OperationsService {
     return { id, ticketNumber: request.ticket_number, status: 'REJECTED', reason: dto.reason };
   }
 
-  /**
-   * Retrieves financial position and payment obligations for a specific maintenance request.
-   */
+  // Retrieves financial position and payment obligations for a specific maintenance request.
   async getMaintenanceFinancial(user: AuthUser, id: number) {
     const detail = await this.maintenanceDetail(user, id);
     const { request, payments } = detail;
@@ -585,9 +581,7 @@ export class OperationsService {
     };
   }
 
-  /**
-   * Lists maintenance financial obligations across the platform for Finance Control Centre.
-   */
+  // Lists maintenance financial obligations across the platform for Finance Control Centre.
   async listMaintenanceFinancials(
     user: AuthUser,
     filters?: { status?: string; costBearer?: string; page?: number; limit?: number },
@@ -674,7 +668,7 @@ export class OperationsService {
     );
   }
 
-  // -------------------------------------------------------------- disputes
+  // disputes
   async createDispute(user: AuthUser, dto: CreateDisputeDto) {
     const isStaff = user.permissions.includes('dispute.manage');
     const tenancy = await this.db.one<any>(
@@ -1460,7 +1454,7 @@ export class OperationsService {
     return { id, status };
   }
 
-  // --------------------------------------------------------------- support
+  // support
   async createTicket(user: AuthUser, dto: CreateTicketDto) {
     const seq = await this.db.nextSequence('SUP');
     const id = await this.db.insert('support_tickets', {

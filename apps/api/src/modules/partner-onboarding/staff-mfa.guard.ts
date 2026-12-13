@@ -20,11 +20,11 @@ export const OPS_CSRF_HEADER = 'x-odibrick-ops-csrf';
 const MUTATING_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
 
 /**
- * Validates same-origin CSRF protection for mutating requests on `/api/ops/*`.
- * Rejects any cross-origin Origin/Referer header that is not explicitly allowlisted
- * in CORS_ORIGINS / PUBLIC_WEB_URL, and requires either a matching allowlisted Origin
- * or the non-simple custom header `X-Odibrick-Ops-Csrf: 1` (blocked cross-origin by CORS preflight).
- */
+  * Validates same-origin CSRF protection for mutating requests on `/api/ops/*`.
+  * Rejects any cross-origin Origin/Referer header that is not explicitly allowlisted
+  * in CORS_ORIGINS / PUBLIC_WEB_URL, and requires either a matching allowlisted Origin
+  * or the non-simple custom header `X-Odibrick-Ops-Csrf: 1` (blocked cross-origin by CORS preflight).
+  */
 export function assertOpsCsrfProtection(
   req: { method?: string; headers?: Record<string, string | string[] | undefined> },
   config: ConfigService,
@@ -76,15 +76,15 @@ export function assertOpsCsrfProtection(
 }
 
 /**
- * Mandatory server-side authorization boundary for the internal Partner Operations surface.
- * Enforces:
- *  1. PARTNER_OPS_STAFF_SURFACE_ENABLED=true (fail-closed 404 otherwise)
- *  2. Same-origin / custom-header CSRF protection on mutating requests
- *  3. Authenticated active staff user with JWT `mfa === true` assurance claim
- *  4. Live DB recheck: users.status='ACTIVE', monotonic session_version match,
- *     staff_mfa_credentials.status='ACTIVE', AND live DB roles & permissions
- *     (never trusting stale JWT roles if a staff role was revoked in DB)
- */
+  * Mandatory server-side authorization boundary for the internal Partner Operations surface.
+  * Enforces:
+  * 1. PARTNER_OPS_STAFF_SURFACE_ENABLED=true (fail-closed 404 otherwise)
+  * 2. Same-origin / custom-header CSRF protection on mutating requests
+  * 3. Authenticated active staff user with JWT `mfa === true` assurance claim
+  * 4. Live DB recheck: users.status='ACTIVE', session_version match,
+  * staff_mfa_credentials.status='ACTIVE', AND live DB roles & permissions
+  * (never trusting stale JWT roles if a staff role was revoked in DB)
+  */
 @Injectable()
 export class StaffMfaGuard implements CanActivate {
   constructor(

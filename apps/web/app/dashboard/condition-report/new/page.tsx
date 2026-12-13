@@ -4,9 +4,9 @@ import { serverApi } from '@/lib/api';
 export const dynamic = 'force-dynamic';
 
 /**
- * Starting a report is a POST, so this route opens (or resumes) the draft and
- * sends the user straight into the wizard.
- */
+  * Starting a report is a POST, so this route opens (or resumes) the draft and
+  * sends the user straight into the wizard.
+  */
 export default async function StartConditionReportPage({
   searchParams,
 }: {

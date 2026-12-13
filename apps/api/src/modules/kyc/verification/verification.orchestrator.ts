@@ -36,16 +36,16 @@ const toIso = (v: unknown): string | null => {
 };
 
 /**
- * Runs a verification attempt: SUBMITTED -> PROCESSING -> (provider) -> decision.
- *
- *  - Automatic approval does not exist in Phase 3A: every case ends in
- *    UNDER_REVIEW, except clear deterministic validation failures.
- *  - Provider timeouts/errors are retried (bounded), recorded on the attempt,
- *    and then escalated to manual review. They never reject a user.
- *  - Duplicate or late results, results for superseded attempts, and results
- *    for records that are no longer PROCESSING change nothing.
- *  - Nothing here logs personal data; only ids and codes.
- */
+  * Runs a verification attempt: SUBMITTED -> PROCESSING -> (provider) -> decision.
+  *
+  * Automatic approval does not exist in every case ends in
+  * UNDER_REVIEW, except clear deterministic validation failures.
+  * Provider timeouts/errors are retried (bounded), recorded on the attempt,
+  * and then escalated to manual review. They never reject a user.
+  * Duplicate or late results, results for superseded attempts, and results
+  * for records that are no longer PROCESSING change nothing.
+  * Nothing here logs personal data; only ids and codes.
+  */
 @Injectable()
 export class VerificationOrchestrator {
   private readonly logger = new Logger(VerificationOrchestrator.name);
@@ -132,10 +132,10 @@ export class VerificationOrchestrator {
   }
 
   /**
-   * Entry point for asynchronous provider results (webhooks, polling). The
-   * caller must already have verified the provider's signature against the raw
-   * body and de-duplicated the delivery; this method is additionally idempotent.
-   */
+    * Entry point for asynchronous provider results (webhooks, polling). The
+    * caller must already have verified the provider's signature against the raw
+    * body and de-duplicated the delivery; this method is additionally idempotent.
+    */
   async applyProviderResult(providerKey: string, providerRef: string, result: ProviderResult): Promise<OrchestratorOutcome> {
     const attempt = await this.db.one<any>(
       'SELECT id, kyc_record_id FROM kyc_verification_attempts WHERE provider = ? AND provider_ref = ?',

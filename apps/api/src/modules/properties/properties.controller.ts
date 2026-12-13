@@ -120,7 +120,7 @@ export class PropertiesController {
     return this.properties.submitForVerification(user, id, req);
   }
 
-  /** Phase 8B: Direct private listing completion (DRAFT -> LISTED_PRIVATELY) without admin approval. */
+  /** Direct private listing completion (DRAFT -> LISTED_PRIVATELY) without admin approval. */
   @Post(':id/complete-private')
   @PartnerPortalSession()
   @AllowPartnerOnboardingWithoutContactOtp()

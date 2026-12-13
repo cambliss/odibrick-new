@@ -32,7 +32,7 @@ async function run() {
   if (initC1.status !== 'EXECUTED') throw new Error('Case 1 corrupted!');
   if (initC2.status !== 'QUEUED') throw new Error('Case 2 corrupted!');
   if (initC3.status !== 'EXECUTED') throw new Error('Case 3 corrupted!');
-  console.log('✓ Initial regression state verified: Case 1 EXECUTED, Case 2 QUEUED, Case 3 EXECUTED');
+  console.log(' Initial regression state verified: Case 1 EXECUTED, Case 2 QUEUED, Case 3 EXECUTED');
 
   console.log('\n2. Setting up dedicated test tenancy #9999 with executed agreement and check-in report...');
   // Clean up any previous test tenancy with this specific reference
@@ -100,11 +100,10 @@ async function run() {
   );
   const day1InspectionId = checkInRes.insertId;
 
-  console.log(`✓ Test tenancy #9999 initialized with agreement #${testAgreementId} and Day 1 inspection #${day1InspectionId}`);
+  console.log(` Test tenancy #9999 initialized with agreement #${testAgreementId} and Day 1 inspection #${day1InspectionId}`);
 
-  // ----------------------------------------------------
   // Part A: Negative Tests & Contractual Validation
-  // ----------------------------------------------------
+
   console.log('\n3. Testing Negative Tests & RBAC on Move-Out Request...');
 
   // Test 1: Unrelated user cannot request move-out
@@ -112,7 +111,7 @@ async function run() {
     await rental.requestMoveOut(unrelatedUser, 9999, { requestedMoveOutDate: '2026-11-30' });
     throw new Error('FAILED: Unrelated user was able to request move-out!');
   } catch (err) {
-    console.log('✓ Expected error for unrelated user request:', err.message);
+    console.log(' Expected error for unrelated user request:', err.message);
   }
 
   // Test 2: Move-out date within lock-in period rejected
@@ -123,7 +122,7 @@ async function run() {
     });
     throw new Error('FAILED: Move-out within lock-in period was allowed!');
   } catch (err) {
-    console.log('✓ Expected error for lock-in violation:', err.message);
+    console.log(' Expected error for lock-in violation:', err.message);
   }
 
   // Test 3: Insufficient notice period rejected
@@ -136,22 +135,21 @@ async function run() {
     });
     throw new Error('FAILED: Short notice period was allowed!');
   } catch (err) {
-    console.log('✓ Expected error for insufficient notice:', err.message);
+    console.log(' Expected error for insufficient notice:', err.message);
   }
 
-  // ----------------------------------------------------
   // Part B: Move-Out Notice & Counterparty Confirmation
-  // ----------------------------------------------------
+
   console.log('\n4. Tenant (Priya Verma) submits valid move-out notice for 2026-11-30...');
   const noticeRes = await rental.requestMoveOut(tenantUser, 9999, {
     requestedMoveOutDate: '2026-11-30',
     reason: 'Relocating to another city for work.',
   });
-  console.log('✓ Move-out request response:', noticeRes);
+  console.log(' Move-out request response:', noticeRes);
 
   const detailAfterNotice = await rental.tenancyDetail(tenantUser, 9999);
-  console.log('✓ Tenancy Stage:', detailAfterNotice.tenancy.stage);
-  console.log('✓ Next Action for Owner:', detailAfterNotice.nextAction);
+  console.log(' Tenancy Stage:', detailAfterNotice.tenancy.stage);
+  console.log(' Next Action for Owner:', detailAfterNotice.nextAction);
 
   if (detailAfterNotice.tenancy.stage !== 'MOVE_OUT') throw new Error('Stage should be MOVE_OUT');
 
@@ -161,7 +159,7 @@ async function run() {
     await rental.confirmMoveOut(tenantUser, 9999, {});
     throw new Error('FAILED: Initiator was able to confirm their own move-out notice!');
   } catch (err) {
-    console.log('✓ Expected error for self-confirmation:', err.message);
+    console.log(' Expected error for self-confirmation:', err.message);
   }
 
   // Test 5: Unrelated user cannot confirm notice
@@ -170,7 +168,7 @@ async function run() {
     await rental.confirmMoveOut(unrelatedUser, 9999, {});
     throw new Error('FAILED: Unrelated user was able to confirm move-out notice!');
   } catch (err) {
-    console.log('✓ Expected error for unrelated user confirmation:', err.message);
+    console.log(' Expected error for unrelated user confirmation:', err.message);
   }
 
   // Step 6: Owner confirms move-out notice
@@ -178,10 +176,10 @@ async function run() {
   const confirmNoticeRes = await rental.confirmMoveOut(ownerUser, 9999, {
     notes: 'Move-out date confirmed for 30th Nov 2026.',
   });
-  console.log('✓ Notice confirmed:', confirmNoticeRes);
+  console.log(' Notice confirmed:', confirmNoticeRes);
 
   const detailAfterConfirmNotice = await rental.tenancyDetail(ownerUser, 9999);
-  console.log('✓ Next Action after notice confirmation:', detailAfterConfirmNotice.nextAction);
+  console.log(' Next Action after notice confirmation:', detailAfterConfirmNotice.nextAction);
 
   // Test 7: Cannot propose renewal while in move-out
   console.log('\n8. Negative Test: Renewal proposal rejected during move-out...');
@@ -189,12 +187,11 @@ async function run() {
     await rental.proposeRenewal(tenantUser, 9999, { proposedRent: 52000 });
     throw new Error('FAILED: Renewal was allowed during move-out!');
   } catch (err) {
-    console.log('✓ Expected error for renewal conflict:', err.message);
+    console.log(' Expected error for renewal conflict:', err.message);
   }
 
-  // ----------------------------------------------------
   // Part C: Move-Out Inspection & Day 1 Comparison
-  // ----------------------------------------------------
+
   console.log('\n9. Submitting Move-Out Condition Report linked to Day 1 check-in...');
   const moveOutInspectionRes = await db.query(
     `INSERT INTO inspections (
@@ -207,14 +204,13 @@ async function run() {
     [day1InspectionId]
   );
   const moveOutInspectionId = moveOutInspectionRes.insertId;
-  console.log(`✓ Move-out inspection #${moveOutInspectionId} recorded and linked to Day 1 report #${day1InspectionId}`);
+  console.log(` Move-out inspection #${moveOutInspectionId} recorded and linked to Day 1 report #${day1InspectionId}`);
 
   const detailAfterInspection = await rental.tenancyDetail(ownerUser, 9999);
-  console.log('✓ Next Action after inspection submission:', detailAfterInspection.nextAction);
+  console.log(' Next Action after inspection submission:', detailAfterInspection.nextAction);
 
-  // ----------------------------------------------------
   // Part D: Deposit Settlement Proposal & Deductions
-  // ----------------------------------------------------
+
   console.log('\n10. Testing Deposit Settlement Proposal & Financial Validation...');
 
   // Test 8: Unrelated user cannot propose settlement
@@ -224,7 +220,7 @@ async function run() {
     });
     throw new Error('FAILED: Unrelated user was able to propose settlement!');
   } catch (err) {
-    console.log('✓ Expected error for unrelated user settlement proposal:', err.message);
+    console.log(' Expected error for unrelated user settlement proposal:', err.message);
   }
 
   // Test 9: Deductions exceeding deposit rejected (Deposit = ₹98,000, Deductions = ₹105,000)
@@ -235,7 +231,7 @@ async function run() {
     });
     throw new Error('FAILED: Deductions exceeding deposit were allowed!');
   } catch (err) {
-    console.log('✓ Expected error for excess deductions:', err.message);
+    console.log(' Expected error for excess deductions:', err.message);
   }
 
   // Step 11: Owner proposes legitimate settlement: Deposit ₹98,000, Deductions ₹5,000, Refund ₹93,000
@@ -250,24 +246,23 @@ async function run() {
     ],
     notes: 'Itemized deduction for door glass repair documented during move-out inspection.',
   });
-  console.log('✓ Settlement proposed response:', settlementRes);
+  console.log(' Settlement proposed response:', settlementRes);
   if (settlementRes.settlement.totalDeductions !== 5000) throw new Error('Total deductions should be 5000');
   if (settlementRes.settlement.refundAmount !== 93000) throw new Error('Refund amount should be 93000');
 
   const tenantDetailAfterSettlement = await rental.tenancyDetail(tenantUser, 9999);
-  console.log('✓ Next Action for Tenant to review settlement:', tenantDetailAfterSettlement.nextAction);
+  console.log(' Next Action for Tenant to review settlement:', tenantDetailAfterSettlement.nextAction);
 
-  // ----------------------------------------------------
   // Part E: Dispute Flow Verification
-  // ----------------------------------------------------
+
   console.log('\n12. Testing Settlement Dispute & Resolution Flow...');
   const disputeRes = await rental.disputeSettlement(tenantUser, 9999, {
     reason: 'MOVE_OUT_TEST_E2E Tenant requests bill receipt for door repair.',
   });
-  console.log('✓ Settlement dispute registered:', disputeRes);
+  console.log(' Settlement dispute registered:', disputeRes);
 
   const detailUnderDispute = await rental.tenancyDetail(tenantUser, 9999);
-  console.log('✓ Next Action under dispute:', detailUnderDispute.nextAction);
+  console.log(' Next Action under dispute:', detailUnderDispute.nextAction);
 
   // Re-propose settlement after mutual agreement
   console.log('\n13. Owner re-proposes agreed settlement with invoice...');
@@ -281,11 +276,10 @@ async function run() {
     ],
     notes: 'Carpenter invoice attached and agreed.',
   });
-  console.log('✓ Settlement re-proposed:', reproposeRes);
+  console.log(' Settlement re-proposed:', reproposeRes);
 
-  // ----------------------------------------------------
   // Part F: Settlement Acceptance & Refund DUE Lifecycle
-  // ----------------------------------------------------
+
   console.log('\n14. Testing Settlement Acceptance (Tenancy remains MOVE_OUT, Refund is DUE)...');
 
   // Test 10: Proposer cannot accept their own settlement
@@ -293,7 +287,7 @@ async function run() {
     await rental.acceptSettlement(ownerUser, 9999, {});
     throw new Error('FAILED: Proposer was able to accept their own settlement!');
   } catch (err) {
-    console.log('✓ Expected error for self-acceptance:', err.message);
+    console.log(' Expected error for self-acceptance:', err.message);
   }
 
   // Test 11: Unrelated user cannot accept settlement
@@ -301,7 +295,7 @@ async function run() {
     await rental.acceptSettlement(unrelatedUser, 9999, {});
     throw new Error('FAILED: Unrelated user was able to accept settlement!');
   } catch (err) {
-    console.log('✓ Expected error for unrelated user acceptance:', err.message);
+    console.log(' Expected error for unrelated user acceptance:', err.message);
   }
 
   // Step 15: Tenant accepts settlement
@@ -309,11 +303,11 @@ async function run() {
   const acceptRes = await rental.acceptSettlement(tenantUser, 9999, {
     notes: 'Settlement accepted. Please process refund of INR 93,000.',
   });
-  console.log('✓ Settlement acceptance result:', acceptRes);
+  console.log(' Settlement acceptance result:', acceptRes);
 
   // ASSERT: Tenancy must NOT be CLOSED yet; it must remain in MOVE_OUT
   const tenancyAfterAccept = await db.one('SELECT id, stage, closed_at FROM tenancies WHERE id = 9999');
-  console.log('✓ Tenancy Stage after settlement acceptance:', tenancyAfterAccept.stage);
+  console.log(' Tenancy Stage after settlement acceptance:', tenancyAfterAccept.stage);
   if (tenancyAfterAccept.stage === 'CLOSED' || tenancyAfterAccept.stage !== 'MOVE_OUT') {
     throw new Error(`Tenancy stage should remain MOVE_OUT while refund is DUE, got ${tenancyAfterAccept.stage}`);
   }
@@ -322,7 +316,7 @@ async function run() {
   const refundPayment = await db.one(
     'SELECT id, reference_code, purpose, total_amount, status, payer_user_id, payee_user_id, notes FROM payments WHERE tenancy_id = 9999 AND purpose = "REFUND"'
   );
-  console.log('✓ Deposit Refund Payment Record:', refundPayment);
+  console.log(' Deposit Refund Payment Record:', refundPayment);
   if (refundPayment.status !== 'DUE') {
     throw new Error(`Refund payment status should be DUE, got ${refundPayment.status}`);
   }
@@ -335,7 +329,7 @@ async function run() {
 
   // Verify Next Action for Owner: Settle refund to tenant
   const detailAfterAccept = await rental.tenancyDetail(ownerUser, 9999);
-  console.log('✓ Next Action for Owner when refund is due:', detailAfterAccept.nextAction);
+  console.log(' Next Action for Owner when refund is due:', detailAfterAccept.nextAction);
 
   // Test 16: Duplicate settlement acceptance rejected
   console.log('\n16. Testing Duplicate Settlement Acceptance Protection...');
@@ -343,12 +337,11 @@ async function run() {
     await rental.acceptSettlement(tenantUser, 9999, {});
     throw new Error('FAILED: Duplicate settlement acceptance was allowed!');
   } catch (err) {
-    console.log('✓ Expected error for duplicate acceptance:', err.message);
+    console.log(' Expected error for duplicate acceptance:', err.message);
   }
 
-  // ----------------------------------------------------
   // Part G: Refund Payment Settlement & Terminal Tenancy Closure
-  // ----------------------------------------------------
+
   console.log('\n17. Testing Refund Payment Settlement & Terminal Tenancy Closure...');
 
   // Test 17: Unauthorized user (e.g. tenant or stranger) attempting to pay the refund is rejected
@@ -356,31 +349,31 @@ async function run() {
     await payments.settleByPayer(tenantUser, refundPayment.id, { method: 'UPI' });
     throw new Error('FAILED: Unauthorized user was able to settle the refund payment!');
   } catch (err) {
-    console.log('✓ Expected error for unauthorized refund settlement:', err.message);
+    console.log(' Expected error for unauthorized refund settlement:', err.message);
   }
 
   try {
     await payments.settleByPayer(unrelatedUser, refundPayment.id, { method: 'UPI' });
     throw new Error('FAILED: Unrelated user was able to settle the refund payment!');
   } catch (err) {
-    console.log('✓ Expected error for unrelated user refund settlement:', err.message);
+    console.log(' Expected error for unrelated user refund settlement:', err.message);
   }
 
   // Authorized owner settles the refund payment
   console.log('\n18. Authorized Owner settles deposit refund of ₹93,000 via internal payment engine...');
   const settleRes = await payments.settleByPayer(ownerUser, refundPayment.id, { method: 'UPI', reference: 'UPI-REFUND-93000' });
-  console.log('✓ Refund payment settlement response:', settleRes);
+  console.log(' Refund payment settlement response:', settleRes);
 
   // ASSERT: Refund payment is now PAID
   const settledRefundPayment = await db.one('SELECT id, status, paid_at FROM payments WHERE id = ?', [refundPayment.id]);
-  console.log('✓ Settled Refund Payment Record:', settledRefundPayment);
+  console.log(' Settled Refund Payment Record:', settledRefundPayment);
   if (settledRefundPayment.status !== 'PAID') {
     throw new Error(`Refund payment status should be PAID, got ${settledRefundPayment.status}`);
   }
 
   // ASSERT: Tenancy is now CLOSED
   const closedTenancy = await db.one('SELECT id, stage, closed_at FROM tenancies WHERE id = 9999');
-  console.log('✓ Closed Tenancy Record:', closedTenancy);
+  console.log(' Closed Tenancy Record:', closedTenancy);
   if (closedTenancy.stage !== 'CLOSED') throw new Error(`Tenancy stage should be CLOSED, got ${closedTenancy.stage}`);
   if (!closedTenancy.closed_at) throw new Error('Tenancy closed_at timestamp should be set');
 
@@ -390,12 +383,11 @@ async function run() {
     await payments.settleByPayer(ownerUser, refundPayment.id, { method: 'UPI' });
     throw new Error('FAILED: Duplicate payment settlement was allowed!');
   } catch (err) {
-    console.log('✓ Expected error for already-settled refund:', err.message);
+    console.log(' Expected error for already-settled refund:', err.message);
   }
 
-  // ----------------------------------------------------
   // Part H: Terminal Invariance & Safety Checks on CLOSED Tenancy
-  // ----------------------------------------------------
+
   console.log('\n20. Testing Safety & Terminal Invariance on CLOSED Tenancy...');
 
   // Monthly rent generation excludes CLOSED tenancy
@@ -439,9 +431,8 @@ async function run() {
   const finalDetail = await rental.tenancyDetail(ownerUser, 9999);
   console.log('  e. Next action on closed tenancy:', finalDetail.nextAction);
 
-  // ----------------------------------------------------
   // Part I: Zero-Refund Test (Deductions = Deposit => ₹0 Refund)
-  // ----------------------------------------------------
+
   console.log('\n21. Testing Zero-Refund Lifecycle (Deposit: ₹98,000, Deductions: ₹98,000, Refund: ₹0)...');
   await db.query('DELETE FROM payments WHERE tenancy_id = 9998');
   await db.query('DELETE FROM property_timeline WHERE tenancy_id = 9998');
@@ -519,21 +510,21 @@ async function run() {
     deductions: [{ category: 'DAMAGE', description: 'Extensive property repair', amount: 98000 }],
     notes: 'Deductions equal total deposit. Zero refund.',
   });
-  console.log('✓ Zero refund settlement proposed:', zeroSettlement);
+  console.log(' Zero refund settlement proposed:', zeroSettlement);
   if (zeroSettlement.settlement.refundAmount !== 0) throw new Error('Refund amount should be 0');
 
   // Tenant accepts zero refund settlement => Tenancy closes immediately without ₹0 payment
   const zeroAccept = await rental.acceptSettlement(tenantUser, 9998, { notes: 'Accepted zero refund' });
-  console.log('✓ Zero refund settlement accepted:', zeroAccept);
+  console.log(' Zero refund settlement accepted:', zeroAccept);
   if (zeroAccept.stage !== 'CLOSED') throw new Error('Tenancy with zero refund should be CLOSED immediately');
 
   const zeroTenancy = await db.one('SELECT id, stage, closed_at FROM tenancies WHERE id = 9998');
-  console.log('✓ Tenancy 9998 stage after zero refund acceptance:', zeroTenancy.stage);
+  console.log(' Tenancy 9998 stage after zero refund acceptance:', zeroTenancy.stage);
   if (zeroTenancy.stage !== 'CLOSED') throw new Error('Tenancy 9998 should be CLOSED');
 
   const zeroPayments = await db.query('SELECT * FROM payments WHERE tenancy_id = 9998 AND purpose = "REFUND"');
   if (zeroPayments.length !== 0) throw new Error('No refund payment should be created for zero-refund settlement');
-  console.log('✓ Verified: 0 refund payments created for zero-refund case.');
+  console.log(' Verified: 0 refund payments created for zero-refund case.');
 
   // Clean up test tenancy #9998
   await db.query('DELETE FROM payments WHERE tenancy_id = 9998');
@@ -544,9 +535,8 @@ async function run() {
   await db.query('DELETE FROM agreements WHERE tenancy_id = 9998');
   await db.query('DELETE FROM tenancies WHERE id = 9998');
 
-  // ----------------------------------------------------
   // Part J: Regression & Historical Invariance Verification
-  // ----------------------------------------------------
+
   console.log('\n22. Verifying historical regression data preservation...');
   const finalC1 = await db.one('SELECT case_number, status FROM legal_cases WHERE case_number = ?', ['ODB-LGL-2026-000001']);
   const finalC2 = await db.one('SELECT case_number, status, assigned_to FROM legal_cases WHERE case_number = ?', ['ODB-LGL-2026-000002']);
@@ -564,7 +554,7 @@ async function run() {
   if (tenancy3.stage !== 'ACTIVE') throw new Error('Primary demo Tenancy 3 altered!');
 
   console.log('\n================================================================');
-  console.log('🎉 ALL MOVE-OUT, SETTLEMENT & FINANCIAL LIFECYCLE TESTS PASSED! 🎉');
+  console.log(' ALL MOVE-OUT, SETTLEMENT & FINANCIAL LIFECYCLE TESTS PASSED! ');
   console.log('================================================================');
 
   // Clean up isolated test tenancy #9999
@@ -575,7 +565,7 @@ async function run() {
   await db.query('DELETE FROM agreement_versions WHERE agreement_id IN (SELECT id FROM agreements WHERE tenancy_id = 9999)');
   await db.query('DELETE FROM agreements WHERE tenancy_id = 9999');
   await db.query('DELETE FROM tenancies WHERE id = 9999');
-  console.log('✓ Dedicated test tenancies cleaned up safely.');
+  console.log(' Dedicated test tenancies cleaned up safely.');
 
   await app.close();
 }

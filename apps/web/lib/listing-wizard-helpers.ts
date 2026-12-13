@@ -1,7 +1,7 @@
 /**
- * Pure listing wizard state & payload helpers (Phase 8D.1).
- * Zero framework imports so node:test executes these directly.
- */
+  * Pure listing wizard state & payload helpers .
+  * Zero framework imports so node:test executes these directly.
+  */
 
 export type ListingPurpose = 'RENT' | 'SALE' | 'PG';
 export type BackendListingType = 'RENT' | 'SALE';
@@ -13,10 +13,10 @@ export const WIZARD_PURPOSE_OPTIONS: ReadonlyArray<readonly [ListingPurpose, str
 ] as const;
 
 /**
- * Valid backend properties.property_type enum values.
- * Replaces legacy invalid 'COMMERCIAL' with OFFICE, SHOP and WAREHOUSE,
- * and includes PG for PG / Co-living.
- */
+  * Valid backend properties.property_type enum values.
+  * Replaces legacy invalid 'COMMERCIAL' with OFFICE, SHOP and WAREHOUSE,
+  * and includes PG for PG / Co-living.
+  */
 export const WIZARD_PROPERTY_TYPES: ReadonlyArray<readonly [string, string]> = [
   ['APARTMENT', 'Apartment'],
   ['INDEPENDENT_HOUSE', 'Independent house'],
@@ -45,11 +45,11 @@ export function deriveListingPurpose(draft: {
 }
 
 /**
- * Maps UI purpose selection onto coherent backend fields without requiring a DB migration:
- * - RENT -> listingType='RENT' (resets propertyType from PG to APARTMENT if needed)
- * - SALE -> listingType='SALE' (resets propertyType from PG to APARTMENT if needed)
- * - PG   -> listingType='RENT', propertyType='PG'
- */
+  * Maps UI purpose selection onto coherent backend fields without requiring a DB migration:
+  * RENT -> listingType='RENT' (resets propertyType from PG to APARTMENT if needed)
+  * SALE -> listingType='SALE' (resets propertyType from PG to APARTMENT if needed)
+  * PG -> listingType='RENT', propertyType='PG'
+  */
 export function applyPurposeSelection(draft: WizardDraft, purpose: ListingPurpose): WizardDraft {
   if (purpose === 'PG') {
     return {
@@ -66,10 +66,10 @@ export function applyPurposeSelection(draft: WizardDraft, purpose: ListingPurpos
 }
 
 /**
- * Maps Step 2 propertyType selection consistently:
- * - Selecting PG sets listingType='RENT'.
- * - Legacy invalid 'COMMERCIAL' is normalized to 'OFFICE'.
- */
+  * Maps Step 2 propertyType selection consistently:
+  * Selecting PG sets listingType='RENT'.
+  * Legacy invalid 'COMMERCIAL' is normalized to 'OFFICE'.
+  */
 export function applyPropertyTypeSelection(draft: WizardDraft, propertyType: string): WizardDraft {
   const normalized = propertyType === 'COMMERCIAL' ? 'OFFICE' : propertyType;
   if (normalized === 'PG') {
@@ -85,12 +85,12 @@ function cleanNumber(value: unknown): number | undefined {
 }
 
 /**
- * Builds a clean CreatePropertyDto / UpdatePropertyDto payload from wizard state.
- * Guarantees:
- * - listingType is strictly 'RENT' | 'SALE' (never 'PG').
- * - propertyType is a valid backend enum (never 'COMMERCIAL').
- * - No non-whitelisted response fields (id, slug, status, images, etc.) leak into PATCH/POST.
- */
+  * Builds a clean CreatePropertyDto / UpdatePropertyDto payload from wizard state.
+  * Guarantees:
+  * listingType is 'RENT' | 'SALE' (never 'PG').
+  * propertyType is a valid backend enum (never 'COMMERCIAL').
+  * No non-whitelisted response fields (id, slug, status, images, etc.) leak into PATCH/POST.
+  */
 export function buildWizardPayload(
   draft: WizardDraft,
   wizardStep?: number,
@@ -157,9 +157,7 @@ export function buildWizardPayload(
   return Object.fromEntries(Object.entries(raw).filter(([, v]) => v !== undefined));
 }
 
-/**
- * Maps a persisted GET /properties/mine/:id record into initial ListingWizard draft state.
- */
+// Maps a persisted GET /properties/mine/:id record into initial ListingWizard draft state.
 export function mapPropertyToWizardDraft(property: Record<string, any>): {
   draft: WizardDraft;
   initialStep: number;
@@ -222,9 +220,7 @@ export function mapPropertyToWizardDraft(property: Record<string, any>): {
   return { draft, initialStep };
 }
 
-/**
- * Classifies how /dashboard/properties/new?id=<id> should handle a loaded property's status.
- */
+// Classifies how /dashboard/properties/new?id=<id> should handle a loaded property's status.
 export function evaluateDraftResumeStatus(status: string): 'RESUME' | 'REDIRECT_EDIT' | 'INELIGIBLE' {
   if (status === 'DRAFT') return 'RESUME';
   if (['LISTED_PRIVATELY', 'ACTIVE', 'PENDING_VERIFICATION', 'REJECTED', 'PAUSED'].includes(status)) {

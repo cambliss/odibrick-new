@@ -1,11 +1,8 @@
 #!/usr/bin/env bash
-#
 # Build and release Odibrick on the VPS.
-#   sudo -u odibrick bash scripts/deploy.sh
-#
+# sudo -u odibrick bash scripts/deploy.sh
 # Idempotent: safe to run on every release. It refuses to continue if the
 # migrations fail, so a broken schema never reaches a running process.
-#
 set -euo pipefail
 
 APP_DIR="${APP_DIR:-/var/www/odibrick}"

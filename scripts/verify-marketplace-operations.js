@@ -28,12 +28,12 @@ function assert(condition, message) {
     console.error(`  ✗ [FAIL] Assertion ${assertionCount}: ${message}`);
     throw new Error(`Assertion failed: ${message}`);
   }
-  console.log(`  ✓ ${assertionCount}. ${message}`);
+  console.log(`   ${assertionCount}. ${message}`);
 }
 
 async function runTests() {
   console.log('======================================================================');
-  console.log('ODIBRICK PHASE 9 — PROPERTY OPERATIONS & MARKETPLACE MONETIZATION');
+  console.log('ODIBRICK PROPERTY OPERATIONS & MARKETPLACE MONETIZATION');
   console.log('======================================================================\n');
 
   app = await NestFactory.createApplicationContext(AppModule, { logger: false });
@@ -95,10 +95,10 @@ async function runTests() {
   let testLeadId = null;
 
   try {
-    // =========================================================================
-    // GROUP A — MANAGEMENT AUTHORIZATION & RBAC (Assertions 1–8)
-    // =========================================================================
-    console.log('GROUP A — MANAGEMENT AUTHORIZATION & RBAC');
+
+    // GROUP A - MANAGEMENT AUTHORIZATION & RBAC (Assertions 1-8)
+
+    console.log('MANAGEMENT AUTHORIZATION & RBAC');
 
     const adminOverview = await marketplaceService.getMarketplaceOverview(adminUser);
     assert(adminOverview && adminOverview.totals, 'Admin can access marketplace overview');
@@ -142,14 +142,13 @@ async function runTests() {
 
     console.log();
 
-    // =========================================================================
-    // GROUP B — PROPERTY & LISTING LIFECYCLE & MODERATION (Assertions 9–23)
-    // =========================================================================
-    console.log('GROUP B — PROPERTY & LISTING LIFECYCLE & MODERATION');
+    // GROUP B - PROPERTY & LISTING LIFECYCLE & MODERATION (Assertions 9-23)
+
+    console.log('PROPERTY & LISTING LIFECYCLE & MODERATION');
 
     // Create a property
     const createdProp = await propertiesService.create(ownerUser, {
-      title: 'Phase 9 Sea-Facing Luxury Apartment in Bandra West',
+      title: 'Sea-Facing Luxury Apartment in Bandra West',
       listingType: 'RENT',
       propertyType: 'APARTMENT',
       bedrooms: 3,
@@ -239,10 +238,9 @@ async function runTests() {
 
     console.log();
 
-    // =========================================================================
-    // GROUP C — DETERMINISTIC DUPLICATE DETECTION (Assertions 24–28)
-    // =========================================================================
-    console.log('GROUP C — DETERMINISTIC DUPLICATE DETECTION');
+    // GROUP C - DETERMINISTIC DUPLICATE DETECTION (Assertions 24-28)
+
+    console.log('DETERMINISTIC DUPLICATE DETECTION');
 
     // Create a duplicate property with matching address and bedrooms
     const dupProp = await propertiesService.create(ownerUser, {
@@ -287,10 +285,9 @@ async function runTests() {
 
     console.log();
 
-    // =========================================================================
-    // GROUP D — MARKETPLACE PACKAGES & PREVIEW (Assertions 29–38)
-    // =========================================================================
-    console.log('GROUP D — MARKETPLACE PACKAGES & PREVIEW');
+    // GROUP D - MARKETPLACE PACKAGES & PREVIEW (Assertions 29-38)
+
+    console.log('MARKETPLACE PACKAGES & PREVIEW');
 
     const packages = await marketplaceService.listPackages();
     assert(packages.length >= 3, `Packages catalog returned ${packages.length} active packages`);
@@ -315,10 +312,9 @@ async function runTests() {
 
     console.log();
 
-    // =========================================================================
-    // GROUP E — PACKAGE PURCHASE & COMMERCIAL OBLIGATION (Assertions 39–50)
-    // =========================================================================
-    console.log('GROUP E — PACKAGE PURCHASE & COMMERCIAL OBLIGATION');
+    // GROUP E - PACKAGE PURCHASE & COMMERCIAL OBLIGATION (Assertions 39-50)
+
+    console.log('PACKAGE PURCHASE & COMMERCIAL OBLIGATION');
 
     const purchaseRes = await marketplaceService.purchasePackage(ownerUser, testProperty1Id, featuredPkg.id);
     testPromotionId = purchaseRes.promotionId;
@@ -357,10 +353,9 @@ async function runTests() {
 
     console.log();
 
-    // =========================================================================
-    // GROUP F — PAYMENT SETTLEMENT & PROMOTION ACTIVATION (Assertions 51–60)
-    // =========================================================================
-    console.log('GROUP F — PAYMENT SETTLEMENT & PROMOTION ACTIVATION');
+    // GROUP F - PAYMENT SETTLEMENT & PROMOTION ACTIVATION (Assertions 51-60)
+
+    console.log('PAYMENT SETTLEMENT & PROMOTION ACTIVATION');
 
     // Settle payment via PaymentsService
     const settleRes = await paymentsService.settleByPayer(ownerUser, testPaymentId, {
@@ -398,10 +393,9 @@ async function runTests() {
 
     console.log();
 
-    // =========================================================================
-    // GROUP G — PROMOTION EXPIRY & AUTOMATED REVERSION (Assertions 61–68)
-    // =========================================================================
-    console.log('GROUP G — PROMOTION EXPIRY & AUTOMATED REVERSION');
+    // GROUP G - PROMOTION EXPIRY & AUTOMATED REVERSION (Assertions 61-68)
+
+    console.log('PROMOTION EXPIRY & AUTOMATED REVERSION');
 
     // Backdate promotion end date to simulate expiration
     await db.execute(
@@ -428,10 +422,9 @@ async function runTests() {
 
     console.log();
 
-    // =========================================================================
-    // GROUP H — MANAGEMENT VISIBILITY OVERRIDE (Assertions 69–75)
-    // =========================================================================
-    console.log('GROUP H — MANAGEMENT VISIBILITY OVERRIDE');
+    // GROUP H - MANAGEMENT VISIBILITY OVERRIDE (Assertions 69-75)
+
+    console.log('MANAGEMENT VISIBILITY OVERRIDE');
 
     const overrideRes = await marketplaceService.managementOverridePromotion(adminUser, testProperty1Id, {
       action: 'PREMIUM',
@@ -459,10 +452,9 @@ async function runTests() {
 
     console.log();
 
-    // =========================================================================
-    // GROUP I — LEADS, ENQUIRIES & ATTRIBUTION (Assertions 76–86)
-    // =========================================================================
-    console.log('GROUP I — LEADS, ENQUIRIES & ATTRIBUTION');
+    // GROUP I - LEADS, ENQUIRIES & ATTRIBUTION (Assertions 76-86)
+
+    console.log('LEADS, ENQUIRIES & ATTRIBUTION');
 
     // Record lead with attribution
     const leadRes = await marketplaceService.recordLead(tenantUser, {
@@ -511,15 +503,14 @@ async function runTests() {
 
     console.log();
 
-    // =========================================================================
-    // GROUP J — PHASE 7 RECONCILIATION INTEGRATION (Rule 9) (Assertions 87–91)
-    // =========================================================================
-    console.log('GROUP J — PHASE 7 RECONCILIATION INTEGRATION (Rule 9)');
+    // GROUP J - RECONCILIATION INTEGRATION (Assertions 87-91)
+
+    console.log('RECONCILIATION INTEGRATION');
 
     const reconRun = await financialOpsService.runReconciliation(adminUser, {
       periodStart: '2026-01-01',
       periodEnd: '2026-12-31',
-      notes: 'Phase 9 Marketplace & Promotion validation run',
+      notes: 'Marketplace & Promotion validation run',
     });
 
     const runNum = reconRun.runNumber || reconRun.run_number;
@@ -534,10 +525,9 @@ async function runTests() {
 
     console.log();
 
-    // =========================================================================
-    // GROUP K — AUDIT LOGS & GOVERNANCE (Assertions 92–98)
-    // =========================================================================
-    console.log('GROUP K — AUDIT LOGS & GOVERNANCE');
+    // GROUP K - AUDIT LOGS & GOVERNANCE (Assertions 92-98)
+
+    console.log('AUDIT LOGS & GOVERNANCE');
 
     const recentAudit = await db.query(
       `SELECT action FROM audit_logs
@@ -556,10 +546,9 @@ async function runTests() {
 
     console.log();
 
-    // =========================================================================
-    // GROUP L — HISTORICAL DATA INVARIANTS & INTEGRITY (Assertions 99–105)
-    // =========================================================================
-    console.log('GROUP L — HISTORICAL DATA INVARIANTS & INTEGRITY');
+    // GROUP L - HISTORICAL DATA INVARIANTS & INTEGRITY (Assertions 99-105)
+
+    console.log('HISTORICAL DATA INVARIANTS & INTEGRITY');
 
     const paymentCount = await db.one('SELECT COUNT(*) AS c FROM payments');
     assert(Number(paymentCount.c) > 0, 'Payments ledger intact');

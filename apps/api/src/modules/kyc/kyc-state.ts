@@ -1,9 +1,9 @@
 /**
- * KYC lifecycle rules (pure, no I/O).
- *
- * IN_REVIEW is a legacy value that still exists on historical rows; it is read
- * as "awaiting review" but never written by new code.
- */
+  * KYC lifecycle rules (pure, no I/O).
+  *
+  * IN_REVIEW is a legacy value that still exists on historical rows; it is read
+  * as "awaiting review" but never written by new code.
+  */
 export const KYC_STATUSES = [
   'NOT_STARTED',
   'SUBMITTED',
@@ -22,12 +22,12 @@ export type KycStatus = (typeof KYC_STATUSES)[number];
 export type DecisionSource = 'AUTOMATED' | 'MANUAL' | 'OVERRIDE';
 
 /**
- * Who is causing the transition:
- *  USER     – the KYC subject (submission / resubmission only)
- *  SYSTEM   – the verification orchestrator / scheduled jobs
- *  REVIEWER – a KYC team member using the normal decision endpoints
- *  OVERRIDE – an ADMIN/SUPER_ADMIN holding kyc.override
- */
+  * Who is causing the transition:
+  * USER - the KYC subject (submission / resubmission only)
+  * SYSTEM - the verification orchestrator / scheduled jobs
+  * REVIEWER - a KYC team member using the normal decision endpoints
+  * OVERRIDE - an ADMIN/SUPER_ADMIN holding kyc.override
+  */
 export type TransitionActor = 'USER' | 'SYSTEM' | 'REVIEWER' | 'OVERRIDE';
 
 export const REVIEWER_DECISION_SOURCE: Record<TransitionActor, DecisionSource | null> = {

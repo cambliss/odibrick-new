@@ -1,8 +1,6 @@
 #!/usr/bin/env bash
-#
 # One-time server preparation for a fresh Ubuntu 22.04/24.04 VPS.
-# Run as a sudo-capable user:  sudo bash scripts/setup-server.sh
-#
+# Run as a sudo-capable user: sudo bash scripts/setup-server.sh
 set -euo pipefail
 
 APP_USER="odibrick"

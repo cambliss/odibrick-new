@@ -3,10 +3,10 @@ export type AppAccessMode = 'FULL' | 'PARTNER_ONBOARDING' | 'PARTNER_OPS';
 const VALID_MODES: readonly AppAccessMode[] = ['FULL', 'PARTNER_ONBOARDING', 'PARTNER_OPS'] as const;
 
 /**
- * Resolves the web application access mode from environment configuration.
- * Fails closed on invalid values. When APP_ACCESS_MODE_REQUIRED=true,
- * refuses to fall back to FULL if APP_ACCESS_MODE is missing.
- */
+  * Resolves the web application access mode from environment configuration.
+  * Fails closed on invalid values. When APP_ACCESS_MODE_REQUIRED=true,
+  * refuses to fall back to FULL if APP_ACCESS_MODE is missing.
+  */
 export function resolveWebAccessMode(
   rawMode?: string,
   requireExplicit?: boolean,
@@ -63,12 +63,12 @@ export function resolveWebAccessMode(
 }
 
 /**
- * Phase 9A fail-closed feature gate for public partner landing pages and KYC application routes
- * (`/`, `/agent`, `/builder`, `/agent/apply`, `/builder/apply`).
- *
- * Defaults strictly to `false` so the currently deployed invitation-only partner portal remains
- * completely unchanged unless explicitly enabled (`PARTNER_PUBLIC_ONBOARDING_ENABLED=true`).
- */
+  * fail-closed feature gate for public partner landing pages and KYC application routes
+  * (`/`, `/agent`, `/builder`, `/agent/apply`, `/builder/apply`).
+  *
+  * Defaults to `false` so the currently deployed invitation-only partner portal remains
+  * completely unchanged unless explicitly enabled (`PARTNER_PUBLIC_ONBOARDING_ENABLED=true`).
+  */
 export function isPartnerPublicOnboardingEnabled(rawFlag?: string): boolean {
   const value =
     rawFlag !== undefined
@@ -81,10 +81,10 @@ export function isPartnerPublicOnboardingEnabled(rawFlag?: string): boolean {
 }
 
 /**
- * Phase 9C fail-closed gate for the separate internal Partner Operations staff surface
- * (`/ops/partner-applications/*`, proposed hostname `ops.odibrick.com`).
- * Always `false` on the public partner portal.
- */
+  * fail-closed gate for the separate internal Partner Operations staff surface
+  * (`/ops/partner-applications/*`, proposed hostname `ops.odibrick.com`).
+  * Always `false` on the public partner portal.
+  */
 export function isPartnerOpsStaffSurfaceEnabled(rawFlag?: string): boolean {
   const value =
     rawFlag !== undefined

@@ -333,7 +333,7 @@ describe('DatabaseService - Startup Migration Safety Policy', () => {
     );
   });
 
-  it('enforces strict TLS verifyIdentity + rejectUnauthorized + minVersion and top-level connectTimeout (Phase 8G.1B.1)', async () => {
+  it('enforces strict TLS verifyIdentity + rejectUnauthorized + minVersion and top-level connectTimeout', async () => {
     const { resolveDbConnectTimeoutMs, resolveDbConnectionLimit } = require('../../config/configuration');
 
     expect(resolveDbConnectTimeoutMs(undefined)).toBe(10_000);

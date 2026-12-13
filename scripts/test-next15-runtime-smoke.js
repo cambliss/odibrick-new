@@ -33,7 +33,7 @@ function request(url, options = {}) {
 
 async function runSmokeTests() {
   console.log('============================================================');
-  console.log('ODIBRICK — NEXT.JS 15.5.28 RUNTIME SMOKE TEST SUITE');
+  console.log('ODIBRICK - NEXT.JS 15.5.28 RUNTIME SMOKE TEST SUITE');
   console.log('Testing Web (http://localhost:3000) & API (http://localhost:4000)');
   console.log('============================================================\n');
 
@@ -104,7 +104,7 @@ async function runSmokeTests() {
     const cookies = setCookieHeaders.map((c) => c.split(';')[0]).join('; ');
     assert(cookies.includes('odb_at='), 'Cookie header includes odb_at access token');
 
-    // Test 5: Cookie Forwarding to Protected Dashboard Pages (Next.js 15 await headers())
+    // Test 5: Cookie Forwarding to Protected Dashboard Pages (Next.js 15 await headers)
     console.log('\n--- 5. Testing Cookie Forwarding & Protected SSR Dashboard Routes ---');
     const dashboardRes = await request('http://127.0.0.1:3000/dashboard', {
       headers: { Cookie: cookies },

@@ -7,12 +7,12 @@ const results = JSON.parse(fs.readFileSync(path.join(__dirname, 'functional-test
 console.log(`Generating artifacts from ${results.length} test assertions and ${inventory.apiEndpoints.length} discovered endpoints...`);
 
 // 1. Generate ODIBRICK_EXHAUSTIVE_FEATURE_TEST_MATRIX.md
-let matrixMd = `# ODIBRICK — EXHAUSTIVE FEATURE TEST MATRIX
+let matrixMd = `# ODIBRICK - EXHAUSTIVE FEATURE TEST MATRIX
 
-**Execution Date**: 2026-10-05  
-**Monorepo**: \`odibrick\` (Phases 1–19 Acceptance Test)  
-**Test Suite**: Role-by-Role Manual & Automated Acceptance Verification  
-**Total Features & Test Cases**: ${results.length}  
+**Execution Date**: 2026-10-05
+**Monorepo**: \`odibrick\` (Phases 1-19 Acceptance Test)
+**Test Suite**: Role-by-Role Manual & Automated Acceptance Verification
+**Total Features & Test Cases**: ${results.length}
 
 ---
 
@@ -87,12 +87,12 @@ const p2Defects = results.filter(r => r.status !== 'PASS' && r.severity === 'P2'
 const p3Defects = results.filter(r => r.status !== 'PASS' && (r.severity === 'P3' || r.severity === 'INFO'));
 
 // 3. Generate ODIBRICK_FEATURE_TEST_REPORT.md
-let reportMd = `# ODIBRICK — EXHAUSTIVE FEATURE TEST & ACCEPTANCE REPORT
+let reportMd = `# ODIBRICK - EXHAUSTIVE FEATURE TEST & ACCEPTANCE REPORT
 
-**Version**: 1.0.0  
-**Audit & Test Date**: 2026-10-05  
-**Repository**: \`cambliss/odibrick-new\`  
-**Test Standard**: Full End-to-End Functional Acceptance (Browser + API + Database + RBAC)  
+**Version**: 1.0.0
+**Audit & Test Date**: 2026-10-05
+**Repository**: \`cambliss/odibrick-new\`
+**Test Standard**: Full End-to-End Functional Acceptance (Browser + API + Database + RBAC)
 
 ---
 

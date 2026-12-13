@@ -15,10 +15,10 @@ export interface NotificationInput {
 }
 
 /**
- * Single entry point for every user-facing message.
- * Email/SMS/WhatsApp adapters are deliberately thin: until a provider is
- * contracted they log and mark the row SKIPPED rather than faking delivery.
- */
+  * Single entry point for every user-facing message.
+  * Email/SMS/WhatsApp adapters are thin: until a provider is
+  * contracted they log and mark the row SKIPPED rather than faking delivery.
+  */
 @Injectable()
 export class NotificationsService {
   private readonly logger = new Logger(NotificationsService.name);
@@ -92,7 +92,7 @@ export class NotificationsService {
     const provider =
       channel === 'EMAIL' ? this.config.get('providers.email') : this.config.get('providers.sms');
     if (!provider || provider === 'log') {
-      this.logger.log(`[${channel}] user=${userId} "${title}" — no provider configured, not delivered`);
+      this.logger.log(`[${channel}] user=${userId} "${title}" - no provider configured, skipped`);
       return 'SKIPPED';
     }
     // Real adapters plug in here (SES/Sendgrid/MSG91/Gupshup). Until then, never claim delivery.

@@ -32,9 +32,7 @@ export class AnalyticsService {
     private readonly audit: AuditService,
   ) {}
 
-  /**
-   * Helper to parse date filters safely and return SQL boundary conditions.
-   */
+  // Helper to parse date filters safely and return SQL boundary conditions.
   public resolveDateRange(dto: AnalyticsQueryDto, dateColumn = 'created_at'): {
     start: Date;
     end: Date;
@@ -88,18 +86,14 @@ export class AnalyticsService {
     };
   }
 
-  /**
-   * Helper to safely calculate percentages with zero-denominator handling.
-   */
+  // Helper to safely calculate percentages with zero-denominator handling.
   private calcRate(numerator: number, denominator: number): number {
     if (!denominator || denominator <= 0) return 0;
     const rate = (numerator / denominator) * 100;
     return Math.round(rate * 10) / 10;
   }
 
-  /**
-   * 1. Management Executive Overview KPIs
-   */
+  // 1. Management Executive Overview KPIs
   async getOverview(dto: AnalyticsQueryDto): Promise<PlatformOverviewKpis> {
     const { start, end } = this.resolveDateRange(dto);
 
@@ -241,9 +235,7 @@ export class AnalyticsService {
     };
   }
 
-  /**
-   * 2. Property Funnel & Listing Performance
-   */
+  // 2. Property Funnel & Listing Performance
   async getPropertyAnalytics(dto: AnalyticsQueryDto): Promise<{
     funnel: PropertyFunnelMetrics;
     listings: ListingPerformanceItem[];
@@ -371,9 +363,7 @@ export class AnalyticsService {
     return { funnel, listings };
   }
 
-  /**
-   * 3. Lead Conversion Analytics
-   */
+  // 3. Lead Conversion Analytics
   async getLeadAnalytics(dto: AnalyticsQueryDto): Promise<LeadAnalyticsMetrics> {
     const { start, end } = this.resolveDateRange(dto);
 
@@ -441,9 +431,7 @@ export class AnalyticsService {
     };
   }
 
-  /**
-   * 4. Property Visit Analytics
-   */
+  // 4. Property Visit Analytics
   async getVisitAnalytics(dto: AnalyticsQueryDto): Promise<VisitAnalyticsMetrics> {
     const { start, end } = this.resolveDateRange(dto);
 
@@ -512,9 +500,7 @@ export class AnalyticsService {
     };
   }
 
-  /**
-   * 5. Rental Application Analytics
-   */
+  // 5. Rental Application Analytics
   async getApplicationAnalytics(dto: AnalyticsQueryDto): Promise<ApplicationAnalyticsMetrics> {
     const { start, end } = this.resolveDateRange(dto);
 
@@ -555,9 +541,7 @@ export class AnalyticsService {
     };
   }
 
-  /**
-   * 6. Tenancy Lifecycle & Bottlenecks
-   */
+  // 6. Tenancy Lifecycle & Bottlenecks
   async getTenancyAnalytics(dto: AnalyticsQueryDto): Promise<TenancyLifecycleMetrics> {
     const [stageRows, durationRow, renewalsRow, disputesRow] = await Promise.all([
       this.db.query<any>(
@@ -604,9 +588,7 @@ export class AnalyticsService {
     };
   }
 
-  /**
-   * 7. Legal & Agreement Workflow Analytics
-   */
+  // 7. Legal & Agreement Workflow Analytics
   async getLegalAnalytics(dto: AnalyticsQueryDto): Promise<LegalAnalyticsMetrics> {
     const { start, end } = this.resolveDateRange(dto);
 
@@ -652,9 +634,7 @@ export class AnalyticsService {
     };
   }
 
-  /**
-   * 8. Central Financial Analytics & Revenue Classification
-   */
+  // 8. Central Financial Analytics & Revenue Classification
   async getFinanceAnalytics(dto: AnalyticsQueryDto): Promise<FinancialAnalyticsMetrics> {
     const { start, end } = this.resolveDateRange(dto, 'paid_at');
 
@@ -734,9 +714,7 @@ export class AnalyticsService {
     };
   }
 
-  /**
-   * 9. Payment Performance & Collection Trends
-   */
+  // 9. Payment Performance & Collection Trends
   async getPaymentAnalytics(dto: AnalyticsQueryDto): Promise<PaymentPerformanceMetrics> {
     const { start, end } = this.resolveDateRange(dto);
 
@@ -793,9 +771,7 @@ export class AnalyticsService {
     };
   }
 
-  /**
-   * 10. Maintenance Operations Analytics
-   */
+  // 10. Maintenance Operations Analytics
   async getMaintenanceAnalytics(dto: AnalyticsQueryDto): Promise<MaintenanceAnalyticsMetrics> {
     const { start, end } = this.resolveDateRange(dto);
 
@@ -834,9 +810,7 @@ export class AnalyticsService {
     };
   }
 
-  /**
-   * 11. Dispute Resolution Analytics
-   */
+  // 11. Dispute Resolution Analytics
   async getDisputeAnalytics(dto: AnalyticsQueryDto): Promise<DisputeAnalyticsMetrics> {
     const { start, end } = this.resolveDateRange(dto);
 
@@ -885,9 +859,7 @@ export class AnalyticsService {
     };
   }
 
-  /**
-   * 12. Compliance & KYC Analytics (Privacy-Preserving)
-   */
+  // 12. Compliance & KYC Analytics (Privacy-Preserving)
   async getComplianceAnalytics(dto: AnalyticsQueryDto): Promise<ComplianceAnalyticsMetrics> {
     const [kycSummary, docSummary, excSummary] = await Promise.all([
       this.db.one<any>(
@@ -930,9 +902,7 @@ export class AnalyticsService {
     };
   }
 
-  /**
-   * 13. Operations Control Tower Analytics (Phase 15 Integration)
-   */
+  // 13. Operations Control Tower Analytics
   async getOperationsAnalytics(dto: AnalyticsQueryDto): Promise<OperationsAnalyticsMetrics> {
     const { start, end } = this.resolveDateRange(dto);
 
@@ -1007,9 +977,7 @@ export class AnalyticsService {
     };
   }
 
-  /**
-   * 14. Automation Engine Analytics (Phase 14 Integration)
-   */
+  // 14. Automation Engine Analytics
   async getAutomationAnalytics(dto: AnalyticsQueryDto): Promise<AutomationAnalyticsMetrics> {
     const { start, end } = this.resolveDateRange(dto);
 
@@ -1058,9 +1026,7 @@ export class AnalyticsService {
     };
   }
 
-  /**
-   * 15. Standard Tabular Business Intelligence Reports
-   */
+  // 15. Standard Tabular Business Intelligence Reports
   async getReport(reportType: string, dto: AnalyticsQueryDto): Promise<ReportPayload> {
     const normalizedType = reportType.toLowerCase().replace(/-/g, '_');
     const { start, end, rangeName } = this.resolveDateRange(dto);
@@ -1306,9 +1272,7 @@ export class AnalyticsService {
     }
   }
 
-  /**
-   * 16. CSV Export with Audit Trail
-   */
+  // 16. CSV Export with Audit Trail
   async exportReportCsv(
     user: AuthUser,
     reportType: string,

@@ -13,7 +13,7 @@ const testUser: AuthUser = {
   permissions: ['property.create'],
 };
 
-describe('StorageController - D-17 Upload Restrictions', () => {
+describe('StorageController - Upload Restrictions', () => {
   let controller: StorageController;
   let storage: jest.Mocked<Partial<StorageService>>;
 

@@ -17,7 +17,7 @@ function isAllowedBrevoBaseUrl(urlStr: string): boolean {
   try {
     const u = new URL(urlStr);
     if (u.protocol === 'https:') return true;
-    // Allow plain HTTP strictly for local loopback HTTP provider stubs in tests
+    // Allow plain HTTP for local loopback HTTP provider stubs in tests
     if (u.protocol === 'http:' && (u.hostname === '127.0.0.1' || u.hostname === 'localhost')) {
       return true;
     }
@@ -37,14 +37,14 @@ function sanitizeProviderError(raw: string): string {
 }
 
 /**
- * Production Brevo Transactional Email REST API v3 adapter.
- * - Strict configuration validation (API key, verified sender email, sender name, HTTPS URL).
- * - Bounded retry policy ONLY for transient 429/5xx/connection errors (never retries 4xx client errors
- *   or ambiguous request timeouts where provider acceptance is uncertain).
- * - Distinguishes provider acceptance (ACCEPTED) from actual mailbox delivery.
- * - Never logs API keys, OTPs, activation links, or sensitive payloads.
- * - Never masks SKIPPED, FAILED, or TIMED_OUT_UNCERTAIN as confirmed delivery.
- */
+  * Production Brevo Transactional Email REST API v3 adapter.
+  * Strict configuration validation (API key, verified sender email, sender name, HTTPS URL).
+  * Bounded retry policy ONLY for transient 429/5xx/connection errors (never retries 4xx client errors
+  * or ambiguous request timeouts where provider acceptance is uncertain).
+  * Distinguishes provider acceptance (ACCEPTED) from actual mailbox delivery.
+  * Never logs API keys, OTPs, activation links, or sensitive payloads.
+  * Never masks SKIPPED, FAILED, or TIMED_OUT_UNCERTAIN as confirmed delivery.
+  */
 export class BrevoEmailAdapter implements EmailProvider {
   readonly name = 'brevo';
   private readonly logger = new Logger(BrevoEmailAdapter.name);
@@ -231,9 +231,9 @@ export class BrevoEmailAdapter implements EmailProvider {
 }
 
 /**
- * Isolated in-memory test/development email provider (zero external network traffic).
- * Refused in production when NODE_ENV === 'production'.
- */
+  * Isolated in-memory test/development email provider (zero external network traffic).
+  * Refused in production when NODE_ENV === 'production'.
+  */
 export class MockTestEmailAdapter implements EmailProvider {
   readonly name = 'mock';
   public readonly sent: Array<EmailSendRequest & { messageId: string; sentAt: string }> = [];
@@ -273,9 +273,9 @@ export class MockTestEmailAdapter implements EmailProvider {
 }
 
 /**
- * Fail-closed disabled email provider used when NOTIFICATION_EMAIL_PROVIDER=log/disabled.
- * Never falsely reports an email as ACCEPTED or SENT.
- */
+  * Fail-closed disabled email provider used when NOTIFICATION_EMAIL_PROVIDER=log/disabled.
+  * Never falsely reports an email as ACCEPTED or SENT.
+  */
 export class DisabledEmailAdapter implements EmailProvider {
   readonly name = 'disabled';
 

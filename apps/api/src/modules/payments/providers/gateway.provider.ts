@@ -4,13 +4,13 @@ import { ConfigService } from '@nestjs/config';
 import { CollectionOrder, PaymentProvider, RefundResult, VerifiedPayment } from './payment-provider.interface';
 
 /**
- * Skeleton for a licensed payment aggregator (Razorpay, Cashfree, PayU...).
- *
- * The signature check below is real; the HTTP calls are intentionally left
- * unimplemented so that nothing in this repository can report a successful
- * payment that did not happen. Fill in createOrder/refund against the chosen
- * provider's API once the merchant account exists.
- */
+  * Skeleton for a licensed payment aggregator (Razorpay, Cashfree, PayU...).
+  *
+  * The signature check below is real; the HTTP calls are intentionally left
+  * unimplemented so that nothing in this repository can report a successful
+  * payment that did not happen. Fill in createOrder/refund against the chosen
+  * provider's API once the merchant account exists.
+  */
 @Injectable()
 export class GatewayPaymentProvider implements PaymentProvider {
   readonly key = 'gateway';

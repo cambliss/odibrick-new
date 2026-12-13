@@ -129,9 +129,9 @@ export class InspectionsService {
   }
 
   /**
-   * Media carries two timestamps: the device's and the server's. Only the
-   * server timestamp is trustworthy, and both are shown in the report.
-   */
+    * Media carries two timestamps: the device's and the server's. Only the
+    * server timestamp is trustworthy, and both are shown in the report.
+    */
   async addMedia(user: AuthUser, id: number, dto: AddMediaDto) {
     const inspection = await this.assertEditable(user, id);
     const mediaId = await this.db.insert('inspection_media', {
@@ -287,7 +287,7 @@ export class InspectionsService {
     );
   }
 
-  // ------------------------------------------------------------ internals
+  // internals
   private async assertEditable(user: AuthUser, id: number) {
     const inspection = await this.db.one<any>(
       `SELECT i.*, t.owner_user_id, t.tenant_user_id FROM inspections i

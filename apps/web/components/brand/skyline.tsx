@@ -4,9 +4,9 @@ type SkylineProps = {
 };
 
 /**
- * Deterministic architectural skyline silhouette from the Odibrick brand system:
- * flat geometric buildings in deep green with muted sage windows.
- */
+  * Deterministic architectural skyline silhouette from the Odibrick brand system:
+  * flat geometric buildings in deep green with muted sage windows.
+  */
 export function Skyline({ variant = 'hero', className = '' }: SkylineProps) {
   const isHero = variant === 'hero';
   const width = 1440;

@@ -5,7 +5,7 @@ const partnerPortal = (process.env.APP_ACCESS_MODE ?? '').trim().toUpperCase() =
 
 export default function robots(): MetadataRoute.Robots {
   // Restricted partner portal: disallow everything and publish no sitemap. Robots directives are
-  // not access control — the API and route restrictions are.
+  // not access control - the API and route restrictions are.
   if (partnerPortal) {
     return { rules: [{ userAgent: '*', disallow: '/' }] };
   }

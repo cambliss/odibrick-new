@@ -201,9 +201,9 @@ export class StaffMfaService {
   }
 
   /**
-   * Step 1 of staff sign-in: verifies email + Argon2id password + staff role.
-   * NEVER issues privileged access/refresh tokens! Issues a short-lived single-use MFA challenge.
-   */
+    * Step 1 of staff sign-in: verifies email + Argon2id password + staff role.
+    * NEVER issues privileged access/refresh tokens! Issues a short-lived single-use MFA challenge.
+    */
   async loginWithPassword(
     emailRaw: string,
     password: string,
@@ -309,10 +309,10 @@ export class StaffMfaService {
   }
 
   /**
-   * Generates encrypted TOTP secret + local offline QR data URL + manual setup key.
-   * Requires BOTH a valid ENROLLMENT challenge AND a valid, unexpired out-of-band
-   * enrollment authorization code (preventing unauthorized enrollment via a compromised password alone).
-   */
+    * Generates encrypted TOTP secret + local offline QR data URL + manual setup key.
+    * Requires BOTH a valid ENROLLMENT challenge AND a valid, unexpired out-of-band
+    * enrollment authorization code (preventing unauthorized enrollment via a compromised password alone).
+    */
   async beginEnrollment(rawChallengeToken: string | undefined, enrollmentAuthCode: string | undefined) {
     this.assertOpsSurfaceEnabled();
     if (!rawChallengeToken || rawChallengeToken.length < 32) {
@@ -733,9 +733,9 @@ export class StaffMfaService {
   }
 
   /**
-   * Authorizes controlled initial/reset MFA enrollment for a subordinate staff account.
-   * Returns a one-time 30-minute enrollment authorization code stored hash-only.
-   */
+    * Authorizes controlled initial/reset MFA enrollment for a subordinate staff account.
+    * Returns a one-time 30-minute enrollment authorization code stored hash-only.
+    */
   async authorizeStaffEnrollment(
     targetUserId: number,
     input: { currentTotpCode: string; reason: string },
@@ -823,13 +823,13 @@ export class StaffMfaService {
   }
 
   /**
-   * Controlled Staff MFA Reset:
-   * - KYC_TEAM: strictly forbidden from resetting any account.
-   * - ADMIN: may reset KYC_TEAM only (cannot reset ADMIN or SUPER_ADMIN).
-   * - SUPER_ADMIN: may reset ADMIN or KYC_TEAM.
-   * - Requires actor's live TOTP confirmation + reason; revokes all target sessions & recovery codes,
-   *   and issues a fresh 30-minute one-time enrollment authorization code for controlled re-enrollment.
-   */
+    * Controlled Staff MFA Reset:
+    * KYC_TEAM: forbidden from resetting any account.
+    * ADMIN: may reset KYC_TEAM only (cannot reset ADMIN or SUPER_ADMIN).
+    * SUPER_ADMIN: may reset ADMIN or KYC_TEAM.
+    * Requires actor's live TOTP confirmation + reason; revokes all target sessions & recovery codes,
+    * and issues a fresh 30-minute one-time enrollment authorization code for controlled re-enrollment.
+    */
   async resetStaffMfa(
     targetUserId: number,
     input: { currentTotpCode: string; reason: string },

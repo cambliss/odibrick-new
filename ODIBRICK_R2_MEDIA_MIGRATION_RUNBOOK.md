@@ -1,10 +1,10 @@
-# ODIBRICK — CLOUDFLARE R2 PRODUCTION MEDIA MIGRATION RUNBOOK
+# ODIBRICK - CLOUDFLARE R2 PRODUCTION MEDIA MIGRATION RUNBOOK
 
-**Target Service:** Render Web Service `@odibrick/api`  
-**Web Frontend:** Vercel (`https://odibrick-new-web.vercel.app`)  
-**Production API:** `https://odibrick-new-backend.onrender.com`  
-**Database:** Aiven MySQL (`odibrick_v2`)  
-**Target Storage Driver:** Cloudflare R2 via `@aws-sdk/client-s3`  
+**Target Service:** Render Web Service `@odibrick/api`
+**Web Frontend:** Vercel (`https://odibrick-new-web.vercel.app`)
+**Production API:** `https://odibrick-new-backend.onrender.com`
+**Database:** Aiven MySQL (`odibrick_v2`)
+**Target Storage Driver:** Cloudflare R2 via `@aws-sdk/client-s3`
 **Status:** READY FOR OPERATOR REVIEW & AUTHORIZATION (LOCAL IMPLEMENTATION & TESTS PASSED)
 
 ---
@@ -112,7 +112,7 @@ node scripts/migrate-local-media-to-r2.mjs --dry-run
 
 ---
 
-## 5. Phase 1: Uploading Media to Cloudflare R2
+## 5. Uploading Media to Cloudflare R2
 
 *Operator authorization is required before running this step.*
 
@@ -141,7 +141,7 @@ Ensure output reports `Verified On Target: 356` and `Failures / Errors: 0`. The 
 
 ---
 
-## 6. Phase 2: Deploying Application Code Changes
+## 6. Deploying Application Code Changes
 
 Deploy the tested application code changes to Render:
 - `apps/api/src/modules/storage/storage.service.ts`: XML escaping in `generateFallbackSvg()`, S3Driver fallback for property photos, normalized driver casing.
@@ -152,7 +152,7 @@ Commit and push to the deployment branch triggering Render build, or wait for ma
 
 ---
 
-## 7. Phase 3: Controlled Render Configuration Switch
+## 7. Controlled Render Configuration Switch
 
 1. Open **Render Dashboard** -> Web Service `@odibrick/api`.
 2. Navigate to **Environment**.
@@ -212,7 +212,7 @@ Perform the following smoke tests against production:
 
 1. **Render's Ephemeral Filesystem Does NOT Provide Durable Storage:**
    - Render Web Services deploy stateless Docker containers. The container filesystem is completely wiped and recreated on every redeploy, manual restart, or automatic instance replacement.
-   - All media directories (`/storage/`, `/uploads/`, `apps/api/storage/`) are explicitly excluded in `.gitignore` (lines 12–14) and are **never baked into the git repository or Docker deployment bundle**.
+   - All media directories (`/storage/`, `/uploads/`, `apps/api/storage/`) are explicitly excluded in `.gitignore` (lines 12-14) and are **never baked into the git repository or Docker deployment bundle**.
    - Therefore, a deployed Render container starts with an **empty** media directory.
 2. **Switching to `LOCAL` Does NOT Restore Missing Media:**
    - **Crucial Warning:** Switching `STORAGE_DRIVER=LOCAL` in Render does NOT bring back missing property photos. It merely instructs the API to read from Render's empty container disk.

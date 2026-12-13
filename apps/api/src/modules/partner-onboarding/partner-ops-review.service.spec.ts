@@ -26,7 +26,7 @@ function startMockClamd(reply: string): Promise<{ server: net.Server; port: numb
   });
 }
 
-describe('Phase 9C — ClamAV Scanner, Ops Staff Surface & CLI KYC Enforcement', () => {
+describe('ClamAV Scanner, Ops Staff Surface & CLI KYC Enforcement', () => {
   it('ClamAvMalwareScanner handles CLEAN, INFECTED, and unreachable fail-closed QUARANTINED', async () => {
     const cleanSrv = await startMockClamd('stream: OK');
     try {

@@ -13,10 +13,10 @@ async function main() {
   const [roles] = await conn.query(`SELECT id, name, created_at FROM roles ORDER BY id`);
   const [permissions] = await conn.query(`SELECT id, code, resource, action, description FROM permissions ORDER BY id`);
   const [rolePerms] = await conn.query(`
-    SELECT r.name as role_name, p.code, p.resource, p.action, p.description 
-    FROM role_permissions rp 
-    JOIN roles r ON rp.role_id = r.id 
-    JOIN permissions p ON rp.permission_id = p.id 
+    SELECT r.name as role_name, p.code, p.resource, p.action, p.description
+    FROM role_permissions rp
+    JOIN roles r ON rp.role_id = r.id
+    JOIN permissions p ON rp.permission_id = p.id
     ORDER BY r.name, p.code
   `);
   const [users] = await conn.query(`

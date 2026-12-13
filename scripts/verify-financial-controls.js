@@ -8,7 +8,7 @@ const { DatabaseService } = require('../apps/api/dist/common/database/database.s
 
 async function run() {
   console.log('======================================================================');
-  console.log('ODIBRICK PHASE 7 — FINANCIAL OPERATIONS & RECONCILIATION SUITE');
+  console.log('ODIBRICK FINANCIAL OPERATIONS & RECONCILIATION SUITE');
   console.log('======================================================================\n');
 
   const app = await NestFactory.createApplicationContext(AppModule, { logger: false });
@@ -23,11 +23,11 @@ async function run() {
   function assert(condition, message) {
     totalTests++;
     if (!condition) {
-      console.error(`❌ FAILED: ${message}`);
+      console.error(` FAILED: ${message}`);
       throw new Error(message);
     }
     passedTests++;
-    console.log(`  ✓ ${totalTests}. ${message}`);
+    console.log(`   ${totalTests}. ${message}`);
   }
 
   try {
@@ -83,7 +83,7 @@ async function run() {
       permissions: [],
     };
 
-    console.log('GROUP A — MANAGEMENT AUTHORIZATION & RBAC');
+    console.log('MANAGEMENT AUTHORIZATION & RBAC');
     // 1. Admin can access control overview.
     const adminOverview = await finOpsService.getControlOverview(adminUser);
     assert(adminOverview && adminOverview.volume && adminOverview.platformRevenue, 'Admin can access financial control overview');
@@ -137,7 +137,7 @@ async function run() {
     }
     assert(unrelatedBlocked, 'Unrelated user receives 403 on financial exceptions query');
 
-    console.log('\nGROUP B — FINANCIAL CONTROL OVERVIEW METRICS');
+    console.log('\nFINANCIAL CONTROL OVERVIEW METRICS');
     // 8. Gross payment volume is numeric and accurate.
     assert(typeof adminOverview.volume.grossVolume === 'number', 'Gross volume is numeric');
 
@@ -171,7 +171,7 @@ async function run() {
     // 18. Disputed & held amounts tracked from active disputes.
     assert(typeof adminOverview.obligations.disputedHeldAmount === 'number', 'Disputed held amount calculated dynamically');
 
-    console.log('\nGROUP C — RECONCILIATION ENGINE EXECUTION');
+    console.log('\nRECONCILIATION ENGINE EXECUTION');
     // Seed test scenarios for reconciliation inspection:
     // A. Settled revenue payment missing invoice
     const uninvoicedPayId = await db.insert('payments', {
@@ -248,7 +248,7 @@ async function run() {
     // 27. Summary JSON metadata attached.
     assert(reconRun.summaryJson && typeof reconRun.summaryJson === 'object', 'Summary JSON generated');
 
-    console.log('\nGROUP D — IDEMPOTENCY & DETERMINISTIC DEDUPLICATION');
+    console.log('\nIDEMPOTENCY & DETERMINISTIC DEDUPLICATION');
     // 28. Repeated reconciliation run does not duplicate open exceptions.
     const initialExceptionsCount = (await finOpsService.listExceptions(adminUser, {})).total;
     const rerunRes = await finOpsService.runReconciliation(adminUser, {
@@ -267,7 +267,7 @@ async function run() {
     const uniqueFingerprints = new Set(fingerprints);
     assert(fingerprints.length === uniqueFingerprints.size, 'No duplicate fingerprints exist in open exceptions');
 
-    console.log('\nGROUP E — EXCEPTION MANAGEMENT LIFECYCLE');
+    console.log('\nEXCEPTION MANAGEMENT LIFECYCLE');
     const targetExc = allExc.items.find(e => e.fingerprint === `PAYOUT_MISSING_UTR:${missingUtrPayoutId}`) || allExc.items[0];
     assert(targetExc !== undefined, 'Target test exception exists');
 
@@ -318,7 +318,7 @@ async function run() {
     });
     assert(reopenRes.status === 'INVESTIGATING', 'Exception successfully reopened to INVESTIGATING');
 
-    console.log('\nGROUP F — ACCOUNTING PERIODS & CLOSE GOVERNANCE');
+    console.log('\nACCOUNTING PERIODS & CLOSE GOVERNANCE');
     const testPeriodCode = `2026-P7-${Date.now() % 100000}`;
 
     // 39. Create financial period.
@@ -326,7 +326,7 @@ async function run() {
       periodCode: testPeriodCode,
       periodStart: '2026-10-01',
       periodEnd: '2026-10-31',
-      notes: 'October 2026 Phase 7 Test Period',
+      notes: 'October 2026 Test Period',
     });
     assert(periodRes && periodRes.id > 0, 'Financial period created successfully');
 
@@ -391,7 +391,7 @@ async function run() {
     }
     assert(recloseBlocked, 'Cannot re-close already closed period');
 
-    console.log('\nGROUP G — SOURCE COVERAGE MATRIX');
+    console.log('\nSOURCE COVERAGE MATRIX');
     // 50. Query source coverage matrix.
     const coverage = await finOpsService.getSourceCoverage(adminUser, {
       periodStart: '2026-10-01',
@@ -413,7 +413,7 @@ async function run() {
     });
     assert(filteredCoverage.items.every(i => i.coverageStatus === 'PAID_OUT'), 'Coverage filter by status strictly enforced');
 
-    console.log('\nGROUP H — PLATFORM REVENUE BREAKDOWN');
+    console.log('\nPLATFORM REVENUE BREAKDOWN');
     // 54. Revenue breakdown endpoint works.
     const revBreakdown = await finOpsService.getPlatformRevenueBreakdown(adminUser);
     assert(revBreakdown && revBreakdown.totals && revBreakdown.byCategory, 'Platform revenue breakdown returned');
@@ -434,7 +434,7 @@ async function run() {
     // 59. Marketing package revenue tracked.
     assert(typeof revBreakdown.byCategory.MARKETING_PACKAGE.total === 'number', 'Marketing package category total calculated');
 
-    console.log('\nGROUP I — AUDIT TRAIL VERIFICATION');
+    console.log('\nAUDIT TRAIL VERIFICATION');
     // 60. Reconciliation completed event audited.
     const reconAudit = await db.one('SELECT * FROM audit_logs WHERE action = "financial.reconciliation_completed" ORDER BY id DESC LIMIT 1');
     assert(reconAudit !== null, 'Reconciliation completed audit event recorded');
@@ -467,8 +467,8 @@ async function run() {
     const closePeriodAudit = await db.one('SELECT * FROM audit_logs WHERE action = "financial.period_closed" ORDER BY id DESC LIMIT 1');
     assert(closePeriodAudit !== null, 'Period closed audit event recorded');
 
-    console.log('\nGROUP J — SYSTEM INTEGRATION & HISTORICAL INVARIANTS');
-    // 68. Payments table remains authoritative source of truth.
+    console.log('\nSYSTEM INTEGRATION & HISTORICAL INVARIANTS');
+    // 68. Payments table remains source of truth.
     const paymentsCount = await db.one('SELECT COUNT(*) AS c FROM payments');
     assert(Number(paymentsCount.c) > 0, 'PaymentsService database ledger intact');
 

@@ -1,6 +1,4 @@
--- ============================================================================
 -- ODIBRICK MIGRATION 009: FINANCIAL OPERATIONS, RECONCILIATION & ACCOUNTING CONTROL
--- ============================================================================
 
 CREATE TABLE IF NOT EXISTS financial_periods (
   id                BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,

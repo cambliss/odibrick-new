@@ -56,11 +56,11 @@ function normalizeEndpoint(raw?: string): string {
 }
 
 /**
- * SEC-8F3D-03 / SEC-8F3F-04: Positively verifies database server (host + port + DB name)
- * and storage target (driver + canonical LOCAL root or S3 bucket + endpoint) before any
- * destructive orphan-media cleanup. Refuses missing or mismatched identifiers.
- * Note: does not assume a managed MySQL host's internal `@@hostname` equals its public DNS.
- */
+  * Positively verifies database server (host + port + DB name)
+  * and storage target (driver + canonical LOCAL root or S3 bucket + endpoint) before any
+  * destructive orphan-media cleanup. Refuses missing or mismatched identifiers.
+  * Note: does not assume a managed MySQL host's internal `@@hostname` equals its public DNS.
+  */
 export function verifyCleanupTarget(target: CleanupTargetCheckInput): void {
   const expDbHost = (target.expectedDbHost ?? '').trim().toLowerCase();
   const expDbPortRaw = target.expectedDbPort !== undefined ? String(target.expectedDbPort).trim() : '';
@@ -91,29 +91,29 @@ export function verifyCleanupTarget(target: CleanupTargetCheckInput): void {
   }
   if (target.configuredDbHost.trim().toLowerCase() !== expDbHost) {
     throw new Error(
-      `FATAL: Database host mismatch — expected "${expDbHost}", configured "${target.configuredDbHost}".`,
+      `FATAL: Database host mismatch - expected "${expDbHost}", configured "${target.configuredDbHost}".`,
     );
   }
   if (Number(target.configuredDbPort) !== expDbPort) {
     throw new Error(
-      `FATAL: Database port mismatch — expected "${expDbPort}", configured "${target.configuredDbPort}".`,
+      `FATAL: Database port mismatch - expected "${expDbPort}", configured "${target.configuredDbPort}".`,
     );
   }
   if (target.configuredDbName !== target.liveDbName || target.liveDbName !== expDb) {
     throw new Error(
-      `FATAL: Database target mismatch — expected "${expDb}", configured "${target.configuredDbName}", live "${target.liveDbName}".`,
+      `FATAL: Database target mismatch - expected "${expDb}", configured "${target.configuredDbName}", live "${target.liveDbName}".`,
     );
   }
   if (target.driverName !== expDriver) {
     throw new Error(
-      `FATAL: Storage driver mismatch — expected "${expDriver}", configured "${target.driverName}".`,
+      `FATAL: Storage driver mismatch - expected "${expDriver}", configured "${target.driverName}".`,
     );
   }
 
   if (target.driverName === 'S3') {
     if (!target.configuredStorageTarget || target.configuredStorageTarget !== expStorage) {
       throw new Error(
-        `FATAL: S3 bucket mismatch — expected "${expStorage}", configured "${target.configuredStorageTarget || '(missing)'}".`,
+        `FATAL: S3 bucket mismatch - expected "${expStorage}", configured "${target.configuredStorageTarget || '(missing)'}".`,
       );
     }
     const expEndpoint = normalizeEndpoint(target.expectedS3Endpoint);
@@ -123,7 +123,7 @@ export function verifyCleanupTarget(target: CleanupTargetCheckInput): void {
     }
     if (!actualEndpoint || actualEndpoint !== expEndpoint) {
       throw new Error(
-        `FATAL: S3 endpoint mismatch — expected "${expEndpoint}", configured "${actualEndpoint || '(missing)'}".`,
+        `FATAL: S3 endpoint mismatch - expected "${expEndpoint}", configured "${actualEndpoint || '(missing)'}".`,
       );
     }
   } else {
@@ -135,7 +135,7 @@ export function verifyCleanupTarget(target: CleanupTargetCheckInput): void {
         : actualCanonical === expectedCanonical;
     if (!same) {
       throw new Error(
-        `FATAL: Local storage root mismatch — expected "${expectedCanonical}", configured "${actualCanonical}".`,
+        `FATAL: Local storage root mismatch - expected "${expectedCanonical}", configured "${actualCanonical}".`,
       );
     }
   }
@@ -159,17 +159,17 @@ async function recordFailureAudit(
 }
 
 /**
- * SEC-8F2-08 / SEC-8F3D-03: Safe, auditable orphan photograph cleanup for `partner_media_uploads`.
- *
- * - Dry-run by default (`dryRun: true`).
- * - Only targets rows that are DETACHED or (PENDING/EXPIRED past `expires_at + graceMinutes`)
- *   AND have zero active references in `property_images` (preserving archived property photos).
- * - Locks each `partner_media_uploads` row `FOR UPDATE` and re-verifies `property_images`
- *   before deleting the physical object, preventing races with concurrent `attachImage()`.
- * - Explicitly separates physical deletion failures from post-delete DB commit failures:
- *   a DB rollback CANNOT restore an already-deleted physical object; both failure classes
- *   are recorded in `audit_logs` and remain safely idempotent on retry.
- */
+  * Safe, auditable orphan photograph cleanup for `partner_media_uploads`.
+  *
+  * Dry-run by default (`dryRun: true`).
+  * Only targets rows that are DETACHED or (PENDING/EXPIRED past `expires_at + graceMinutes`)
+  * AND have zero active references in `property_images` (preserving archived property photos).
+  * Locks each `partner_media_uploads` row `FOR UPDATE` and re-verifies `property_images`
+  * before deleting the physical object, preventing races with concurrent `attachImage`.
+  * Explicitly separates physical deletion failures from post-delete DB commit failures:
+  * a DB rollback CANNOT restore an already-deleted physical object; both failure classes
+  * are recorded in `audit_logs` and remain safely idempotent on retry.
+  */
 export async function runOrphanMediaCleanup(
   pool: mysql.Pool,
   driver: StorageDriver,

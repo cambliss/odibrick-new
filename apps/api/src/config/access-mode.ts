@@ -13,21 +13,7 @@ export interface ResolveAccessModeOptions {
   otpSandboxEnabled?: string;
 }
 
-/**
- * Resolves and validates the centralized application access mode.
- *
- * Backward compatibility:
- * - When APP_ACCESS_MODE is unset and APP_ACCESS_MODE_REQUIRED is not 'true',
- *   defaults to 'FULL' so existing deployments continue working unchanged.
- *
- * Fail-closed guarantees:
- * - Any non-empty unrecognized value throws immediately.
- * - When APP_ACCESS_MODE_REQUIRED is 'true' (recommended for partner production
- *   deployments), an unset/blank APP_ACCESS_MODE throws instead of falling back
- *   to FULL.
- * - Conflicting settings (e.g. OTP_SANDBOX_ENABLED=true in PARTNER_ONBOARDING)
- *   throw immediately.
- */
+/* Resolves and validates APP_ACCESS_MODE. Defaults to FULL unless APP_ACCESS_MODE_REQUIRED=true. */
 export function resolveAppAccessMode(options: ResolveAccessModeOptions = {}): AppAccessMode {
   const rawMode =
     options.rawMode !== undefined ? options.rawMode : process.env.APP_ACCESS_MODE;
@@ -79,14 +65,14 @@ export function resolveAppAccessMode(options: ResolveAccessModeOptions = {}): Ap
     }
     if (mode !== normalizedExpected) {
       throw new Error(
-        `FATAL: Deployment mode mismatch — APP_ACCESS_MODE="${mode}" does not match EXPECTED_APP_ACCESS_MODE="${normalizedExpected}".`,
+        `FATAL: Deployment mode mismatch - APP_ACCESS_MODE="${mode}" does not match EXPECTED_APP_ACCESS_MODE="${normalizedExpected}".`,
       );
     }
   }
 
   if ((mode === 'PARTNER_ONBOARDING' || mode === 'PARTNER_OPS') && (otpSandbox === 'true' || otpSandbox === '1')) {
     throw new Error(
-      `FATAL: Conflicting configuration — OTP_SANDBOX_ENABLED cannot be enabled when APP_ACCESS_MODE=${mode}.`,
+      `FATAL: Conflicting configuration - OTP_SANDBOX_ENABLED cannot be enabled when APP_ACCESS_MODE=${mode}.`,
     );
   }
 

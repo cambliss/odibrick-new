@@ -1,6 +1,4 @@
--- ======================================================================
 -- ODIBRICK MIGRATION 021: PERSONALIZATION, DISCOVERY & RECOMMENDATIONS
--- ======================================================================
 
 -- 1. User Property Preferences
 CREATE TABLE IF NOT EXISTS user_property_preferences (

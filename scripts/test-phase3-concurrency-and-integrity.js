@@ -1,16 +1,16 @@
 /**
- * Phase 3 Independent Database Concurrency, Integrity & Transaction Test Suite
- *
- * Runs against the local development/test database (127.0.0.1:3307, database: odibrick).
- * Never runs against production.
- *
- * Test Scenarios:
- * 1. Reference sequence generation under high concurrency (20 simultaneous workers)
- * 2. Tenancy double-booking prevention under concurrent application decisions
- * 3. Financial idempotency & atomic state transitions under duplicate callbacks & offline settlements
- * 4. Transaction rollback verification under injected failure (zero partial records)
- * 5. Database CHECK constraints and Foreign Key integrity enforcement
- */
+  * Independent Database Concurrency, Integrity & Transaction Test Suite
+  *
+  * Runs against the local development/test database (127.0.0.1:3307, database: odibrick).
+  * Never runs against production.
+  *
+  * Test Scenarios:
+  * 1. Reference sequence generation under high concurrency (20 simultaneous workers)
+  * 2. Tenancy double-booking prevention under concurrent application decisions
+  * 3. Financial idempotency & atomic state transitions under duplicate callbacks & offline settlements
+  * 4. Transaction rollback verification under injected failure (zero partial records)
+  * 5. Database CHECK constraints and Foreign Key integrity enforcement
+  */
 
 const mysql = require('mysql2/promise');
 
@@ -38,7 +38,7 @@ function formatReference(prefix, seq, year = new Date().getFullYear()) {
 async function runTests() {
   const pool = await createPool();
   console.log('================================================================');
-  console.log('Phase 3 Real Database Concurrency & Integrity Test Suite');
+  console.log('Real Database Concurrency & Integrity Test Suite');
   console.log(`Connected to Local Database: ${DB_CONFIG.host}:${DB_CONFIG.port}/${DB_CONFIG.database}`);
   console.log('================================================================\n');
 
@@ -63,9 +63,9 @@ async function runTests() {
   }
 
   try {
-    // ------------------------------------------------------------------
+
     // TEST 1: Reference Sequence Generator Tests
-    // ------------------------------------------------------------------
+
     console.log('--- 1. Testing Reference Sequence Generator (First-Use, Isolation & Concurrency) ---');
 
     // 1A. First-use behavior on a brand new sequence name + immunity to connection LAST_INSERT_ID pollution
@@ -179,9 +179,8 @@ async function runTests() {
     // Clean up test sequence
     await pool.execute("DELETE FROM reference_sequences WHERE sequence_name = 'TEST_CONCURRENCY'");
 
-    // ------------------------------------------------------------------
     // TEST 2: Tenancy Double-Booking Prevention under Concurrent Decisions
-    // ------------------------------------------------------------------
+
     console.log('\n--- 2. Testing Tenancy Double-Booking Concurrency Protection ---');
 
     const timestamp = Date.now();
@@ -315,9 +314,8 @@ async function runTests() {
     await pool.execute('DELETE FROM applications WHERE property_id = ?', [testPropId]);
     await pool.execute('DELETE FROM properties WHERE id = ?', [testPropId]);
 
-    // ------------------------------------------------------------------
     // TEST 3: Financial Idempotency & Atomicity
-    // ------------------------------------------------------------------
+
     console.log('\n--- 3. Testing Financial Idempotency & Atomicity ---');
 
     // 3.1 Concurrent duplicate offline payment confirmations
@@ -486,9 +484,8 @@ async function runTests() {
     await pool.execute('DELETE FROM payment_transactions WHERE payment_id IN (?, ?)', [testPayId, provPayId]);
     await pool.execute('DELETE FROM payments WHERE id IN (?, ?)', [testPayId, provPayId]);
 
-    // ------------------------------------------------------------------
     // TEST 4: Transaction Rollback on Failure (Zero Partial Records)
-    // ------------------------------------------------------------------
+
     console.log('\n--- 4. Testing Transaction Rollback on Injected Failure ---');
 
     const [rbPayRes] = await pool.execute(
@@ -542,9 +539,8 @@ async function runTests() {
     // Clean up
     await pool.execute('DELETE FROM payments WHERE id = ?', [rbPayId]);
 
-    // ------------------------------------------------------------------
     // TEST 5: Schema CHECK Constraints and Foreign Key Integrity
-    // ------------------------------------------------------------------
+
     console.log('\n--- 5. Testing Schema CHECK & Foreign Key Constraints ---');
 
     // 5.1 Negative payment amount CHECK constraint
@@ -635,11 +631,10 @@ async function runTests() {
     await pool.execute('DELETE FROM invoices WHERE id = ?', [firstInv.insertId]);
     await pool.execute('DELETE FROM payments WHERE id = ?', [invPayId]);
 
-    // ------------------------------------------------------------------
     // FINAL SUMMARY
-    // ------------------------------------------------------------------
+
     console.log('\n================================================================');
-    console.log(`Phase 3 Test Execution Complete: ${results.passed}/${results.total} Passed (${results.failed} Failed)`);
+    console.log(`Test Execution Complete: ${results.passed}/${results.total} Passed (${results.failed} Failed)`);
     console.log('================================================================\n');
 
     if (results.failed > 0) {

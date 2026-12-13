@@ -4,15 +4,15 @@ from mockup import Screen, NAV_TENANT
 g = Guide(
     role="Tenant",
     title="Renting a home\non Odibrick",
-    lede=("From your first search to the day you get the keys — and everything that "
+    lede=("From your first search to the day you get the keys - and everything that "
           "protects your deposit afterwards."),
     audience="Anyone looking to rent a home through Odibrick",
 )
 
-# ---------------------------------------------------------------- contents
+# contents
 g.h2("What is in this guide")
 g.toc([
-    "Before you start — what makes Odibrick different",
+    "Before you start - what makes Odibrick different",
     "Creating your account",
     "Verifying your identity",
     "Searching for a home",
@@ -21,7 +21,7 @@ g.toc([
     "The legal consultation",
     "Reading and signing the agreement",
     "Paying the deposit and first month",
-    "The Day 1 condition report — the most important step",
+    "The Day 1 condition report - the most important step",
     "Living there: rent, maintenance, messages",
     "Moving out and getting your deposit back",
     "If something goes wrong",
@@ -49,7 +49,7 @@ g.table(
     ["What you get", "Why it matters"],
     [["A verification seal you can trust",
       "A badge appears only when our team has actually checked that item. "
-      "No badge means we have not checked it — not that something is wrong."],
+      "No badge means we have not checked it - not that something is wrong."],
      ["A lawyer-reviewed agreement",
       "A qualified professional drafts and approves the document before anyone signs. "
       "You get a video call to ask what the clauses actually mean."],
@@ -65,13 +65,13 @@ g.note("Odibrick never holds your money. Rent and deposit go directly to the own
        "or through a licensed payment provider. What Odibrick keeps is the "
        "<em>record</em> that the payment happened.")
 
-# ------------------------------------------------------------------ signup
+# signup
 g.pagebreak()
 g.h2("2. Creating your account")
 
 g.step(1, "Open the site and choose Create account",
        "<p>From the homepage, select <strong>List a property</strong> in the top "
-       "right — the same page handles every account type — or go straight to "
+       "right - the same page handles every account type - or go straight to "
        "<code>/register</code>.</p>")
 
 s = Screen()
@@ -95,12 +95,12 @@ s.gap(2)
 s.para("[x]  I accept the terms of use and privacy policy")
 s.gap(4)
 s.button("Create account", w=200)
-g.mock(s, "Registration — choose 'Rent a home' as your account type")
+g.mock(s, "Registration - choose 'Rent a home' as your account type")
 
 g.step(2, "Pick the right account type",
        "<p>Select <strong>Rent a home</strong>. This gives you a tenant account. "
        "If you later want to list a property too, support can add that role to your "
-       "existing account — you do not need a second one.</p>")
+       "existing account - you do not need a second one.</p>")
 
 g.step(3, "Use a real email address",
        "<p>Notifications about your application, your agreement and your payments "
@@ -114,12 +114,12 @@ g.step(4, "Choose a strong password",
 g.note("Staff roles cannot be created from this form. Selecting a tenant, owner, "
        "agent or builder account is the only option, by design.", kind="note")
 
-# --------------------------------------------------------------------- kyc
+# kyc
 g.pagebreak()
 g.h2("3. Verifying your identity")
 
 g.p("You cannot apply for a home until your identity is verified. This is not "
-    "bureaucratic friction — it is the reason owners on this platform take "
+    "bureaucratic friction - it is the reason owners on this platform take "
     "applications seriously, and the reason the badge on <em>their</em> listing "
     "means something to you.")
 
@@ -130,7 +130,6 @@ g.step(1, "Go to Identity in your dashboard",
 
 s = Screen()
 s.appbar("Priya Sharma")
-
 
 def body(b):
     b.gap(10)
@@ -148,7 +147,6 @@ def body(b):
     b.field("Scan or photograph of the document", "aadhaar-front.jpg")
     b.button("Submit for verification", w=180)
 
-
 s.sidebar_page(NAV_TENANT, "Identity", body)
 g.mock(s, "The identity verification form")
 
@@ -159,7 +157,7 @@ g.step(2, "Enter your name exactly as printed",
 g.step(3, "Choose your document and enter the number",
        "<p>Aadhaar, PAN, passport, driving licence or voter ID. The number is "
        "encrypted before it is stored, and no screen anywhere in Odibrick will ever "
-       "display it back in full — only the last four digits.</p>")
+       "display it back in full - only the last four digits.</p>")
 
 g.step(4, "Upload a legible scan",
        "<p>JPEG, PNG or PDF up to 10 MB. Make sure all four corners are visible and "
@@ -184,7 +182,7 @@ g.note("Ochre is used for one thing only across the whole platform: something th
        "has actually been verified. If you see that colour, a person checked it.",
        kind="tip")
 
-# ------------------------------------------------------------------ search
+# search
 g.h2("4. Searching for a home")
 
 s = Screen()
@@ -207,7 +205,7 @@ s._text(14, s.y + 8, "TRUST", 6.5, "#5B6B63", "DejaVu Sans Mono", spacing="1.4")
 s.y += 14
 s.para("[x] Documents verified      [ ] Odibrick Protected")
 s.para("[x] Available now           [ ] Pets allowed")
-g.mock(s, "Search filters — the Trust group is unique to Odibrick")
+g.mock(s, "Search filters - the Trust group is unique to Odibrick")
 
 g.h3("The filters worth understanding")
 g.table(
@@ -224,7 +222,7 @@ g.table(
       "Owner, agent or builder. Some people prefer dealing directly with an owner; "
       "agents often have more inventory."],
      ["Pets allowed",
-      "Filters on the owner's stated position. Confirm it in the agreement — a "
+      "Filters on the owner's stated position. Confirm it in the agreement - a "
       "listing preference is not a binding term until it is written into the "
       "document."]])
 
@@ -233,7 +231,7 @@ g.note("Rent, deposit and maintenance are three separate numbers. A flat at "
        "on day one and ₹31,000 a month. The property page shows all three, plus a "
        "total move-in cost.", kind="tip")
 
-# ------------------------------------------------------------ property page
+# property page
 g.pagebreak()
 g.h2("5. Reading a property page")
 
@@ -253,13 +251,13 @@ s.gap(2)
 s.h2("What has been verified")
 s.badges([("KYC verified", "seal"), ("Owner verified", "seal"),
           ("Documents verified", "seal"), ("Address verified", "seal")])
-g.mock(s, "The top of a property page — price, deposit and verification seals")
+g.mock(s, "The top of a property page - price, deposit and verification seals")
 
 g.h3("Check these five things before you enquire")
 
 g.step(1, "The verification seals",
        "<p>Four seals is a fully checked listing: identity, owner, ownership "
-       "documents and address. Fewer seals is not a warning sign on its own — it "
+       "documents and address. Fewer seals is not a warning sign on its own - it "
        "means we have not confirmed those items ourselves, and the page says so "
        "plainly rather than leaving a gap you might read as approval.</p>")
 
@@ -276,7 +274,7 @@ g.step(3, "Lock-in and notice period",
 
 g.step(4, "The property record",
        "<p>Near the bottom of the page. A timestamped list of everything Odibrick "
-       "has recorded about this property — when it was listed, when it was verified, "
+       "has recorded about this property - when it was listed, when it was verified, "
        "previous tenancies. A property with history is a property you can check.</p>")
 
 g.step(5, "What the address does not tell you",
@@ -289,13 +287,13 @@ s = Screen()
 s.gap(10)
 s.eyebrow("Property record")
 s.spine([
-    ("Listing created", "02 Jun 2026 · 10:12", "done"),
-    ("Ownership document verified", "03 Jun 2026 · 14:40", "done"),
-    ("Listing published", "03 Jun 2026 · 16:02", "done"),
+    ("Listing created", "02 Jun 2026 | 10:12", "done"),
+    ("Ownership document verified", "03 Jun 2026 | 14:40", "done"),
+    ("Listing published", "03 Jun 2026 | 16:02", "done"),
 ])
-g.mock(s, "The record spine — every property has one")
+g.mock(s, "The record spine - every property has one")
 
-# --------------------------------------------------------------- enquire
+# enquire
 g.pagebreak()
 g.h2("6. Asking a question, and applying")
 
@@ -303,7 +301,7 @@ g.p("There are two buttons on a property page and they do quite different things
 
 s = Screen()
 s.gap(10)
-s.card("Listed by", ["Skyline Realty 2", "Agent · listed 03 Jun 2026"], h=42)
+s.card("Listed by", ["Skyline Realty 2", "Agent | listed 03 Jun 2026"], h=42)
 s.button("Start rental process", w=210)
 s.button("Ask a question first", "secondary", w=210)
 s.para("Enquiries and visits run through Odibrick so there is a record")
@@ -353,7 +351,7 @@ g.note("When an owner accepts your application, three things happen at once: a "
        "nobody else applies. That is why acceptance is a considered step and not "
        "an instant reply.")
 
-# ------------------------------------------------------------ consultation
+# consultation
 g.pagebreak()
 g.h2("7. The legal consultation")
 
@@ -364,7 +362,7 @@ g.p("Once your application is accepted, Odibrick's legal team schedules a video 
 
 g.h3("What happens on the call")
 g.ul([
-    "A member of the legal team walks both parties through the terms — rent, "
+    "A member of the legal team walks both parties through the terms - rent, "
     "deposit, lock-in, notice period, who pays for what repairs.",
     "You can ask what any clause actually means, in plain language.",
     "Anything the two of you agree on is written into the draft afterwards.",
@@ -395,12 +393,12 @@ g.note("The legal team drafts and advises. They do not represent you personally,
        "explaining the document to both parties at the same time, which removes a "
        "great deal of the asymmetry from a rental negotiation.", kind="warn")
 
-# --------------------------------------------------------------- agreement
+# agreement
 g.pagebreak()
 g.h2("8. Reading and signing the agreement")
 
 g.p("You will be notified when the agreement is ready. It reaches you only after a "
-    "qualified member of the legal team has approved that exact version — the "
+    "qualified member of the legal team has approved that exact version - the "
     "system will refuse a signature on a draft that has not been approved.")
 
 s = Screen()
@@ -433,7 +431,7 @@ g.step(2, "Check the numbers against what you agreed",
 g.step(3, "Note who approved it",
        "<p>The page names the legal professional who approved this version. If the "
        "document is redrafted after approval, the approval is cancelled "
-       "automatically and it must be reviewed again — a post-approval edit cannot "
+       "automatically and it must be reviewed again - a post-approval edit cannot "
        "reach your signature.</p>")
 
 g.step(4, "Sign",
@@ -447,11 +445,11 @@ g.step(5, "Wait for it to be executed",
        "date.</p>")
 
 g.note("An executed agreement in Odibrick is a signed document. It is not a "
-       "<em>registered</em> one — stamp duty and registration are state-specific "
+       "<em>registered</em> one - stamp duty and registration are state-specific "
        "and are handled separately. The platform tracks the stamping status but "
        "does not pay duty on your behalf.", kind="warn")
 
-# ---------------------------------------------------------------- payment
+# payment
 g.pagebreak()
 g.h2("9. Paying the deposit and first month")
 
@@ -460,7 +458,6 @@ g.p("The moment the agreement is executed, your move-in dues appear on the ledge
 
 s = Screen()
 s.appbar("Priya Sharma")
-
 
 def body(b):
     b.gap(10)
@@ -471,16 +468,15 @@ def body(b):
         "Security deposit    ODB-PAY-2026-000412    ₹1,12,000    [Pay now]",
         "Advance rent        ODB-PAY-2026-000413    ₹28,000      [Pay now]",
     ], h=62)
-    b.callout("Odibrick marks a payment paid only when the credit is confirmed — "
+    b.callout("Odibrick marks a payment paid only when the credit is confirmed - "
               "never on your say-so alone.")
-
 
 s.sidebar_page(NAV_TENANT, "Payments", body)
 g.mock(s, "The payment ledger showing move-in dues")
 
 g.step(1, "Select Pay now",
-       "<p>Odibrick either opens a licensed payment provider, or — if online "
-       "collection is not enabled — gives you bank transfer instructions with a "
+       "<p>Odibrick either opens a licensed payment provider, or - if online "
+       "collection is not enabled - gives you bank transfer instructions with a "
        "reference to quote.</p>")
 
 g.step(2, "Quote the reference",
@@ -491,7 +487,7 @@ g.step(2, "Quote the reference",
 g.step(3, "Wait for confirmation",
        "<p>The entry moves to <strong>Paid</strong> only when the provider confirms "
        "it or an Odibrick operator matches it against the bank statement. The system "
-       "will not mark it paid because you say you paid — which is the same "
+       "will not mark it paid because you say you paid - which is the same "
        "protection working in your favour when a landlord claims you did not.</p>")
 
 g.step(4, "Keep the receipt",
@@ -502,7 +498,7 @@ g.note("When both the deposit and the first month clear, your tenancy moves "
        "automatically to <strong>Check-in pending</strong> and a task appears on "
        "your dashboard.")
 
-# ---------------------------------------------------------- condition report
+# condition report
 g.pagebreak()
 g.h2("10. The Day 1 condition report")
 
@@ -514,7 +510,7 @@ g.note("This is the single most valuable thing you will do on Odibrick. Ten "
 s = Screen()
 s.appbar("Priya Sharma")
 s.gap(8)
-s.eyebrow("Day 1 condition report · ODB-CR-2026-000001")
+s.eyebrow("Day 1 condition report | ODB-CR-2026-000001")
 s.h1("Kitchen", 15)
 s.badges([("3 photos", "ochre")])
 s.card("Walls", ["Condition:   New   Good   Fair   Damaged   Missing"], h=42)
@@ -531,8 +527,8 @@ g.h3("How to do it properly")
 
 g.step(1, "Start the report the day you get the keys",
        "<p>From your dashboard task or the tenancy page. The report walks you "
-       "through seven rooms — entrance, living room, kitchen, bedroom, bathroom, "
-       "balcony, utility — and the elements in each.</p>")
+       "through seven rooms - entrance, living room, kitchen, bedroom, bathroom, "
+       "balcony, utility - and the elements in each.</p>")
 
 g.step(2, "Rate honestly, including things that are fine",
        "<p>Marking everything <em>Damaged</em> is as useless as marking everything "
@@ -548,7 +544,7 @@ g.step(4, "Record the meter readings",
        "<p>Electricity, water and gas, on the last screen. This prevents you "
        "inheriting someone else's bill.</p>")
 
-g.step(5, "Submit — and understand that it locks",
+g.step(5, "Submit - and understand that it locks",
        "<p>You need at least five items and five photographs. Once submitted the "
        "report cannot be edited. That immutability is exactly what makes it useful "
        "as evidence, so take the extra ten minutes before you submit.</p>")
@@ -570,14 +566,14 @@ g.h3("A short checklist for photographers")
 g.ul([
     "Shoot in daylight if you can. Phone flash flattens detail.",
     "Every wall of every room, plus the ceiling if there are stains.",
-    "Inside cupboards and under the sink — leaks start where nobody looks.",
+    "Inside cupboards and under the sink - leaks start where nobody looks.",
     "Close-ups of every scratch, crack, stain, dent and chip.",
     "All appliances, switched on, to show they work.",
     "The meters, close enough to read the digits.",
     "Window and door frames, and the state of the paint around them.",
 ])
 
-# --------------------------------------------------------------- occupancy
+# occupancy
 g.pagebreak()
 g.h2("11. Living there")
 
@@ -588,7 +584,7 @@ g.p("Monthly rent appears on your ledger with a due date. Pay it the same way yo
 
 g.h3("Maintenance requests")
 g.p("Raise these from the tenancy page rather than by phone. A request in the "
-    "system has a ticket number, a timestamp, a status and a photograph — which "
+    "system has a ticket number, a timestamp, a status and a photograph - which "
     "matters if the same leak is still unfixed six weeks later.")
 
 s = Screen()
@@ -604,15 +600,15 @@ g.mock(s, "Raising a maintenance request")
 g.table(
     ["Priority", "Use it for"],
     [["Emergency", "Active water ingress, electrical danger, no water, "
-                   "security failure — something causing damage right now."],
+                   "security failure - something causing damage right now."],
      ["High", "No hot water, a failed appliance you depend on, a leak that is "
               "contained but worsening."],
      ["Normal", "Most things. A slow drain, a flickering light, a sticking door."],
      ["Low", "Cosmetic. Worth recording, not worth an urgent call-out."]])
 
 g.h3("Your tenancy record")
-g.p("Every event — the agreement, each payment, each maintenance request, the "
-    "condition report — is added to the tenancy's record spine with a timestamp. "
+g.p("Every event - the agreement, each payment, each maintenance request, the "
+    "condition report - is added to the tenancy's record spine with a timestamp. "
     "Both you and the owner see the same list. Nothing is reconstructed from memory "
     "later.")
 
@@ -620,20 +616,20 @@ s = Screen()
 s.gap(10)
 s.eyebrow("Tenancy record")
 s.spine([
-    ("Tenant selected", "10 Jun 2026 · 11:20", "done"),
-    ("Agreement executed", "12 Jun 2026 · 11:44", "done"),
-    ("Move-in payments completed", "13 Jun 2026 · 04:02", "done"),
-    ("Day 1 condition report submitted", "15 Jun 2026 · 13:20", "done"),
-    ("Maintenance: kitchen sink", "02 Aug 2026 · 09:15", "current"),
+    ("Tenant selected", "10 Jun 2026 | 11:20", "done"),
+    ("Agreement executed", "12 Jun 2026 | 11:44", "done"),
+    ("Move-in payments completed", "13 Jun 2026 | 04:02", "done"),
+    ("Day 1 condition report submitted", "15 Jun 2026 | 13:20", "done"),
+    ("Maintenance: kitchen sink", "02 Aug 2026 | 09:15", "current"),
 ])
 g.mock(s, "A tenancy record spine partway through the year")
 
-# --------------------------------------------------------------- move out
+# move out
 g.pagebreak()
 g.h2("12. Moving out and getting your deposit back")
 
 g.step(1, "Give notice in writing, through the platform",
-       "<p>Check your notice period in the agreement — sixty days is common. Serve "
+       "<p>Check your notice period in the agreement - sixty days is common. Serve "
        "it from the tenancy page so the date is recorded. A WhatsApp message is not "
        "a record.</p>")
 
@@ -649,8 +645,8 @@ s = Screen()
 s.gap(10)
 s.card("Compared with the Day 1 record",
        ["2 items changed, 34 unchanged", "",
-        "Kitchen · Appliances        Fair  →  Damaged",
-        "Bathroom · Fixtures         Fair  →  Damaged"], h=76)
+        "Kitchen | Appliances        Fair  ->  Damaged",
+        "Bathroom | Fixtures         Fair  ->  Damaged"], h=76)
 s.callout("This comparison is a record, not a determination of liability. Deposit "
           "deductions are agreed between the parties or decided through the "
           "dispute process.")
@@ -670,13 +666,13 @@ g.step(5, "The deposit is returned and recorded",
        "<p>The refund appears on your ledger with its bank reference, like every "
        "other payment.</p>")
 
-# ---------------------------------------------------------------- disputes
+# disputes
 g.h2("13. If something goes wrong")
 
 g.h3("Opening a dispute")
 g.p("From the tenancy page, choose <strong>Open a dispute</strong>. Pick a "
-    "category — deposit, property damage, maintenance, payment, agreement, notice "
-    "period or access — state the amount if money is involved, and summarise the "
+    "category - deposit, property damage, maintenance, payment, agreement, notice "
+    "period or access - state the amount if money is involved, and summarise the "
     "problem.")
 
 g.h3("Attach your evidence")
@@ -692,17 +688,17 @@ g.note("Odibrick's disputes team reviews the record and helps both parties reach
        "the rent authority or the courts are entirely unaffected.", kind="warn")
 
 g.h3("Support tickets")
-g.p("For anything that is not a dispute with the other party — a problem with the "
-    "platform, a question about your account, a document that will not upload — "
+g.p("For anything that is not a dispute with the other party - a problem with the "
+    "platform, a question about your account, a document that will not upload - "
     "raise a support ticket under Account.")
 
-# --------------------------------------------------------------------- faq
+# faq
 g.pagebreak()
 g.h2("14. Common questions")
 
 g.faq([
     ("Does Odibrick hold my deposit?",
-     "No. Odibrick is non-custodial by default — your money goes directly to the "
+     "No. Odibrick is non-custodial by default - your money goes directly to the "
      "owner or through a licensed payment provider. What Odibrick keeps is the "
      "record that the payment happened, with its reference."),
     ("Can I apply for more than one home at a time?",
@@ -713,7 +709,7 @@ g.faq([
      "response rate is visible to our team, and you can raise a support ticket."),
     ("Is my Aadhaar number safe?",
      "It is encrypted before it is stored, and no screen in the platform ever "
-     "displays it in full — only the last four digits, to anyone, including staff. "
+     "displays it in full - only the last four digits, to anyone, including staff. "
      "Every access to your documents is logged."),
     ("Why can I not see the full address before applying?",
      "It protects whoever currently lives there. You get the exact address as soon "
@@ -737,10 +733,10 @@ g.faq([
 
 g.h2("Where to get help")
 g.p("Support tickets are the fastest route and they create a record. From your "
-    "dashboard: <strong>Account → Support</strong>. Include the reference code of "
-    "whatever you are asking about — a payment reference, an agreement number, a "
-    "ticket number — and if you saw an error message, the trace ID at the bottom "
+    "dashboard: <strong>Account -> Support</strong>. Include the reference code of "
+    "whatever you are asking about - a payment reference, an agreement number, a "
+    "ticket number - and if you saw an error message, the trace ID at the bottom "
     "of it.")
 
-g.build("/home/claude/guides/out/Odibrick-Tenant-Guide.pdf")
+g.build("./out/Odibrick-Tenant-Guide.pdf")
 print("tenant guide built")

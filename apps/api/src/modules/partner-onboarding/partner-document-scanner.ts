@@ -41,7 +41,7 @@ export interface ClamAvVersionInfo {
 
 export function parseClamAvVersionInfo(raw: string, maxAgeHours = 72, nowMs = Date.now()): ClamAvVersionInfo | null {
   const clean = String(raw ?? '').trim();
-  // Typical format: "ClamAV 1.5.5/28205/Tue Dec  8 06:27:31 2026"
+  // Typical format: "ClamAV 1.5.5/28205/Tue Dec 8 06:27:31 2026"
   const parts = clean.split('/');
   if (parts.length < 3 || !parts[0].toLowerCase().startsWith('clamav')) return null;
   const sigVer = Number(parts[1]);
@@ -66,9 +66,9 @@ export interface MalwareScanner {
 }
 
 /**
- * Fail-closed quarantine scanner used when no live AV daemon (e.g. ClamAV) is configured.
- * Never marks unscanned files as CLEAN or VALIDATED.
- */
+  * Fail-closed quarantine scanner used when no live AV daemon (e.g. ClamAV) is configured.
+  * Never marks unscanned files as CLEAN or VALIDATED.
+  */
 export class FailClosedQuarantineScanner implements MalwareScanner {
   async scan(buf: Buffer, _mime: string): Promise<MalwareScanOutcome> {
     if (buf.includes('X5O!P%@AP[4\\PZX54(P^)7CC)7}$EICAR-STANDARD-ANTIVIRUS-TEST-FILE!$H+H*')) {
@@ -95,14 +95,14 @@ export class FailClosedQuarantineScanner implements MalwareScanner {
 }
 
 /**
- * Real ClamAV daemon TCP INSTREAM protocol scanner (`zINSTREAM\0`).
- * - Enforces separate connect timeout, scan timeout, and max stream size.
- * - Supports `zPING\0` health checks and `zVERSION\0` engine/signature-DB verification.
- * - Positively scanned clean files (`stream: OK`) return `CLEAN`.
- * - Detected malware (`FOUND`) returns `INFECTED`.
- * - Any connection error, timeout, size-limit error, or inconclusive response FAILS CLOSED to `QUARANTINED`.
- * - Sanitizes all returned details (never exposes internal host/port).
- */
+  * Real ClamAV daemon TCP INSTREAM protocol scanner (`zINSTREAM\0`).
+  * Enforces separate connect timeout, scan timeout, and max stream size.
+  * Supports `zPING\0` health checks and `zVERSION\0` engine/signature-DB verification.
+  * Positively scanned clean files (`stream: OK`) return `CLEAN`.
+  * Detected malware (`FOUND`) returns `INFECTED`.
+  * Any connection error, timeout, size-limit error, or inconclusive response FAILS CLOSED to `QUARANTINED`.
+  * Sanitizes all returned details (never exposes internal host/port).
+  */
 export class ClamAvMalwareScanner implements MalwareScanner {
   private readonly connectTimeoutMs: number;
   private readonly maxStreamBytes: number;
@@ -194,7 +194,7 @@ export class ClamAvMalwareScanner implements MalwareScanner {
         if (!connected) {
           done({
             status: 'QUARANTINED',
-            detail: 'Antivirus scanner connection timed out — fail-closed quarantine.',
+            detail: 'Antivirus scanner connection timed out - quarantined.',
             retryable: true,
           });
         }
@@ -237,13 +237,13 @@ export class ClamAvMalwareScanner implements MalwareScanner {
         } else if (/ERROR$/i.test(reply)) {
           done({
             status: 'QUARANTINED',
-            detail: 'Antivirus daemon reported a scan error — fail-closed quarantine.',
+            detail: 'Antivirus daemon reported a scan error - quarantined.',
             retryable: true,
           });
         } else {
           done({
             status: 'QUARANTINED',
-            detail: 'Antivirus returned an inconclusive response — fail-closed quarantine.',
+            detail: 'Antivirus returned an inconclusive response - quarantined.',
             retryable: true,
           });
         }
@@ -251,14 +251,14 @@ export class ClamAvMalwareScanner implements MalwareScanner {
       socket.on('timeout', () => {
         done({
           status: 'QUARANTINED',
-          detail: 'Antivirus scan timed out — fail-closed quarantine.',
+          detail: 'Antivirus scan timed out - quarantined.',
           retryable: true,
         });
       });
       socket.on('error', () => {
         done({
           status: 'QUARANTINED',
-          detail: 'Antivirus scanner unavailable — fail-closed quarantine.',
+          detail: 'Antivirus scanner unavailable - quarantined.',
           retryable: true,
         });
       });

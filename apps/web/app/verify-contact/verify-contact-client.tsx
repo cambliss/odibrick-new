@@ -202,7 +202,7 @@ export function VerifyContactClient({
       ) : null}
 
       <div className="grid gap-5 md:grid-cols-2">
-        {/* -------------------------------------------- Email Verification */}
+        {/* Email Verification */}
         <Card>
           <CardHeader
             title="1. Email OTP"
@@ -266,7 +266,7 @@ export function VerifyContactClient({
           </div>
         </Card>
 
-        {/* ------------------------------------------- Mobile Verification */}
+        {/* Mobile Verification */}
         <Card>
           <CardHeader
             title="2. Mobile OTP (SMS)"
@@ -331,7 +331,7 @@ export function VerifyContactClient({
         </Card>
       </div>
 
-      {/* ------------------------- Staging-Only Controlled Test Mechanism */}
+      {/* Staging-Only Controlled Test Mechanism */}
       {status.sandboxAvailable && !status.contactVerified ? (
         <Card>
           <CardHeader

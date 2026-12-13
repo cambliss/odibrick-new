@@ -1,6 +1,4 @@
--- ============================================================================
 -- ODIBRICK MIGRATION 016: CENTRAL EVENT & WORKFLOW AUTOMATION ENGINE
--- ============================================================================
 SET NAMES utf8mb4;
 
 -- 1. Insert Automation RBAC permissions

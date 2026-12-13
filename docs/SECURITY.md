@@ -1,6 +1,6 @@
 # Security and compliance
 
-What this codebase does, and — just as usefully — what it does not.
+What this codebase does, and - just as usefully - what it does not.
 
 ---
 
@@ -19,7 +19,7 @@ temporarily. Nginx additionally caps `/api/auth/*` at 5 requests per minute per 
 
 **Tokens.** Access and refresh tokens are `httpOnly`, `Secure`, `SameSite=Lax`
 cookies named `odb_at` and `odb_rt`. There is no `localStorage` or `sessionStorage`
-in the frontend codebase — a token is never reachable from JavaScript, so XSS cannot
+in the frontend codebase - a token is never reachable from JavaScript, so XSS cannot
 exfiltrate a session.
 
 **Refresh rotation with family revocation.** Every refresh issues a new token and
@@ -34,11 +34,11 @@ revokes outstanding refresh tokens.
 ## Authorisation
 
 Twelve roles, twenty-eight permissions, granted through `role_permissions`. Guards run
-authenticate → authorise → rate-limit, in that order.
+authenticate -> authorise -> rate-limit, in that order.
 
 Ownership is checked at the row level in services, never inferred from the request.
 A user with `property.update.own` still cannot touch a property whose
-`listed_by_user_id` is not theirs — `PropertiesService.update()` compares them and
+`listed_by_user_id` is not theirs - `PropertiesService.update()` compares them and
 throws. The same pattern applies to tenancies, agreements, payments, inspections and
 disputes.
 
@@ -68,8 +68,8 @@ bytes and rejects a file whose real type is not on the allow-list. A `.jpg` that
 actually a PHP script does not get stored.
 
 **Address privacy.** A property's exact address is returned only to the lister,
-assigned staff and an accepted counterparty. Everyone else — including search
-results, the public detail page and search-engine crawlers — sees locality and city.
+assigned staff and an accepted counterparty. Everyone else - including search
+results, the public detail page and search-engine crawlers - sees locality and city.
 This is covered by a unit test.
 
 **Public profiles carry no contact details.** Enquiries route through the platform, so
@@ -85,7 +85,7 @@ agreement.
 - Every SQL query is parameterised. Where a list is interpolated, it is a placeholder
   list generated from an array length, never user input.
 - DTOs use `whitelist` and `forbidNonWhitelisted`, so mass-assignment is not possible
-  — an unexpected field is a `400`.
+  - an unexpected field is a `400`.
 - React escapes output by default. The single `dangerouslySetInnerHTML` in the
   codebase renders JSON-LD built server-side from typed values.
 - The API's exception filter returns a `traceId` and a safe message. Stack traces and
@@ -136,7 +136,7 @@ that are not true. They are worth stating as security properties, because a fals
 **Payments.** The default configuration is non-custodial: Odibrick never holds
 customer funds. Money moves directly between the parties, and the platform records
 that it did. Switching `PAYMENT_PROVIDER` to `gateway` means settling through a
-licensed aggregator — which requires a merchant account and brings PCI-DSS scope with
+licensed aggregator - which requires a merchant account and brings PCI-DSS scope with
 it. Do not implement card handling yourself.
 
 **KYC.** Verification is a documented human review. If you integrate an Aadhaar-based
@@ -153,8 +153,8 @@ pay duty. An executed agreement in this system is a signed document, not a regis
 one, and the UI says so.
 
 **Data protection.** India's DPDP Act 2023 imposes obligations around consent,
-purpose limitation, retention and breach notification. The building blocks are here —
-audited access, encrypted identifiers, soft deletes, a document vault — but the
+purpose limitation, retention and breach notification. The building blocks are here -
+audited access, encrypted identifiers, soft deletes, a document vault - but the
 policies, notices and a data-retention schedule are not, and they are not something a
 codebase can supply.
 
@@ -186,7 +186,7 @@ cluster. Move the throttler to Redis before scaling horizontally.
 
 **No CAPTCHA on registration.** Consider one if you see automated signups.
 
-**Test coverage is narrow.** Unit tests cover the security-critical paths —
+**Test coverage is narrow.** Unit tests cover the security-critical paths -
 address privacy, ownership, unapproved-draft signing, stale-version approval, staff
 self-registration, refresh replay. There are no integration or end-to-end tests.
 
@@ -200,5 +200,5 @@ managed secret store is better once there is more than one.
 ## Reporting a vulnerability
 
 Send details to the address published by Cambliss Pvt. Ltd. rather than opening a
-public issue. Include the trace ID from the error response if you have one — it maps
+public issue. Include the trace ID from the error response if you have one - it maps
 to the server log entry.

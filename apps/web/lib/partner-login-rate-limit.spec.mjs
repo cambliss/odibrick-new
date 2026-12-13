@@ -74,7 +74,7 @@ test('Encoded/alternative login paths cannot bypass partner proxy or edge rule, 
   const efSrc = fs.readFileSync('apps/web/netlify/edge-functions/partner-login-rate-limit.ts', 'utf8');
   assert.doesNotMatch(efSrc, /x-forwarded-for|x-real-ip|cf-connecting-ip|console\.log/i);
 
-  // Root netlify.toml points strictly to apps/web/netlify/edge-functions without overriding dashboard build settings
+  // Root netlify.toml points to apps/web/netlify/edge-functions without overriding dashboard build settings
   const toml = fs.readFileSync('netlify.toml', 'utf8');
   assert.match(toml, /edge_functions\s*=\s*"apps\/web\/netlify\/edge-functions"/);
   assert.doesNotMatch(toml, /^\s*(command|publish|base)\s*=/m);

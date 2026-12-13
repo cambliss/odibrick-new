@@ -266,7 +266,7 @@ export function AdminRiskDetailClient({ initialCase }: AdminRiskDetailClientProp
             <div className="bg-slate-900/80 border border-blue-500/30 rounded-xl p-4 flex items-center justify-between">
               <div>
                 <span className="text-[10px] font-semibold text-blue-400 uppercase tracking-wider">
-                  Phase 15 Operational Task Linked
+                  Operational Task Linked
                 </span>
                 <h4 className="text-sm font-medium text-white mt-0.5">{caseRecord.operationalTask.title}</h4>
                 <div className="text-xs text-slate-400 mt-1">

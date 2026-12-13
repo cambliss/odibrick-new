@@ -166,12 +166,12 @@ export default () => ({
     sms: process.env.NOTIFICATION_SMS_PROVIDER ?? 'log',
   },
   /**
-   * Passport-first KYC (Phase 3A). These keys are deliberately independent of
-   * FIELD_ENCRYPTION_KEY and every auth/OTP secret. No defaults: when a key is
-   * missing, KYC submission fails closed (see KycCryptoService).
-   * Rotation: set the new key + bumped *_VERSION, move the old key/version into
-   * *_PREVIOUS / *_PREVIOUS_VERSION until existing rows are re-keyed.
-   */
+    * Passport-first KYC . These keys are independent of
+    * FIELD_ENCRYPTION_KEY and every auth/OTP secret. No defaults: when a key is
+    * missing, KYC submission fails closed (see KycCryptoService).
+    * Rotation: set the new key + bumped *_VERSION, move the old key/version into
+    * *_PREVIOUS / *_PREVIOUS_VERSION until existing rows are re-keyed.
+    */
   kyc: {
     submissionEnabled:
       process.env.KYC_SUBMISSION_ENABLED === 'true' || process.env.KYC_SUBMISSION_ENABLED === '1',
@@ -186,9 +186,9 @@ export default () => ({
     /** IP / user-agent on consent rows: off until the privacy policy approves it. */
     captureConsentMetadata: process.env.KYC_CONSENT_CAPTURE_METADATA === 'true',
     /**
-     * Retention is configuration only in Phase 3A: no purge job exists and no
-     * duration is assumed. Unset (null) means "no automated deletion".
-     */
+      * Retention is configuration only in no purge job exists and no
+      * duration is assumed. Unset (null) means "no automated deletion".
+      */
     retention: {
       documentDays: process.env.KYC_DOCUMENT_RETENTION_DAYS
         ? parseInt(process.env.KYC_DOCUMENT_RETENTION_DAYS, 10)
@@ -223,6 +223,25 @@ export default () => ({
       2,
       0,
       3,
+    ),
+    smtpHost: (process.env.SMTP_HOST ?? '').trim(),
+    smtpPort: resolvePositiveIntEnv('SMTP_PORT', process.env.SMTP_PORT, 465, 1, 65535),
+    smtpSecure: process.env.SMTP_SECURE,
+    smtpUser: (process.env.SMTP_USER ?? '').trim(),
+    smtpPass: process.env.SMTP_PASS ?? '',
+    smtpSenderEmail: (
+      process.env.SMTP_SENDER_EMAIL ??
+      process.env.SMTP_USER ??
+      'partners@odibrick.com'
+    ).trim(),
+    smtpSenderName: (process.env.SMTP_SENDER_NAME ?? 'Odibrick Partner Onboarding').trim(),
+    smtpRejectUnauthorized: process.env.SMTP_TLS_REJECT_UNAUTHORIZED,
+    smtpTimeoutMs: resolvePositiveIntEnv(
+      'SMTP_TIMEOUT_MS',
+      process.env.SMTP_TIMEOUT_MS,
+      10_000,
+      1_000,
+      30_000,
     ),
     partnerSupportEmail: (process.env.PARTNER_SUPPORT_EMAIL ?? 'partners@odibrick.com').trim(),
     // Conservative free-tier safe defaults (Brevo Free Plan = 300/day):

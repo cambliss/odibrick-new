@@ -1,25 +1,25 @@
 #!/usr/bin/env node
 /**
- * ODIBRICK PHASE 13 VERIFICATION SUITE
- * DOCUMENT MANAGEMENT, KYC VERIFICATION & COMPLIANCE OPERATIONS
- *
- * Comprehensive assertions validating:
- * 1. Authentication & RBAC (document.read, document.upload, document.manage, document.verify, kyc.read, kyc.verify, compliance.read, compliance.manage)
- * 2. Document Registration & Vault Storage (category, document_type, context_type, context_id, visibility, expiry)
- * 3. Document Lifecycle (UPLOADED -> UNDER_REVIEW -> VERIFIED, REJECTED, EXPIRED, ARCHIVED)
- * 4. Document Versioning (v1 -> replacement v2, old version preserved & marked REPLACED, active version updated)
- * 5. Secure Access & Privacy (internal verification notes stripped from customer queries, cross-user/cross-tenant 403 prevention)
- * 6. Secure Streaming & Download (HMAC signed link generation & token validation, expired token rejection)
- * 7. KYC Profile Lifecycle (submit, under review, verify, reject with mandatory reason, request additional docs, suspend, reopen)
- * 8. Requirement Engine (deterministic resolveRequiredDocuments for APPLICATION, PROPERTY, USER/KYC, LEGAL_CASE, AGREEMENT, TENANCY)
- * 9. Application Compliance Checklist (all requirements resolved, missing vs submitted status)
- * 10. Legal Case Document Evidence Access & Permissions
- * 11. Tenancy Compliance Integration (linking verified tenant KYC, owner KYC, executed agreement)
- * 12. Idempotent Expiry Processor (30-day alerts, 7-day alerts, expired status transitions, idempotent flag protection)
- * 13. Compliance Exceptions & Management Overrides (category, severity, resolution notes, mandatory override reason, audit logging)
- * 14. Financial & Legal Safety (no unauthorized side-effects on ledgers or legal executions)
- * 15. Complete Non-Regression Invariants with Phases 1-12
- */
+  * ODIBRICK VERIFICATION SUITE
+  * DOCUMENT MANAGEMENT, KYC VERIFICATION & COMPLIANCE OPERATIONS
+  *
+  * Comprehensive assertions validating:
+  * 1. Authentication & RBAC (document.read, document.upload, document.manage, document.verify, kyc.read, kyc.verify, compliance.read, compliance.manage)
+  * 2. Document Registration & Vault Storage (category, document_type, context_type, context_id, visibility, expiry)
+  * 3. Document Lifecycle (UPLOADED -> UNDER_REVIEW -> VERIFIED, REJECTED, EXPIRED, ARCHIVED)
+  * 4. Document Versioning (v1 -> replacement v2, old version preserved & marked REPLACED, active version updated)
+  * 5. Secure Access & Privacy (internal verification notes stripped from customer queries, cross-user/cross-tenant 403 prevention)
+  * 6. Secure Streaming & Download (HMAC signed link generation & token validation, expired token rejection)
+  * 7. KYC Profile Lifecycle (submit, under review, verify, reject with mandatory reason, request additional docs, suspend, reopen)
+  * 8. Requirement Engine (deterministic resolveRequiredDocuments for APPLICATION, PROPERTY, USER/KYC, LEGAL_CASE, AGREEMENT, TENANCY)
+  * 9. Application Compliance Checklist (all requirements resolved, missing vs submitted status)
+  * 10. Legal Case Document Evidence Access & Permissions
+  * 11. Tenancy Compliance Integration (linking verified tenant KYC, owner KYC, executed agreement)
+  * 12. Idempotent Expiry Processor (30-day alerts, 7-day alerts, expired status transitions, idempotent flag protection)
+  * 13. Compliance Exceptions & Management Overrides (category, severity, resolution notes, mandatory override reason, audit logging)
+  * 14. Financial & Legal Safety (no unauthorized side-effects on ledgers or legal executions)
+  * 15. Core module regression checks
+  */
 
 const assert = require('assert');
 const path = require('path');
@@ -35,7 +35,7 @@ function it(name, fn) {
   try {
     fn();
     passed++;
-    console.log(`  ✓ [TEST ${total.toString().padStart(3, '0')}] ${name}`);
+    console.log(`   [TEST ${total.toString().padStart(3, '0')}] ${name}`);
   } catch (err) {
     console.error(`  ✗ [FAIL ${total.toString().padStart(3, '0')}] ${name}`);
     console.error(`    -> ${err.message}`);
@@ -48,7 +48,7 @@ async function itAsync(name, fn) {
   try {
     await fn();
     passed++;
-    console.log(`  ✓ [TEST ${total.toString().padStart(3, '0')}] ${name}`);
+    console.log(`   [TEST ${total.toString().padStart(3, '0')}] ${name}`);
   } catch (err) {
     console.error(`  ✗ [FAIL ${total.toString().padStart(3, '0')}] ${name}`);
     console.error(`    -> ${err.message}`);
@@ -75,7 +75,7 @@ function loadEnv() {
 
 async function main() {
   console.log('======================================================================');
-  console.log('ODIBRICK DOCUMENT MANAGEMENT & KYC COMPLIANCE — VERIFICATION SUITE');
+  console.log('ODIBRICK DOCUMENT MANAGEMENT & KYC COMPLIANCE - VERIFICATION SUITE');
   console.log('======================================================================\n');
 
   const { NestFactory } = require('@nestjs/core');
@@ -682,7 +682,7 @@ async function main() {
 
   await itAsync('43. Document verification does not automatically execute legal agreements', async () => {
     const agreementsBefore = await db.query("SELECT id, status FROM agreements WHERE status != 'EXECUTED'");
-    
+
     // Verify document attached to agreement
     const registeredAgrDoc = await storageService.registerDocument({
       user: adminUser,
@@ -701,7 +701,7 @@ async function main() {
     }
   });
 
-  console.log('\n--- SECTION 12: REGRESSION INVARIANTS ACROSS PHASES 1–12 ---');
+  console.log('\n--- SECTION 12: CORE MODULE REGRESSION CHECKS ---');
 
   await itAsync('44. Users & Authentication intact', async () => {
     const users = await db.query('SELECT COUNT(*) AS c FROM users');
@@ -741,7 +741,7 @@ async function main() {
   await app.close();
 
   console.log('\n======================================================================');
-  console.log(`PHASE 13 VERIFICATION COMPLETE: ${passed} / ${total} ASSERTIONS PASSED`);
+  console.log(`VERIFICATION COMPLETE: ${passed} / ${total} ASSERTIONS PASSED`);
   console.log('======================================================================\n');
 }
 

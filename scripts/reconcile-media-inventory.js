@@ -151,6 +151,6 @@ fullMediaReconciliation()
       JSON.stringify(res, null, 2),
       'utf8'
     );
-    console.log('✓ Wrote ODIBRICK_MEDIA_INVENTORY.json');
+    console.log(' Wrote ODIBRICK_MEDIA_INVENTORY.json');
   })
   .catch(console.error);

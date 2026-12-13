@@ -110,7 +110,7 @@ describe('Storage Module & Fallback SVG Tests', () => {
       expect(await driver.exists(key)).toBe(false);
     });
 
-    it('returns well-formed SVG fallback for missing property photos and never writes to disk (D-16)', async () => {
+    it('returns well-formed SVG fallback for missing property photos and never writes to disk', async () => {
       const missingKey = 'properties/non-existent-prop/2026-10/photo-living.jpg';
       const retrieved = await driver.get(missingKey);
       const content = retrieved.toString('utf8');
@@ -119,7 +119,7 @@ describe('Storage Module & Fallback SVG Tests', () => {
       expect(content).toContain('Living Room &amp; Lounge');
       expect(content).not.toContain('Living Room & Lounge');
 
-      // D-16 regression verification: file must not have been created on disk
+      // regression verification: file must not have been created on disk
       expect(fs.existsSync(path.join(testDir, missingKey))).toBe(false);
       expect(fs.existsSync(path.join(testDir, 'properties/non-existent-prop'))).toBe(false);
     });

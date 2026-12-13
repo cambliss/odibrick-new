@@ -78,7 +78,7 @@ test('decidePartnerRoute: blocks marketplace, registration, KYC, OTP, admin, unr
     );
   }
 
-  // /dashboard always redirects to My Properties
+  // dashboard always redirects to My Properties
   assert.deepEqual(
     decidePartnerRoute({ pathname: '/dashboard', hasSessionCookie: true, session: 'valid' }),
     { action: 'redirect', to: PARTNER_HOME },
@@ -212,7 +212,7 @@ test('Sign-in page, dashboard layout, robots and sitemap enforce partner restric
   assert.match(sitemap, /=== 'PARTNER_ONBOARDING'\) return \[\]/);
 });
 
-test('Phase 9A: isPartnerPublicOnboardingEnabled fails closed by default and only enables on true/1', () => {
+test('isPartnerPublicOnboardingEnabled fails closed by default and only enables on true/1', () => {
   assert.equal(isPartnerPublicOnboardingEnabled(''), false);
   assert.equal(isPartnerPublicOnboardingEnabled('false'), false);
   assert.equal(isPartnerPublicOnboardingEnabled('0'), false);
@@ -223,7 +223,7 @@ test('Phase 9A: isPartnerPublicOnboardingEnabled fails closed by default and onl
   assert.equal(isPartnerPublicOnboardingEnabled('1'), true);
 });
 
-test('Phase 9A: public onboarding routes are blocked when flag is disabled and allowed when enabled (without opening marketplace/register/admin)', () => {
+test('public onboarding routes are blocked when flag is disabled and allowed when enabled (without opening marketplace/register/admin)', () => {
   const onboardingPaths = ['/', '/agent', '/builder', '/agent/apply', '/builder/apply'];
   for (const p of onboardingPaths) {
     assert.equal(isPartnerPublicOnboardingPath(p), true);
@@ -252,7 +252,7 @@ test('Phase 9A: public onboarding routes are blocked when flag is disabled and a
   }
 });
 
-test('Phase 9A: landing pages and KYC wizard contain no prohibited claims and disable live submission', () => {
+test('landing pages and KYC wizard contain no prohibited claims and disable live submission', () => {
   const webRoot = path.resolve(process.cwd(), 'apps/web');
   const landing = fs.readFileSync(path.join(webRoot, 'components/partner-onboarding/partner-landing-view.tsx'), 'utf8');
   const programme = fs.readFileSync(path.join(webRoot, 'components/partner-onboarding/partner-programme-landing.tsx'), 'utf8');

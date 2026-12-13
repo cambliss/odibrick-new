@@ -1,4 +1,4 @@
-# Odibrick — Encrypted Backup & Data Integrity Architecture (Phase 9D.5)
+# Odibrick - Encrypted Backup & Data Integrity Architecture
 
 > [!IMPORTANT]
 > **Retention Notice:** The `BACKUP_RETENTION_DAYS=30` default in `tools/backup/.env.example` is a **PROVISIONAL synthetic test setting only**, not an approved legal or privacy retention duration. Final retention schedules require business and legal sign-off before production activation.
@@ -53,14 +53,14 @@ Assumptions per active partner: 4 KYC documents (~1.5 MiB avg = 6 MiB) + 8 prope
 
 | Scale | Active Objects (Est.) | Encrypted DB Dump | Full Backup Set Size | 30-Day Local Disk (Daily DB + Incremental R2) | Cloudflare R2 Free Tier Fit (10 GB Storage / 10M Class B Reads) |
 | :--- | :---: | :---: | :---: | :---: | :--- |
-| **100 partners** | ~4.4 GiB | ~50 MiB | ~4.5 GiB | ~6–8 GiB | **Fits within R2 Free Tier** (10 GB) |
-| **500 partners** | ~22.2 GiB | ~250 MiB | ~22.5 GiB | ~30–35 GiB | **Exceeds 10 GB R2 Free Tier** (~$0.015/GB-mo paid R2 storage required) |
-| **1,000 partners** | ~44.4 GiB | ~500 MiB | ~45 GiB | ~60–70 GiB | **Exceeds 10 GB R2 Free Tier** (~$0.55–$0.70/mo R2 storage + local SSD capacity) |
+| **100 partners** | ~4.4 GiB | ~50 MiB | ~4.5 GiB | ~6-8 GiB | **Fits within R2 Free Tier** (10 GB) |
+| **500 partners** | ~22.2 GiB | ~250 MiB | ~22.5 GiB | ~30-35 GiB | **Exceeds 10 GB R2 Free Tier** (~$0.015/GB-mo paid R2 storage required) |
+| **1,000 partners** | ~44.4 GiB | ~500 MiB | ~45 GiB | ~60-70 GiB | **Exceeds 10 GB R2 Free Tier** (~$0.55-$0.70/mo R2 storage + local SSD capacity) |
 
 ---
 
 ## 5. RPO / RTO Feasibility & Zero-Subscription Notes
 
 - **Target RPO (24 hours):** Achievable with daily `02:00 AM Asia/Kolkata` coordinated backups.
-- **Target RTO (4 hours):** Achievable up to ~500 partners on a 100 Mbps+ office connection (local synthetic restore verified in **7.3 seconds**; 22 GiB R2 upload over 100 Mbps ≈ 30–40 min + DB restore + verification checklist ≈ 1.5–2 hours).
+- **Target RTO (4 hours):** Achievable up to ~500 partners on a 100 Mbps+ office connection (local synthetic restore verified in **7.3 seconds**; 22 GiB R2 upload over 100 Mbps ≈ 30-40 min + DB restore + verification checklist ≈ 1.5-2 hours).
 - **Important Free-Tier Hosting Note (Scan Worker Polling):** On Render Free Web Services (which spin down after 15 minutes of inactivity), continuous background polling from `tools/kyc-scan-worker/worker.mjs` at 5-minute intervals could keep the API awake and consume monthly free-tier instance hours. For Render Free deployments, run the worker on an explicit operator schedule (e.g., hourly business-hours batch or manual Ops-triggered run) rather than a 24/7 tight loop.

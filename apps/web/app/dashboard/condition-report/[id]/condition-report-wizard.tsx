@@ -27,11 +27,11 @@ type Item = {
 };
 
 /**
- * The condition report is the product's most consequential form: it is what a
- * deposit deduction gets argued against a year later. So it insists on
- * photographs, records the capture time alongside the server time, and refuses
- * to submit a report that is too thin to be useful.
- */
+  * The condition report is the product's most consequential form: it is what a
+  * deposit deduction gets argued against a year later. So it insists on
+  * photographs, records the capture time alongside the server time, and refuses
+  * to submit a report that is too thin to be useful.
+  */
 export function ConditionReportWizard({
   inspectionId,
   checklist,

@@ -289,7 +289,7 @@ export function AgreementDrafter({
         </p>
 
         <p style="line-height: 1.6; margin-bottom: 1rem;">
-          This <strong>${escapeHtml(titleCase(agreementType))} Agreement</strong> is made and entered into on this 
+          This <strong>${escapeHtml(titleCase(agreementType))} Agreement</strong> is made and entered into on this
           <strong>${effectiveFrom ? shortDate(effectiveFrom) : '____'}</strong>, by and between:
         </p>
 
@@ -410,7 +410,7 @@ export function AgreementDrafter({
 
   return (
     <div className="space-y-6">
-      {/* ------------------------------------------------ BREADCRUMBS */}
+      {/* BREADCRUMBS */}
       <div className="flex items-center gap-2 font-mono text-[11px] uppercase tracking-wider text-muted">
         <Link href="/dashboard/legal" className="hover:text-seal">
           Legal queue
@@ -423,7 +423,7 @@ export function AgreementDrafter({
         <span className="text-ink">Agreement Drafting</span>
       </div>
 
-      {/* ----------------------------------------------- A. AGREEMENT HEADER */}
+      {/* A. AGREEMENT HEADER */}
       <div className="flex flex-wrap items-start justify-between gap-4 border-b border-line pb-6">
         <div>
           <div className="flex flex-wrap items-center gap-2">
@@ -510,7 +510,7 @@ export function AgreementDrafter({
         </div>
       ) : null}
 
-      {/* ------------------------------------------- WORKBENCH 2-COL GRID */}
+      {/* WORKBENCH 2-COL GRID */}
       <div className="grid gap-6 lg:grid-cols-[480px_1fr] lg:items-start">
         {/* LEFT COLUMN: DRAFTING CONTROLS */}
         <div className="space-y-6">
@@ -949,7 +949,7 @@ export function AgreementDrafter({
               </div>
               {!isExecuted ? (
                 <p className="mt-2 text-xs font-mono text-ochre uppercase tracking-wider font-semibold">
-                  ⚠️ DRAFT DOCUMENT — NOT IN FORCE UNTIL APPROVED AND SIGNED
+                  DRAFT DOCUMENT — NOT IN FORCE UNTIL APPROVED AND SIGNED
                 </p>
               ) : null}
             </div>

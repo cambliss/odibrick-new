@@ -1,23 +1,23 @@
 #!/usr/bin/env node
 /**
- * ODIBRICK PHASE 15 VERIFICATION SUITE
- * UNIFIED MANAGEMENT OPERATIONS CONTROL TOWER
- * WORK QUEUE, OPERATIONAL TASKS, ESCALATIONS & SLA MANAGEMENT
- *
- * Comprehensive assertions validating:
- * 1. Database Schema & Migration Integrity (017 migration, operational_tasks, operational_task_events, RBAC permissions)
- * 2. Task Creation & Model Integrity (public IDs TSK-*, source domain, entity linking, priority, SLAs)
- * 3. Deterministic Idempotency (deduplication keys prevent redundant task generation)
- * 4. Assignment Engine (assign, reassign, claim, unassign, team routing)
- * 5. Priority & SLA Engine (SLA calculation, DUE_SOON, OVERDUE, BREACHED thresholds)
- * 6. Governed Status Lifecycle & Escalation (OPEN -> ASSIGNED -> IN_PROGRESS -> WAITING -> ESCALATED -> RESOLVED -> CLOSED)
- * 7. Resolution & Reopen Governance (completion timestamp, governance notes, reopening reasons, zero domain mutation)
- * 8. Audit Trail & Timeline (operational_task_events, audit_logs integration, comment postings)
- * 9. Notifications & Management Alerts (assignee notices, critical escalation alerts)
- * 10. Unified Cross-Domain Exception Aggregation (Finance overdue, KYC compliance, Legal cases, Disputes, Automation failures)
- * 11. Phase 14 Event & Workflow Automation Integration (CREATE_TASK_OR_FOLLOW_UP, ESCALATE_TO_MANAGEMENT)
- * 12. Management RBAC & Isolation (SUPER_ADMIN / ADMIN permissions, Tenant/Owner denial)
- */
+  * ODIBRICK VERIFICATION SUITE
+  * UNIFIED MANAGEMENT OPERATIONS CONTROL TOWER
+  * WORK QUEUE, OPERATIONAL TASKS, ESCALATIONS & SLA MANAGEMENT
+  *
+  * Comprehensive assertions validating:
+  * 1. Database Schema & Migration Integrity (017 migration, operational_tasks, operational_task_events, RBAC permissions)
+  * 2. Task Creation & Model Integrity (public IDs TSK-*, source domain, entity linking, priority, SLAs)
+  * 3. Deterministic Idempotency (deduplication keys prevent redundant task generation)
+  * 4. Assignment Engine (assign, reassign, claim, unassign, team routing)
+  * 5. Priority & SLA Engine (SLA calculation, DUE_SOON, OVERDUE, BREACHED thresholds)
+  * 6. Governed Status Lifecycle & Escalation (OPEN -> ASSIGNED -> IN_PROGRESS -> WAITING -> ESCALATED -> RESOLVED -> CLOSED)
+  * 7. Resolution & Reopen Governance (completion timestamp, governance notes, reopening reasons, zero domain mutation)
+  * 8. Audit Trail & Timeline (operational_task_events, audit_logs integration, comment postings)
+  * 9. Notifications & Management Alerts (assignee notices, critical escalation alerts)
+  * 10. Unified Cross-Domain Exception Aggregation (Finance overdue, KYC compliance, Legal cases, Disputes, Automation failures)
+  * 11. Event & Workflow Automation Integration (CREATE_TASK_OR_FOLLOW_UP, ESCALATE_TO_MANAGEMENT)
+  * 12. Management RBAC & Isolation (SUPER_ADMIN / ADMIN permissions, Tenant/Owner denial)
+  */
 
 require('dotenv').config({ path: require('path').resolve(__dirname, '../apps/api/.env') });
 const assert = require('assert');
@@ -32,7 +32,7 @@ function it(name, fn) {
   try {
     fn();
     passed++;
-    console.log(`  ✓ [TEST ${total.toString().padStart(3, '0')}] ${name}`);
+    console.log(`   [TEST ${total.toString().padStart(3, '0')}] ${name}`);
   } catch (err) {
     console.error(`  ✗ [FAIL ${total.toString().padStart(3, '0')}] ${name}`);
     console.error(`    -> ${err.message}`);
@@ -45,7 +45,7 @@ async function itAsync(name, fn) {
   try {
     await fn();
     passed++;
-    console.log(`  ✓ [TEST ${total.toString().padStart(3, '0')}] ${name}`);
+    console.log(`   [TEST ${total.toString().padStart(3, '0')}] ${name}`);
   } catch (err) {
     console.error(`  ✗ [FAIL ${total.toString().padStart(3, '0')}] ${name}`);
     console.error(`    -> ${err.message}`);
@@ -56,7 +56,7 @@ async function itAsync(name, fn) {
 
 async function main() {
   console.log('\n======================================================================');
-  console.log('  ODIBRICK PHASE 15 OPERATIONS CONTROL TOWER VERIFICATION SUITE');
+  console.log('ODIBRICK OPERATIONS CONTROL TOWER VERIFICATION SUITE');
   console.log('======================================================================\n');
 
   const { NestFactory } = require('@nestjs/core');
@@ -114,9 +114,9 @@ async function main() {
   await db.query(`DELETE FROM workflow_events WHERE idempotency_key LIKE 'TEST:EVT:%' OR idempotency_key LIKE 'TEST:%'`);
 
   try {
-    // -------------------------------------------------------------
+
     // SECTION 1: DATABASE SCHEMA & MIGRATION INTEGRITY (017)
-    // -------------------------------------------------------------
+
     console.log('--- SECTION 1: DATABASE SCHEMA & MIGRATION INTEGRITY ---');
 
     await itAsync('Table `operational_tasks` exists with all required columns and indexes', async () => {
@@ -143,7 +143,7 @@ async function main() {
       });
     });
 
-    await itAsync('Phase 15 operations RBAC permissions are registered in database', async () => {
+    await itAsync('operations RBAC permissions are registered in database', async () => {
       const rows = await db.query(
         `SELECT code FROM permissions WHERE code IN ('operations.read', 'operations.manage', 'operations.assign', 'operations.resolve', 'operations.override')`
       );
@@ -155,9 +155,8 @@ async function main() {
       assert(tasks.length >= 5, 'Expected at least 5 seeded operational tasks');
     });
 
-    // -------------------------------------------------------------
     // SECTION 2: TASK CREATION & DOMAIN SOURCE LINKING
-    // -------------------------------------------------------------
+
     console.log('\n--- SECTION 2: TASK CREATION & DOMAIN SOURCE LINKING ---');
 
     let createdTaskId = 0;
@@ -198,9 +197,8 @@ async function main() {
       assert.strictEqual(events[0].actor_id, adminUser.id);
     });
 
-    // -------------------------------------------------------------
     // SECTION 3: DETERMINISTIC IDEMPOTENCY
-    // -------------------------------------------------------------
+
     console.log('\n--- SECTION 3: DETERMINISTIC IDEMPOTENCY ---');
 
     await itAsync('Service: Re-creating task with identical idempotency key returns existing task without duplicate', async () => {
@@ -219,9 +217,8 @@ async function main() {
       assert.strictEqual(duplicateRes.task.public_id, createdPublicId);
     });
 
-    // -------------------------------------------------------------
     // SECTION 4: ASSIGNMENT ENGINE
-    // -------------------------------------------------------------
+
     console.log('\n--- SECTION 4: ASSIGNMENT ENGINE ---');
 
     await itAsync('Service: Assigning unassigned task transitions status to ASSIGNED and updates assignee', async () => {
@@ -266,9 +263,8 @@ async function main() {
       assert.strictEqual(events.length, 1, 'TASK_REASSIGNED event must exist');
     });
 
-    // -------------------------------------------------------------
     // SECTION 5: PRIORITY UPDATES & STATUS LIFECYCLE
-    // -------------------------------------------------------------
+
     console.log('\n--- SECTION 5: PRIORITY UPDATES & STATUS LIFECYCLE ---');
 
     await itAsync('Service: Update task priority logs event and updates priority field', async () => {
@@ -302,9 +298,8 @@ async function main() {
       assert.strictEqual(updated.status, 'WAITING');
     });
 
-    // -------------------------------------------------------------
     // SECTION 6: ESCALATION ENGINE
-    // -------------------------------------------------------------
+
     console.log('\n--- SECTION 6: ESCALATION ENGINE ---');
 
     await itAsync('Service: Escalate task sets status to ESCALATED and raises priority', async () => {
@@ -325,9 +320,8 @@ async function main() {
       assert.strictEqual(events.length, 1, 'TASK_ESCALATED event recorded');
     });
 
-    // -------------------------------------------------------------
     // SECTION 7: RESOLUTION & REOPEN GOVERNANCE
-    // -------------------------------------------------------------
+
     console.log('\n--- SECTION 7: RESOLUTION & REOPEN GOVERNANCE ---');
 
     await itAsync('Service: Resolve task sets status to RESOLVED and records completion timestamp', async () => {
@@ -361,9 +355,8 @@ async function main() {
       assert.strictEqual(events.length, 1, 'TASK_REOPENED event recorded');
     });
 
-    // -------------------------------------------------------------
     // SECTION 8: COMMENTS & TIMELINE ACTIVITY
-    // -------------------------------------------------------------
+
     console.log('\n--- SECTION 8: COMMENTS & TIMELINE ACTIVITY ---');
 
     await itAsync('Service: Add internal comment records COMMENT_ADDED event', async () => {
@@ -379,9 +372,8 @@ async function main() {
       assert(hasComment, 'Comment must appear in task detail events list');
     });
 
-    // -------------------------------------------------------------
     // SECTION 9: CROSS-DOMAIN EXCEPTION AGGREGATION
-    // -------------------------------------------------------------
+
     console.log('\n--- SECTION 9: CROSS-DOMAIN EXCEPTION AGGREGATION ---');
 
     await itAsync('Service: getExceptionsOverview aggregates Finance, Legal, Compliance, Dispute exceptions', async () => {
@@ -395,9 +387,8 @@ async function main() {
       assert(exc.items.length >= 3, 'Must contain at least 3 aggregated exception items');
     });
 
-    // -------------------------------------------------------------
     // SECTION 10: OVERVIEW KPIS & PAGINATED QUERIES
-    // -------------------------------------------------------------
+
     console.log('\n--- SECTION 10: OVERVIEW KPIS & PAGINATED QUERIES ---');
 
     await itAsync('Service: getOverview returns real-time KPI metrics', async () => {
@@ -432,12 +423,11 @@ async function main() {
       assert(res.data.length >= 1, 'Search by keyword Indiranagar must return matching task');
     });
 
-    // -------------------------------------------------------------
-    // SECTION 11: PHASE 14 AUTOMATION ENGINE INTEGRATION
-    // -------------------------------------------------------------
-    console.log('\n--- SECTION 11: PHASE 14 AUTOMATION ENGINE INTEGRATION ---');
+    // SECTION 11: AUTOMATION ENGINE INTEGRATION
 
-    await itAsync('Automation Integration: Phase 14 ESCALATE_TO_MANAGEMENT action creates Operational Task', async () => {
+    console.log('\n--- SECTION 11: AUTOMATION ENGINE INTEGRATION ---');
+
+    await itAsync('Automation Integration: ESCALATE_TO_MANAGEMENT action creates Operational Task', async () => {
       // Emit an event that triggers ESCALATE_TO_MANAGEMENT rule
       const emitRes = await automation.emit(
         {
@@ -449,7 +439,7 @@ async function main() {
             days_overdue: 14,
             payerUserId: tenantUser.id,
             totalAmount: 45000,
-            notes: 'Phase 15 Automated Escalation Test Task',
+            notes: 'Automated Escalation Test Task',
           },
           idempotencyKey: 'TEST:EVT:PAY:OVERDUE:9995',
         },
@@ -468,9 +458,8 @@ async function main() {
       assert.strictEqual(createdTasks[0].status, 'OPEN');
     });
 
-    // -------------------------------------------------------------
     // SECTION 13: SLA DURATION & PRIORITY DEADLINE MATRIX
-    // -------------------------------------------------------------
+
     console.log('\n--- SECTION 13: SLA DURATION & PRIORITY DEADLINE MATRIX ---');
 
     await itAsync('SLA Engine: CRITICAL priority assigns 4-hour SLA window', async () => {
@@ -543,9 +532,8 @@ async function main() {
       assert(diffHours >= 95.9 && diffHours <= 96.1, `Expected ~96h SLA for LOW, got ${diffHours}h`);
     });
 
-    // -------------------------------------------------------------
     // SECTION 14: UNASSIGNMENT & WORK QUEUE RETURN
-    // -------------------------------------------------------------
+
     console.log('\n--- SECTION 14: UNASSIGNMENT & WORK QUEUE RETURN ---');
 
     await itAsync('Assignment Engine: Unassigning task resets assigned_to to null and transitions status to OPEN', async () => {
@@ -560,9 +548,8 @@ async function main() {
       assert.strictEqual(unassigned.assigned_team, 'OPERATIONS');
     });
 
-    // -------------------------------------------------------------
     // SECTION 15: STATUS TRANSITIONS TO CLOSED AND CANCELLED
-    // -------------------------------------------------------------
+
     console.log('\n--- SECTION 15: STATUS TRANSITIONS TO CLOSED AND CANCELLED ---');
 
     await itAsync('Status Lifecycle: Transition task status to CLOSED', async () => {
@@ -582,9 +569,8 @@ async function main() {
       assert.strictEqual(cancelled.status, 'CANCELLED');
     });
 
-    // -------------------------------------------------------------
     // SECTION 16: CONTROLLER LAYER & API ENDPOINTS
-    // -------------------------------------------------------------
+
     console.log('\n--- SECTION 16: CONTROLLER LAYER & API ENDPOINTS ---');
 
     const { OperationalTasksController } = require('../apps/api/dist/modules/operations/operational-tasks.controller');
@@ -613,9 +599,8 @@ async function main() {
       assert(Array.isArray(exc.items));
     });
 
-    // -------------------------------------------------------------
     // SECTION 17: DEEP-LINK URL RESOLUTION
-    // -------------------------------------------------------------
+
     console.log('\n--- SECTION 17: DEEP-LINK URL RESOLUTION ---');
 
     await itAsync('Context URL Routing: FINANCE domain maps to /dashboard/admin/finance', async () => {
@@ -662,9 +647,8 @@ async function main() {
       assert.strictEqual(compTask.task.entity_url, '/dashboard/admin/compliance');
     });
 
-    // -------------------------------------------------------------
     // SECTION 18: ADVANCED FILTERING CAPABILITIES
-    // -------------------------------------------------------------
+
     console.log('\n--- SECTION 18: ADVANCED FILTERING CAPABILITIES ---');
 
     await itAsync('Query Engine: Filter by unassigned=true returns unassigned tasks', async () => {
@@ -688,9 +672,8 @@ async function main() {
       });
     });
 
-    // -------------------------------------------------------------
     // SECTION 19: CROSS-DOMAIN EVENT PRODUCER EMISSION
-    // -------------------------------------------------------------
+
     console.log('\n--- SECTION 19: CROSS-DOMAIN EVENT PRODUCER EMISSION ---');
 
     await itAsync('Domain Events: Emitting `DISPUTE_ESCALATED` triggers Management escalation task', async () => {
@@ -739,9 +722,8 @@ async function main() {
       assert.strictEqual(tasks.length, 1);
     });
 
-    // -------------------------------------------------------------
     // SECTION 20: GOVERNANCE & SAFETY INVARIANTS
-    // -------------------------------------------------------------
+
     console.log('\n--- SECTION 20: GOVERNANCE & SAFETY INVARIANTS ---');
 
     await itAsync('Safety Invariant: Operational tasks never directly mutate legal case state', async () => {
@@ -760,7 +742,7 @@ async function main() {
     await db.query(`DELETE FROM operational_tasks WHERE idempotency_key LIKE 'TEST:%' OR idempotency_key LIKE 'AUTO:TSK:%'`);
 
     console.log('\n======================================================================');
-    console.log(`  PHASE 15 VERIFICATION SUCCESS: ${passed}/${total} ASSERTIONS PASSED (100%)`);
+    console.log(`VERIFICATION SUCCESS: ${passed}/${total} ASSERTIONS PASSED (100%)`);
     console.log('======================================================================\n');
   } catch (err) {
     console.error('Test execution failed:', err);

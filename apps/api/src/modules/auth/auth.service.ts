@@ -53,7 +53,7 @@ export class AuthService {
     @Optional() private readonly partnerAuth?: PartnerOnboardingAuthService,
   ) {}
 
-  // ------------------------------------------------------------------ register
+  // register
   async register(
     dto: RegisterDto,
     req?: Request,
@@ -142,7 +142,7 @@ export class AuthService {
     return { user, verificationRequired: !user.contactVerified, ...tokens };
   }
 
-  // --------------------------------------------------------------------- login
+  // login
   async login(dto: LoginDto, req?: Request): Promise<{ user: AuthUser; verificationRequired: boolean } & TokenPair> {
     const row = await this.db.one<any>(
       `SELECT id, password_hash, status, failed_attempts, locked_until
@@ -152,7 +152,7 @@ export class AuthService {
 
     // Same message for unknown email and wrong password: no account enumeration.
     const genericFailure = new UnauthorizedException('Email or password is incorrect.');
-    // Restricted partner portal (Phase 8C): every refusal is the same generic failure so
+    // Restricted partner portal : every refusal is the same generic failure so
     // account existence, status, lockout and role information are never revealed.
     const partnerPortal = this.partnerAuth?.isPartnerOnboardingMode() === true;
     if (!row) throw genericFailure;
@@ -227,7 +227,7 @@ export class AuthService {
     return { user, verificationRequired: !user.contactVerified && !bypassContactRedirect, ...tokens };
   }
 
-  // ------------------------------------------------------------------- refresh
+  // refresh
   async refresh(refreshToken: string, req?: Request): Promise<{ user: AuthUser } & TokenPair> {
     if (!refreshToken) throw new UnauthorizedException('Session expired. Sign in again.');
     const hash = sha256(refreshToken);
@@ -293,7 +293,7 @@ export class AuthService {
         throw new UnauthorizedException('Session expired. Sign in again.');
       }
 
-      // Phase 9D.1: Refresh token rotation NEVER upgrades a non-MFA session to MFA-verified.
+      // Refresh token rotation NEVER upgrades a non-MFA session to MFA-verified.
       // If the refresh token was MFA-verified, re-verify that the staff user's MFA credential
       // is still ACTIVE before preserving MFA assurance across rotation.
       let mfaAssurance: { mfaVerified: true; mfaVerifiedAt: Date } | undefined;
@@ -356,12 +356,12 @@ export class AuthService {
     });
   }
 
-  // -------------------------------------------------------------------- logout
+  // logout
   async logout(refreshToken: string | undefined, user?: AuthUser, req?: Request): Promise<void> {
     const partnerPortal = this.partnerAuth?.isPartnerOnboardingMode() === true;
 
     if (partnerPortal) {
-      // SEC-8F2-04: Account-wide partner logout using monotonic users.session_version.
+      // Account-wide partner logout using users.session_version.
       // Never trusts client-supplied user IDs and never allows a stale, expired, or
       // already-revoked token to invalidate a newer valid session.
       const rtHash = refreshToken ? sha256(refreshToken) : null;
@@ -475,7 +475,7 @@ export class AuthService {
     await this.audit.record({ actor: user, action: 'auth.password_changed', objectType: 'user', objectId: user.id, req });
   }
 
-  // ------------------------------------------------------------- google oauth
+  // google oauth
   private isGoogleConfigured(): boolean {
     const clientId = (this.config.get<string>('auth.googleClientId') ?? '').trim();
     const clientSecret = (this.config.get<string>('auth.googleClientSecret') ?? '').trim();
@@ -872,7 +872,7 @@ export class AuthService {
     return { user, verificationRequired: !user.contactVerified, ...tokens };
   }
 
-  // -------------------------------------------------------- contact OTP engine
+  // contact OTP engine
   async sendOtp(user: AuthUser, dto: SendOtpDto, req?: Request) {
     const account = await this.db.one<any>(
       `SELECT id, email, phone, status, email_verified_at, phone_verified_at
@@ -1170,10 +1170,10 @@ export class AuthService {
   }
 
   /**
-   * Controlled staging-only mechanism allowing a signed-in tester to retrieve
-   * their own active OTP verification codes without sending external SMS/email
-   * or printing secrets in server logs. Disabled in production (odibrick_v2).
-   */
+    * Controlled staging-only mechanism allowing a signed-in tester to retrieve
+    * their own active OTP verification codes without sending external SMS/email
+    * or printing secrets in server logs. Disabled in production (odibrick_v2).
+    */
   async getSandboxOtpCodes(user: AuthUser, req?: Request) {
     if (!this.isOtpSandboxEnabled()) {
       throw new NotFoundException('OTP sandbox is disabled in this environment.');
@@ -1279,10 +1279,10 @@ export class AuthService {
   }
 
   /**
-   * Authoritative partner eligibility check executed inside an active DB transaction
-   * (on the same connection holding `FOR UPDATE` on `users`), preventing races between
-   * concurrent login/refresh and administrative suspend/revoke/reset operations.
-   */
+    * partner eligibility check executed inside an active DB transaction
+    * (on the same connection holding `FOR UPDATE` on `users`), preventing races between
+    * concurrent login/refresh and administrative suspend/revoke/reset operations.
+    */
   private async isPartnerEligibleOnConn(conn: any, userId: number): Promise<boolean> {
     const [grantRows] = await conn.query(
       `SELECT pog.role_code
@@ -1308,7 +1308,7 @@ export class AuthService {
     return codes.length > 0 && codes.every((c) => c === 'AGENT' || c === 'BUILDER');
   }
 
-  // ------------------------------------------------------------------ internals
+  // internals
   async loadAuthUser(userId: number, conn?: any): Promise<AuthUser> {
     const user = conn
       ? ((await conn.query(
@@ -1410,7 +1410,7 @@ export class AuthService {
       requested_ip: this.ipOf(req),
     });
 
-    // Deliberately never log the OTP code itself in any environment.
+    // never log the OTP code itself in any environment.
     this.logger.log(
       `[OTP] issued channel=${channel} purpose=${purpose} user=${userId} expiresAt=${expiresAt.toISOString()}`,
     );

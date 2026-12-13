@@ -1,12 +1,12 @@
 #!/usr/bin/env node
 /**
- * Odibrick Backup Retention & Audited Pruning Utility (Phase 9D.5)
- *
- * - Default 30-day retention is a PROVISIONAL synthetic test setting (not an approved legal policy).
- * - NEVER prunes valid backups if the latest backup attempt failed or is INCOMPLETE.
- * - ALWAYS preserves at least the last known valid COMPLETE backup set.
- * - Tracks incomplete backup sets separately.
- */
+  * Odibrick Backup Retention & Audited Pruning Utility
+  *
+  * Default 30-day retention is a PROVISIONAL synthetic test setting (not an approved legal policy).
+  * NEVER prunes valid backups if the latest backup attempt failed or is INCOMPLETE.
+  * ALWAYS preserves at least the last known valid COMPLETE backup set.
+  * Tracks incomplete backup sets separately.
+  */
 import fs from 'node:fs';
 import path from 'node:path';
 

@@ -1,22 +1,22 @@
 #!/usr/bin/env node
 /**
- * Odibrick Private Outbound-Only KYC Antivirus Scanning Worker (Phase 9D.4)
- *
- * Runs on an isolated company Windows 11 workstation or Linux server alongside a
- * private localhost-only ClamAV daemon (`127.0.0.1:3310`). Zero inbound ports required.
- *
- * Environment variables (store securely outside Git):
- *   ODIBRICK_API_BASE_URL   e.g. https://api.odibrick.com/api
- *   ODIBRICK_WORKER_ID      Unique worker identifier (registered in partner_scan_workers)
- *   ODIBRICK_WORKER_KEY     Revocable secret key (>=24 chars)
- *   CLAMAV_HOST             Default: 127.0.0.1
- *   CLAMAV_PORT             Default: 3310
- *   POLL_INTERVAL_MS        Default: 10000
- *
- * Usage:
- *   node tools/kyc-scan-worker/worker.mjs           # continuous polling loop
- *   node tools/kyc-scan-worker/worker.mjs --once    # process one job and exit
- */
+  * Odibrick Private Outbound-Only KYC Antivirus Scanning Worker
+  *
+  * Runs on an isolated company Windows 11 workstation or Linux server alongside a
+  * private localhost-only ClamAV daemon (`127.0.0.1:3310`). Zero inbound ports required.
+  *
+  * Environment variables (store securely outside Git):
+  * ODIBRICK_API_BASE_URL e.g. https://api.odibrick.com/api
+  * ODIBRICK_WORKER_ID Unique worker identifier (registered in partner_scan_workers)
+  * ODIBRICK_WORKER_KEY Revocable secret key (>=24 chars)
+  * CLAMAV_HOST Default: 127.0.0.1
+  * CLAMAV_PORT Default: 3310
+  * POLL_INTERVAL_MS Default: 10000
+  *
+  * Usage:
+  * node tools/kyc-scan-worker/worker.mjs # continuous polling loop
+  * node tools/kyc-scan-worker/worker.mjs --once # process one job and exit
+  */
 import net from 'node:net';
 import crypto from 'node:crypto';
 

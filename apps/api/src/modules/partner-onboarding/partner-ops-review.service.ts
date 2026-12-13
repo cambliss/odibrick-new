@@ -404,12 +404,12 @@ export class PartnerOpsReviewService {
   }
 
   /**
-   * Authorized staff rescan for QUARANTINED / PENDING / SCAN_FAILED documents.
-   * - Re-reads private storage object and verifies SHA-256 integrity before scanning.
-   * - Runs live MalwareScanner (ClamAV zINSTREAM); never bypasses quarantine on failure.
-   * - Guarded against concurrent document replacement via FOR UPDATE + sha256 re-check.
-   * - NEVER auto-approves manual KYC review_status when CLEAN.
-   */
+    * Authorized staff rescan for QUARANTINED / PENDING / SCAN_FAILED documents.
+    * Re-reads private storage object and verifies SHA-256 integrity before scanning.
+    * Runs live MalwareScanner (ClamAV zINSTREAM); never bypasses quarantine on failure.
+    * Guarded against concurrent document replacement via FOR UPDATE + sha256 re-check.
+    * NEVER auto-approves manual KYC review_status when CLEAN.
+    */
   async rescanDocument(
     applicationId: number,
     docPublicId: string,
@@ -1006,9 +1006,9 @@ export class PartnerOpsReviewService {
   }
 
   /**
-   * Strictly ADMIN / SUPER_ADMIN provisioning (KYC_TEAM is denied via @RequirePermissions('user.manage')).
-   * Enforces KYC_APPROVED, unchanged revision, verified contacts, CLEAN/APPROVED docs, and non-active user until activation.
-   */
+    * ADMIN / SUPER_ADMIN provisioning (KYC_TEAM is denied via @RequirePermissions('user.manage')).
+    * Enforces KYC_APPROVED, unchanged revision, verified contacts, CLEAN/APPROVED docs, and non-active user until activation.
+    */
   async provisionApprovedApplication(
     applicationId: number,
     input: { authorizeInvitationEmail: boolean },
@@ -1092,7 +1092,7 @@ export class PartnerOpsReviewService {
       if (!roleRows?.length) throw new Error(`Role ${app.role_track} missing from roles table.`);
       const roleId = Number(roleRows[0].id);
 
-      // Create PENDING (non-active) user — cannot log in or obtain tokens until /activate completes!
+      // Create PENDING (non-active) user - cannot log in or obtain tokens until /activate completes!
       const userPublicId = newPublicId();
       const [userRes]: any = await conn.execute(
         `INSERT INTO users (public_id, full_name, email, phone, password_hash, status, session_version)
@@ -1157,7 +1157,7 @@ export class PartnerOpsReviewService {
       };
     });
 
-    // Build activation link strictly from canonical trusted URL + URL fragment (#token=) so token never hits logs/referrers
+    // Build activation link from canonical trusted URL + URL fragment (#token=) so token never hits logs/referrers
     const activationUrl = `${this.getCanonicalWebUrl()}/activate#token=${rawActivationToken}`;
     const rendered = renderPartnerActivationInviteTemplate({
       applicantName: inviteCtx!.fullName,

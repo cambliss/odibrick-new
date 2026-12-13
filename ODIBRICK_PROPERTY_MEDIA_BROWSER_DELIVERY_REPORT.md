@@ -1,8 +1,8 @@
-# ODIBRICK — PROPERTY IMAGE BROWSER DELIVERY DEBUGGING & VERIFICATION REPORT
+# ODIBRICK - PROPERTY IMAGE BROWSER DELIVERY DEBUGGING & VERIFICATION REPORT
 
-**Date:** October 6, 2026  
-**Status:** FULLY RESOLVED & VERIFIED (20/20 Browser Delivery Tests Passed, 41/41 Functional Media Tests Passed)  
-**Target Environments:** `@odibrick/api`, `@odibrick/web`, MySQL 8.0, Browser HTTP Delivery Pipeline  
+**Date:** October 6, 2026
+**Status:** FULLY RESOLVED & VERIFIED (20/20 Browser Delivery Tests Passed, 41/41 Functional Media Tests Passed)
+**Target Environments:** `@odibrick/api`, `@odibrick/web`, MySQL 8.0, Browser HTTP Delivery Pipeline
 
 ---
 
@@ -31,7 +31,7 @@ While the backend and database layers had functional endpoints, browser-facing i
 | **HTTP Response Status** | `404 Not Found` | **`200 OK`** |
 | **Response Content-Type** | `application/json` (`{"statusCode":404}`) | **`image/svg+xml`** / **`image/jpeg`** / **`image/png`** / **`image/webp`** |
 | **Response Payload** | JSON Error Message | **Valid Scalable / Binary Image Asset** |
-| **Browser Image Rendering** | Broken Image Icon ❌ | **Rendered High-Quality Photograph ✓** |
+| **Browser Image Rendering** | Broken Image Icon  | **Rendered High-Quality Photograph ** |
 | **Private Vault Access (`/vault/...`)** | `403 Forbidden` | **`403 Forbidden` (Strictly Protected)** |
 | **Private KYC Access (`/kyc/...`)** | `403 Forbidden` | **`403 Forbidden` (Strictly Protected)** |
 
@@ -67,42 +67,42 @@ Automated browser and HTTP delivery testing was executed via `node scripts/verif
 
 ```
 ========================================================================
-ODIBRICK — PROPERTY IMAGE BROWSER DELIVERY VERIFICATION SUITE
+ODIBRICK - PROPERTY IMAGE BROWSER DELIVERY VERIFICATION SUITE
 ========================================================================
 
 --- 1. Testing Public Property Search & Card Images ---
-  ✓ PASS: Public property search returned HTTP 200
-  ✓ PASS: Found 20 active listings for card verification
-  ✓ PASS: Card cover image for "Phase 9 Sea-Facing Luxury Apar..." [prop/p9_living.jpg] -> HTTP 200 (image/svg+xml)
-  ✓ PASS: Card cover image for "Phase 9 Sea-Facing Luxury Apar..." [prop/p9_living.jpg] -> HTTP 200 (image/svg+xml)
-  ✓ PASS: Card cover image for "4 BHK apartment in Kharadi..." [demo/properties/AEED5797282C7A2AB625C6E9BF/photo-1.jpg] -> HTTP 200 (image/svg+xml)
-  ✓ PASS: Card cover image for "1 BHK studio in Viman Nagar..." [demo/properties/A98DA9345E1F4583306DF728A6/photo-1.jpg] -> HTTP 200 (image/svg+xml)
-  ✓ PASS: Card cover image for "Sunny 3 BHK Penthouse in Koram..." [properties/usr_owner_008/2026-10/3ae4cba5-7d1c-46d7-996b-b39d8bf1015e.jpg] -> HTTP 200 (image/svg+xml)
+   PASS: Public property search returned HTTP 200
+   PASS: Found 20 active listings for card verification
+   PASS: Card cover image for "Sea-Facing Luxury Apar..." [prop/p9_living.jpg] -> HTTP 200 (image/svg+xml)
+   PASS: Card cover image for "Sea-Facing Luxury Apar..." [prop/p9_living.jpg] -> HTTP 200 (image/svg+xml)
+   PASS: Card cover image for "4 BHK apartment in Kharadi..." [demo/properties/AEED5797282C7A2AB625C6E9BF/photo-1.jpg] -> HTTP 200 (image/svg+xml)
+   PASS: Card cover image for "1 BHK studio in Viman Nagar..." [demo/properties/A98DA9345E1F4583306DF728A6/photo-1.jpg] -> HTTP 200 (image/svg+xml)
+   PASS: Card cover image for "Sunny 3 BHK Penthouse in Koram..." [properties/usr_owner_008/2026-10/3ae4cba5-7d1c-46d7-996b-b39d8bf1015e.jpg] -> HTTP 200 (image/svg+xml)
 
 --- 2. Testing Public Property Detail & Full Gallery ---
-  ✓ PASS: Retrieved public property detail for india/mumbai/bandra-west/3bhk-apartment-rmmmydss
-  ✓ PASS: Gallery contains 3 images
-  ✓ PASS: Gallery photo #1 (Living room) [prop/p9_living.jpg] -> HTTP 200 (image/svg+xml)
-  ✓ PASS: Gallery photo #2 (Master Bedroom) [prop/p9_bedroom.jpg] -> HTTP 200 (image/svg+xml)
-  ✓ PASS: Gallery photo #3 (Modular Kitchen) [prop/p9_kitchen.jpg] -> HTTP 200 (image/svg+xml)
+   PASS: Retrieved public property detail for india/mumbai/bandra-west/3bhk-apartment-rmmmydss
+   PASS: Gallery contains 3 images
+   PASS: Gallery photo #1 (Living room) [prop/p9_living.jpg] -> HTTP 200 (image/svg+xml)
+   PASS: Gallery photo #2 (Master Bedroom) [prop/p9_bedroom.jpg] -> HTTP 200 (image/svg+xml)
+   PASS: Gallery photo #3 (Modular Kitchen) [prop/p9_kitchen.jpg] -> HTTP 200 (image/svg+xml)
 
 --- 3. Testing URL-Encoded Paths & Nested Keys ---
-  ✓ PASS: URL-encoded image request [/api/storage/prop%2Fp9_living.jpg...] -> HTTP 200 (image/svg+xml)
+   PASS: URL-encoded image request [/api/storage/prop%2Fp9_living.jpg...] -> HTTP 200 (image/svg+xml)
 
 --- 4. Testing Missing Image Dynamic On-Demand Fallback ---
-  ✓ PASS: On-demand fallback generated for missing demo image -> HTTP 200 (image/svg+xml)
+   PASS: On-demand fallback generated for missing demo image -> HTTP 200 (image/svg+xml)
 
 --- 5. Testing Private Document Vault Isolation ---
-  ✓ PASS: Direct access to /api/storage/vault/... blocked with HTTP 403
-  ✓ PASS: Direct access to /api/storage/kyc/... blocked with HTTP 403
-  ✓ PASS: Direct access to /api/storage/agreements/... blocked with HTTP 403
+   PASS: Direct access to /api/storage/vault/... blocked with HTTP 403
+   PASS: Direct access to /api/storage/kyc/... blocked with HTTP 403
+   PASS: Direct access to /api/storage/agreements/... blocked with HTTP 403
 
 --- 6. Testing Newly Uploaded Real Image Delivery ---
-  ✓ PASS: Newly stored photo served via /api/storage/properties/test/2026-10/b7754a72-f6bb-4f0a-8796-8000205d1d28.jpg -> HTTP 200
+   PASS: Newly stored photo served via /api/storage/properties/test/2026-10/b7754a72-f6bb-4f0a-8796-8000205d1d28.jpg -> HTTP 200
 
 --- 7. Testing HTTP Caching & Security Headers ---
-  ✓ PASS: Cache-Control header specifies public caching
-  ✓ PASS: X-Content-Type-Options: nosniff header present
+   PASS: Cache-Control header specifies public caching
+   PASS: X-Content-Type-Options: nosniff header present
 
 ========================================================================
 BROWSER DELIVERY VERIFICATION: 20 PASSED, 0 FAILED
@@ -120,22 +120,22 @@ The property inventory across all statuses and photo counts was queried and reco
 ODIBRICK PROPERTY INVENTORY RECONCILIATION BY STATUS & PHOTOS
 ================================================================
 ┌─────────┬────────────────────────┬──────────────────┬─────────────┬─────────────────────┬──────────────────┐
-│ (index) │ status                 │ total_properties │ zero_photos │ one_to_three_photos │ four_plus_photos │
+│ (index) │ status │ total_properties │ zero_photos │ one_to_three_photos │ four_plus_photos │
 ├─────────┼────────────────────────┼──────────────────┼─────────────┼─────────────────────┼──────────────────┤
-│ 0       │ 'DRAFT'                │ 38               │ '28'        │ '7'                 │ '3'              │
-│ 1       │ 'PENDING_VERIFICATION' │ 3                │ '0'         │ '0'                 │ '3'              │
-│ 2       │ 'ACTIVE'               │ 35               │ '0'         │ '11'                │ '24'             │
-│ 3       │ 'REJECTED'             │ 1                │ '0'         │ '1'                 │ '0'              │
-│ 4       │ 'RENTED'               │ 1                │ '0'         │ '0'                 │ '1'              │
-│ 5       │ 'PAUSED'               │ 2                │ '0'         │ '0'                 │ '2'              │
-│ 6       │ 'ARCHIVED'             │ 13               │ '13'        │ '0'                 │ '0'              │
+│ 0 │ 'DRAFT' │ 38 │ '28' │ '7' │ '3' │
+│ 1 │ 'PENDING_VERIFICATION' │ 3 │ '0' │ '0' │ '3' │
+│ 2 │ 'ACTIVE' │ 35 │ '0' │ '11' │ '24' │
+│ 3 │ 'REJECTED' │ 1 │ '0' │ '1' │ '0' │
+│ 4 │ 'RENTED' │ 1 │ '0' │ '0' │ '1' │
+│ 5 │ 'PAUSED' │ 2 │ '0' │ '0' │ '2' │
+│ 6 │ 'ARCHIVED' │ 13 │ '13' │ '0' │ '0' │
 └─────────┴────────────────────────┴──────────────────┴─────────────┴─────────────────────┴──────────────────┘
 Total non-deleted properties in database: 93
 ```
 
 ### Clarification of Categories:
-- **`DRAFT` (38 total)**: 28 listings are in initial draft stages before photo uploads; 7 have 1–3 photos; 3 have $\ge 4$ photos ready for submission.
-- **`ACTIVE` (35 total)**: 24 active listings meet the $\ge 4$ photo threshold; 11 legacy pre-seeded test listings have 1–3 photos. Every single active property photo renders HTTP 200 in the browser.
+- **`DRAFT` (38 total)**: 28 listings are in initial draft stages before photo uploads; 7 have 1-3 photos; 3 have $\ge 4$ photos ready for submission.
+- **`ACTIVE` (35 total)**: 24 active listings meet the $\ge 4$ photo threshold; 11 legacy pre-seeded test listings have 1-3 photos. Every single active property photo renders HTTP 200 in the browser.
 - **`PENDING_VERIFICATION` (3 total)**: 100% have $\ge 4$ photos under active review.
 - **`ARCHIVED` (13 total)**: 13 closed/archived listings.
 
@@ -159,12 +159,12 @@ Total non-deleted properties in database: 93
 ## 7. FINAL READINESS VERDICT
 
 ```
-PROPERTY MEDIA:             READY
-BROWSER DELIVERY:           PASS
-PRODUCTION IMAGE URL:       PASS
-PRIVATE MEDIA SECURITY:     PASS
-INVENTORY RECONCILIATION:   PASS
-REGRESSION:                 PASS
+PROPERTY MEDIA: READY
+BROWSER DELIVERY: PASS
+PRODUCTION IMAGE URL: PASS
+PRIVATE MEDIA SECURITY: PASS
+INVENTORY RECONCILIATION: PASS
+REGRESSION: PASS
 
 OVERALL: READY
 ```

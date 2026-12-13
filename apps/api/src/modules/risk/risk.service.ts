@@ -46,7 +46,7 @@ export class RiskService {
     private readonly automation: AutomationService,
   ) {}
 
-  // ------------------------------------------------------------------ SECURITY EVENTS
+  // SECURITY EVENTS
   async logSecurityEvent(dto: LogSecurityEventDto, req?: any): Promise<SecurityEventRecord> {
     const publicId = newPublicId();
     const [res]: any = await this.db.execute(
@@ -136,7 +136,7 @@ export class RiskService {
     };
   }
 
-  // ------------------------------------------------------------------ RISK SIGNALS
+  // RISK SIGNALS
   async detectRiskSignal(dto: CreateRiskSignalDto): Promise<RiskSignalRecord> {
     const publicId = newPublicId();
     const [res]: any = await this.db.execute(
@@ -225,7 +225,7 @@ export class RiskService {
     };
   }
 
-  // ------------------------------------------------------------------ RISK CASES
+  // RISK CASES
   async createRiskCase(dto: CreateRiskCaseDto, actor?: AuthUser): Promise<RiskCaseRecord> {
     if (dto.idempotencyKey) {
       const existing = await this.db.one<any>(
@@ -277,7 +277,7 @@ export class RiskService {
       return insertedId;
     });
 
-    // Phase 15 Operational Control Tower Integration:
+    // Operational Control Tower Integration:
     // When HIGH or CRITICAL risk case requires Management attention, auto-create an operational task
     if (dto.riskLevel === 'CRITICAL' || dto.riskLevel === 'HIGH') {
       try {
@@ -310,7 +310,7 @@ export class RiskService {
       }
     }
 
-    // Phase 14 Workflow Automation Integration:
+    // Workflow Automation Integration:
     try {
       await this.automation.emit(
         {
@@ -482,7 +482,7 @@ export class RiskService {
     };
   }
 
-  // ------------------------------------------------------------------ CASE WORKFLOW ACTIONS
+  // CASE WORKFLOW ACTIONS
   async assignCase(id: number | string, dto: AssignRiskCaseDto, actor?: AuthUser): Promise<RiskCaseRecord> {
     const caseRecord = await this.getCaseById(id);
 
@@ -547,7 +547,7 @@ export class RiskService {
       );
     });
 
-    // Spawn / Escalate Phase 15 Operational Task
+    // Spawn / Escalate Operational Task
     try {
       await this.operationalTasks.createTask(
         actor ?? null,
@@ -741,7 +741,7 @@ export class RiskService {
     return this.getCaseById(caseRecord.id);
   }
 
-  // ------------------------------------------------------------------ EXECUTIVE OVERVIEW & INTELLIGENCE
+  // EXECUTIVE OVERVIEW & INTELLIGENCE
   async getOverview(): Promise<RiskOverviewKpis> {
     // Risk cases breakdown
     const casesSummary = await this.db.one<any>(
@@ -878,7 +878,7 @@ export class RiskService {
     }));
   }
 
-  // ------------------------------------------------------------------ FORMATTERS & PRIVACY HELPERS
+  // FORMATTERS & PRIVACY HELPERS
   private formatSecurityEvent(row: any): SecurityEventRecord {
     return {
       id: row.id,

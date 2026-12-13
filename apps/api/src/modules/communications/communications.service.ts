@@ -49,9 +49,7 @@ export class CommunicationsService {
     );
   }
 
-  /**
-   * Helper to resolve related parties and title for any business context
-   */
+  // Helper to resolve related parties and title for any business context
   async resolveContextMetadata(contextType: ConversationContextType, contextId: number): Promise<{
     title: string;
     propertyId?: number;
@@ -259,9 +257,7 @@ export class CommunicationsService {
     return { title, propertyId, parties };
   }
 
-  /**
-   * Ensure a conversation exists for a given business context
-   */
+  // Ensure a conversation exists for a given business context
   async getOrCreateConversation(
     contextType: ConversationContextType,
     contextId: number,
@@ -417,9 +413,7 @@ export class CommunicationsService {
     return conv;
   }
 
-  /**
-   * Check whether user has access to a specific conversation
-   */
+  // Check whether user has access to a specific conversation
   async assertConversationAccess(user: AuthUser, conversationId: number): Promise<any> {
     const conv = await this.db.one<any>(
       `SELECT * FROM conversations WHERE id = ?`,
@@ -458,9 +452,7 @@ export class CommunicationsService {
     return conv;
   }
 
-  /**
-   * User conversation list with unread counter, last message snippet and context metadata
-   */
+  // User conversation list with unread counter, last message snippet and context metadata
   async listUserConversations(user: AuthUser, query: ListConversationsQueryDto) {
     const isStaff = this.isStaffUser(user);
     const page = Number(query.page) || 1;
@@ -550,9 +542,7 @@ export class CommunicationsService {
     };
   }
 
-  /**
-   * Conversation detail with participant roster and context object
-   */
+  // Conversation detail with participant roster and context object
   async getConversationDetail(user: AuthUser, conversationId: number) {
     const conv = await this.assertConversationAccess(user, conversationId);
     const canSeeInternal = this.canManageInternalNotes(user);
@@ -584,9 +574,7 @@ export class CommunicationsService {
     };
   }
 
-  /**
-   * Fetch paginated messages with strict internal note protection
-   */
+  // Fetch paginated messages with strict internal note protection
   async listConversationMessages(user: AuthUser, conversationId: number, query?: any) {
     await this.assertConversationAccess(user, conversationId);
     const canSeeInternal = this.canManageInternalNotes(user);
@@ -614,9 +602,7 @@ export class CommunicationsService {
     return { data: messages, page, pageSize };
   }
 
-  /**
-   * Send external / participant message
-   */
+  // Send external / participant message
   async sendMessage(user: AuthUser, conversationId: number, dto: SendMessageDto) {
     const conv = await this.assertConversationAccess(user, conversationId);
 
@@ -688,9 +674,7 @@ export class CommunicationsService {
     };
   }
 
-  /**
-   * Post internal note (strictly management-only)
-   */
+  // Post internal note (management-only)
   async sendInternalNote(user: AuthUser, conversationId: number, dto: SendInternalNoteDto) {
     if (!this.canManageInternalNotes(user)) {
       throw new ForbiddenException('Only authorized Odibrick Management can post internal notes.');
@@ -734,9 +718,7 @@ export class CommunicationsService {
     };
   }
 
-  /**
-   * System message broadcaster for business workflows
-   */
+  // System message broadcaster for business workflows
   async sendSystemMessage(conversationId: number, body: string, metadata?: any) {
     const conv = await this.db.one<any>(
       `SELECT * FROM conversations WHERE id = ?`,
@@ -765,9 +747,7 @@ export class CommunicationsService {
     return messageId;
   }
 
-  /**
-   * Mark conversation messages as read
-   */
+  // Mark conversation messages as read
   async markAsRead(user: AuthUser, conversationId: number) {
     const now = new Date();
     await this.db.execute(
@@ -779,9 +759,7 @@ export class CommunicationsService {
     return { success: true, conversationId, readAt: now };
   }
 
-  /**
-   * Edit message
-   */
+  // Edit message
   async editMessage(user: AuthUser, messageId: number, dto: EditMessageDto) {
     const msg = await this.db.one<any>(
       `SELECT * FROM messages WHERE id = ? AND deleted_at IS NULL`,
@@ -813,9 +791,7 @@ export class CommunicationsService {
     return { id: messageId, body: dto.body, editedAt: now };
   }
 
-  /**
-   * Delete message (soft delete)
-   */
+  // Delete message (soft delete)
   async deleteMessage(user: AuthUser, messageId: number) {
     const msg = await this.db.one<any>(
       `SELECT * FROM messages WHERE id = ? AND deleted_at IS NULL`,
@@ -847,9 +823,7 @@ export class CommunicationsService {
     return { success: true, messageId, deletedAt: now };
   }
 
-  /**
-   * Assign internal handler to conversation (Management only)
-   */
+  // Assign internal handler to conversation (Management only)
   async assignConversation(user: AuthUser, conversationId: number, dto: AssignConversationDto) {
     if (!this.isStaffUser(user)) {
       throw new ForbiddenException('Only Odibrick Management can assign conversations.');
@@ -895,9 +869,7 @@ export class CommunicationsService {
     return { success: true, conversationId, assignedTo: dto.assignedTo };
   }
 
-  /**
-   * Escalate conversation to priority management queue
-   */
+  // Escalate conversation to priority management queue
   async escalateConversation(user: AuthUser, conversationId: number, dto: EscalateConversationDto) {
     const conv = await this.assertConversationAccess(user, conversationId);
     const now = new Date();
@@ -928,9 +900,7 @@ export class CommunicationsService {
     return { success: true, conversationId, status: ConversationStatus.ESCALATED };
   }
 
-  /**
-   * Resolve conversation
-   */
+  // Resolve conversation
   async resolveConversation(user: AuthUser, conversationId: number, dto: ResolveConversationDto) {
     await this.assertConversationAccess(user, conversationId);
 
@@ -960,9 +930,7 @@ export class CommunicationsService {
     return { success: true, conversationId, status: ConversationStatus.RESOLVED };
   }
 
-  /**
-   * Reopen conversation
-   */
+  // Reopen conversation
   async reopenConversation(user: AuthUser, conversationId: number, dto: ReopenConversationDto) {
     await this.assertConversationAccess(user, conversationId);
 
@@ -991,9 +959,7 @@ export class CommunicationsService {
     return { success: true, conversationId, status: ConversationStatus.ACTIVE };
   }
 
-  /**
-   * Close conversation
-   */
+  // Close conversation
   async closeConversation(user: AuthUser, conversationId: number, dto: CloseConversationDto) {
     if (!this.isStaffUser(user)) {
       throw new ForbiddenException('Only Odibrick Management can formally close conversations.');
@@ -1027,9 +993,7 @@ export class CommunicationsService {
     return { success: true, conversationId, status: ConversationStatus.CLOSED };
   }
 
-  /**
-   * Global Management list of conversations with comprehensive filters
-   */
+  // Global Management list of conversations with comprehensive filters
   async listAdminConversations(user: AuthUser, query: AdminConversationsQueryDto) {
     if (!this.isStaffUser(user)) {
       throw new ForbiddenException('Access to Management Conversation Centre requires admin privileges.');
@@ -1109,9 +1073,7 @@ export class CommunicationsService {
     };
   }
 
-  /**
-   * Management Conversation Analytics
-   */
+  // Management Conversation Analytics
   async getAdminConversationsAnalytics(user: AuthUser) {
     if (!this.isStaffUser(user)) {
       throw new ForbiddenException('Admin permissions required for communication analytics.');
@@ -1171,9 +1133,7 @@ export class CommunicationsService {
     };
   }
 
-  /**
-   * Process and escalate stale conversations (> 24h inactive with OPEN / WAITING status)
-   */
+  // Process and escalate stale conversations (> 24h inactive with OPEN / WAITING status)
   async processSlaEscalations() {
     const cutoff = new Date(Date.now() - 24 * 60 * 60 * 1000); // 24 hours ago
     const staleConversations = await this.db.query<any>(

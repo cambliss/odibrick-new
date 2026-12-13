@@ -2,16 +2,16 @@ import * as crypto from 'crypto';
 import * as mysql from 'mysql2/promise';
 
 /**
- * Audited Break-Glass CLI for SUPER_ADMIN (and bootstrap staff) MFA enrollment authorization & reset.
- *
- * Usage (operator terminal only; never expose output in logs/tickets):
- *   npx ts-node apps/api/src/scripts/staff-mfa-break-glass.ts \
- *     --action=authorize-enrollment|reset \
- *     --email=superadmin@odibrick.com \
- *     --reason="Incident ticket #INC-1234 verified out-of-band"
- *
- * Required env: DB_HOST, DB_PORT, DB_USER, DB_PASSWORD, DB_NAME, STAFF_MFA_ENCRYPTION_KEY
- */
+  * Audited Break-Glass CLI for SUPER_ADMIN (and bootstrap staff) MFA enrollment authorization & reset.
+  *
+  * Usage (operator terminal only; never expose output in logs/tickets):
+  * npx ts-node apps/api/src/scripts/staff-mfa-break-glass.ts \
+  * action=authorize-enrollment|reset \
+  * email=superadmin@odibrick.com \
+  * reason="Incident ticket #INC-1234 verified out-of-band"
+  *
+  * Required env: DB_HOST, DB_PORT, DB_USER, DB_PASSWORD, DB_NAME, STAFF_MFA_ENCRYPTION_KEY
+  */
 function parseArgs(argv: string[]): Record<string, string> {
   const out: Record<string, string> = {};
   for (const arg of argv) {

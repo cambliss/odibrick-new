@@ -158,11 +158,11 @@ async function run() {
   }
 
   await verifyConn.end();
-  console.log('\n✓ SUCCESS: Test fixture Tenancy #8888 was safely transitioned to CLOSED with complete audit and timeline trail.');
-  console.log('✓ Property 1 now has exactly ONE active tenancy (canonical Tenancy #1).');
+  console.log('\n SUCCESS: Test fixture Tenancy #8888 was safely transitioned to CLOSED with complete audit and timeline trail.');
+  console.log(' Property 1 now has exactly ONE active tenancy (canonical Tenancy #1).');
 }
 
 run().catch((err) => {
-  console.error('\n❌ EXECUTION FAILED:', err);
+  console.error('\n EXECUTION FAILED:', err);
   process.exit(1);
 });

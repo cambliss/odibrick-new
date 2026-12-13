@@ -1,17 +1,17 @@
 #!/usr/bin/env node
 /**
- * Odibrick — Safe Local Media to Cloudflare R2 Migration Utility
- * 
- * Safety Rules Enforced:
- * 1. DRY-RUN by default. Requires explicit `--execute` to upload.
- * 2. Never deletes or mutates local files.
- * 3. Never modifies database records or schemas.
- * 4. Resolves duplicate keys across multiple source roots and aborts on hash conflicts.
- * 5. Classifies private documents (vault/, kyc/, agreements/) and never makes them public.
- * 6. Generates SHA-256 checksums and records a verifiable migration manifest.
- * 7. Supports safe resumption (--resume) and post-upload verification (--verify).
- * 8. Sanitizes logs and manifest (no credentials, secrets, or signed URLs).
- */
+  * Odibrick - Safe Local Media to Cloudflare R2 Migration Utility
+  *
+  * Safety Rules Enforced:
+  * 1. DRY-RUN by default. Requires explicit `--execute` to upload.
+  * 2. Never deletes or mutates local files.
+  * 3. Never modifies database records or schemas.
+  * 4. Resolves duplicate keys across multiple source roots and aborts on hash conflicts.
+  * 5. Classifies private documents (vault/, kyc/, agreements/) and never makes them public.
+  * 6. Generates SHA-256 checksums and records a verifiable migration manifest.
+  * 7. Supports safe resumption (--resume) and post-upload verification (--verify).
+  * 8. Sanitizes logs and manifest (no credentials, secrets, or signed URLs).
+  */
 
 import fs from 'fs';
 import path from 'path';
@@ -35,7 +35,7 @@ const hasDryRun = args.includes('--dry-run');
 const isVerifyOnly = args.includes('--verify');
 const allowOverwrite = args.includes('--overwrite');
 
-// 1. Enforce safe flag precedence: strictly reject contradictory flags
+// 1. Enforce safe flag precedence: reject contradictory flags
 if (hasDryRun && hasExecute) {
   console.error('\n[FATAL ERROR] Contradictory flags provided: cannot specify both --dry-run and --execute.');
   console.error('Specify either --dry-run (for read-only simulation) or --execute (for live migration).\n');
@@ -223,7 +223,7 @@ async function retryOperation(fn, retries = 3, delayMs = 500) {
 
 export async function runMigration() {
   console.log('===============================================================');
-  console.log('ODIBRICK — DURABLE MEDIA MIGRATION TO CLOUDFLARE R2');
+  console.log('ODIBRICK - DURABLE MEDIA MIGRATION TO CLOUDFLARE R2');
   console.log('===============================================================');
   console.log(`Execution Mode : ${isExecute ? 'LIVE EXECUTION' : isVerifyOnly ? 'VERIFY ONLY' : 'DRY RUN (Read Only)'}`);
   console.log(`Source Roots   :`);
@@ -235,7 +235,7 @@ export async function runMigration() {
 
   // Step 1: Scan and Discover
   console.log('Step 1: Scanning local source directories...');
-  const discoveredFiles = new Map(); // key -> { fullPath, sha256, sizeBytes, mimeType, sources: [] }
+  const discoveredFiles = new Map(); // key -> { fullPath, sha256, sizeBytes, mimeType, sources: }
   const duplicateKeys = [];
   const hashConflicts = [];
 

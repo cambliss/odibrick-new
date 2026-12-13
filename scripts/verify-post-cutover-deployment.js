@@ -22,10 +22,10 @@ async function verifyDeployment() {
       id: 'TC-01',
       name: 'Backend Health Check',
       status: res.status,
-      result: healthOk ? 'PASSED ✓' : 'FAILED ✗',
+      result: healthOk ? 'PASSED ' : 'FAILED ✗',
       detail: `status: ${data.status}, database: ${data.database}, latency: ${data.latencyMs}ms`,
     });
-    console.log(`[TC-01] Health Check: ${healthOk ? 'PASSED ✓' : 'FAILED ✗'} (${res.status})`);
+    console.log(`[TC-01] Health Check: ${healthOk ? 'PASSED ' : 'FAILED ✗'} (${res.status})`);
   } catch (err) {
     results.push({ id: 'TC-01', name: 'Backend Health Check', status: 0, result: 'ERROR ✗', detail: err.message });
     console.log(`[TC-01] Health Check: ERROR (${err.message})`);
@@ -70,7 +70,7 @@ async function verifyDeployment() {
         id: 'TC-02',
         name: 'Admin KPIs Target Dataset Parity',
         status: kpisRes.status,
-        result: isTarget ? 'PASSED (Target Dataset Active) ✓' : 'OBSERVED (Original Dataset Active)',
+        result: isTarget ? 'PASSED (Target Dataset Active) ' : 'OBSERVED (Original Dataset Active)',
         detail: `active_properties: ${totals.active_properties} (target: 26), total_users: ${totals.total_users} (target: 47), active_tenancies: ${totals.active_tenancies} (target: 3)`,
         targetActive: isTarget,
       });
@@ -90,7 +90,7 @@ async function verifyDeployment() {
         id: 'TC-03',
         name: 'Admin User Directory Reconciled Count',
         status: usersRes.status,
-        result: usersData.meta?.total === 47 ? 'PASSED (47 Users) ✓' : `CURRENT (${usersData.meta?.total || 46} Users)`,
+        result: usersData.meta?.total === 47 ? 'PASSED (47 Users) ' : `CURRENT (${usersData.meta?.total || 46} Users)`,
         detail: `Users in database: ${usersData.meta?.total}`,
       });
       console.log(`[TC-03] User Directory: total=${usersData.meta?.total}`);
@@ -117,10 +117,10 @@ async function verifyDeployment() {
       id: 'TC-04',
       name: 'Public Property Marketplace Listings',
       status: propsRes.status,
-      result: hasProps ? 'PASSED ✓' : 'FAILED ✗',
+      result: hasProps ? 'PASSED ' : 'FAILED ✗',
       detail: `Returned ${propsData.data?.length} listings, total active: ${propsData.meta?.total}`,
     });
-    console.log(`[TC-04] Marketplace Listings: ${hasProps ? 'PASSED ✓' : 'FAILED ✗'}`);
+    console.log(`[TC-04] Marketplace Listings: ${hasProps ? 'PASSED ' : 'FAILED ✗'}`);
   } catch (e) {
     results.push({ id: 'TC-04', name: 'Public Property Marketplace Listings', status: 0, result: 'ERROR ✗', detail: e.message });
   }
@@ -134,10 +134,10 @@ async function verifyDeployment() {
         id: 'TC-05',
         name: 'Public Property Details Lookup',
         status: detailRes.status,
-        result: isDetailOk ? 'PASSED ✓' : 'FAILED ✗',
+        result: isDetailOk ? 'PASSED ' : 'FAILED ✗',
         detail: `id: ${detailData.id}, title: "${detailData.title}"`,
       });
-      console.log(`[TC-05] Property Detail: ${isDetailOk ? 'PASSED ✓' : 'FAILED ✗'}`);
+      console.log(`[TC-05] Property Detail: ${isDetailOk ? 'PASSED ' : 'FAILED ✗'}`);
     } catch (e) {
       results.push({ id: 'TC-05', name: 'Public Property Details Lookup', status: 0, result: 'ERROR ✗', detail: e.message });
     }
@@ -156,10 +156,10 @@ async function verifyDeployment() {
         id: 'TC-06',
         name: 'Tenant1 Auth & Applications (tenant1@demo.odibrick.test)',
         status: appsRes.status,
-        result: appsRes.status === 200 ? 'PASSED ✓' : 'FAILED ✗',
+        result: appsRes.status === 200 ? 'PASSED ' : 'FAILED ✗',
         detail: `Applications count: ${appsData.data?.length || 0}`,
       });
-      console.log(`[TC-06] Tenant Applications: PASSED ✓ (${appsData.data?.length} applications)`);
+      console.log(`[TC-06] Tenant Applications: PASSED  (${appsData.data?.length} applications)`);
     } catch (e) {
       results.push({ id: 'TC-06', name: 'Tenant1 Auth & Applications', status: 0, result: 'ERROR ✗', detail: e.message });
     }
@@ -180,10 +180,10 @@ async function verifyDeployment() {
         id: 'TC-07',
         name: 'Owner1 Auth & Properties (owner1@demo.odibrick.test)',
         status: mineRes.status,
-        result: mineRes.status === 200 ? 'PASSED ✓' : 'FAILED ✗',
+        result: mineRes.status === 200 ? 'PASSED ' : 'FAILED ✗',
         detail: `Owned properties: ${mineData.meta?.total || mineData.data?.length || 0}`,
       });
-      console.log(`[TC-07] Owner Properties: PASSED ✓ (${mineData.meta?.total} owned)`);
+      console.log(`[TC-07] Owner Properties: PASSED  (${mineData.meta?.total} owned)`);
     } catch (e) {
       results.push({ id: 'TC-07', name: 'Owner1 Auth & Properties', status: 0, result: 'ERROR ✗', detail: e.message });
     }
@@ -202,10 +202,10 @@ async function verifyDeployment() {
       id: 'TC-08',
       name: 'Media Delivery / SVG Fallback',
       status: mediaRes.status,
-      result: isMediaOk ? 'PASSED ✓' : 'FAILED ✗',
+      result: isMediaOk ? 'PASSED ' : 'FAILED ✗',
       detail: `Status: ${mediaRes.status}, Content-Type: ${ctype}`,
     });
-    console.log(`[TC-08] Media Delivery: ${isMediaOk ? 'PASSED ✓' : 'FAILED ✗'} (${ctype})`);
+    console.log(`[TC-08] Media Delivery: ${isMediaOk ? 'PASSED ' : 'FAILED ✗'} (${ctype})`);
   } catch (e) {
     results.push({ id: 'TC-08', name: 'Media Delivery / SVG Fallback', status: 0, result: 'ERROR ✗', detail: e.message });
   }

@@ -1,8 +1,8 @@
-# ODIBRICK — PROPERTY MEDIA & DOCUMENT VAULT MIGRATION REPORT
+# ODIBRICK - PROPERTY MEDIA & DOCUMENT VAULT MIGRATION REPORT
 
-**Target Environment:** Local Storage & Cloud Object Store Migration  
-**Date:** October 9, 2026  
-**Status:** **INVENTORIED & RECONCILED — STORAGE LIMITATION DOCUMENTED**  
+**Target Environment:** Local Storage & Cloud Object Store Migration
+**Date:** October 9, 2026
+**Status:** **INVENTORIED & RECONCILED - STORAGE LIMITATION DOCUMENTED**
 
 ---
 
@@ -18,8 +18,8 @@ Property media and private documents are modeled in the relational schema as nor
 | :--- | :---: | :---: | :---: | :--- |
 | **Property Photos** | **230 rows** | **190 files** | **82.6%** | Canonical high-resolution JPEG/WebP property photos present on disk. 40 records are historical placeholder keys. |
 | **Document Vault** | **27 rows** | **5 files** | **18.5%** | Sample KYC PAN/Aadhaar and agreement PDFs present. 22 records represent synthetic testing vault entries. |
-| **Generated / Cached Assets** | — | **109 files** | — | Generated thumbnails, test mockups, and preview buffers. |
-| **Total Disk Assets** | — | **304 files** | — | Total physical assets in [`storage/`](file:///c:/Users/Cambliss/Downloads/odibrick/storage) directory (`~18.4 MB`). |
+| **Generated / Cached Assets** | - | **109 files** | - | Generated thumbnails, test mockups, and preview buffers. |
+| **Total Disk Assets** | - | **304 files** | - | Total physical assets in [`storage/`](file:///c:/Users/Cambliss/Downloads/odibrick/storage) directory (`~18.4 MB`). |
 
 ---
 

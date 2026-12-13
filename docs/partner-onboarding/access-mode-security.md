@@ -24,7 +24,7 @@ Both the public partner Netlify site (`APP_ACCESS_MODE=PARTNER_ONBOARDING`) and 
 2. **Separate Cookie Boundaries**:
    - Partner portal cookies: `odb_at`, `odb_rt` (`path: '/'`).
    - Staff Ops cookies: **`odb_ops_at`** (`path: '/api/ops'`, `HttpOnly`, `SameSite=Strict`, `Secure`), **`odb_ops_rt`** (`path: '/api/ops/auth'`), **`odb_ops_mfa`** (`path: '/api/ops/auth'`).
-   - `JwtAuthGuard` strictly extracts ONLY `odb_ops_at` (or Bearer) on `/api/ops/*` — partner `odb_at` cookies are **ignored** on `/api/ops/*`.
+   - `JwtAuthGuard` strictly extracts ONLY `odb_ops_at` (or Bearer) on `/api/ops/*` - partner `odb_at` cookies are **ignored** on `/api/ops/*`.
 3. **Mandatory Server-Side Staff MFA & Live DB Checks**: Every `/api/ops/partner-applications/*` and authenticated `/api/ops/auth/*` endpoint enforces `StaffMfaGuard`: JWT `mfa === true`, live DB `users.status = 'ACTIVE'`, monotonic `session_version`, `staff_mfa_credentials.status = 'ACTIVE'`, live `user_roles` & `role_permissions`, and same-origin / `X-Odibrick-Ops-Csrf: 1` CSRF validation.
 4. **Separate Worker Authentication**: `/api/ops/scan-worker/*` uses revocable worker credentials (`X-Odibrick-Worker-Id` + `X-Odibrick-Worker-Key`) and per-job cryptographic lease tokens (`X-Odibrick-Lease-Token`), completely isolated from JWTs and blocked at the Web API proxy.
 5. **Mandatory KYC Enforcement**: `PARTNER_KYC_ENFORCEMENT_MODE` defaults strictly to `ENFORCED` and never silently falls back to `DEMO_ISOLATED`.

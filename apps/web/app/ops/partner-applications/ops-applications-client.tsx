@@ -184,7 +184,7 @@ export function OpsPartnerApplicationsClient({
           ))}
         </section>
 
-        {/* Scanner Operations Status Strip (Phase 9D.4) */}
+        {/* Scanner Operations Status Strip */}
         {scannerStatus && (
           <section
             aria-label="Antivirus scanner operations"

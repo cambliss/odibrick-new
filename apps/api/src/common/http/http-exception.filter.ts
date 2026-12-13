@@ -3,9 +3,9 @@ import { Request, Response } from 'express';
 import { randomToken } from '../util/crypto';
 
 /**
- * Users never see raw backend errors. Unexpected failures return a trace id
- * that support can match against the server log.
- */
+  * Users never see raw backend errors. Unexpected failures return a trace id
+  * that support can match against the server log.
+  */
 @Catch()
 export class AllExceptionsFilter implements ExceptionFilter {
   private readonly logger = new Logger('Http');
@@ -28,7 +28,7 @@ export class AllExceptionsFilter implements ExceptionFilter {
       code = typeof payload === 'object' && payload.error ? payload.error : exception.name;
     } else {
       this.logger.error(
-        `[${traceId}] ${req.method} ${req.originalUrl} — ${(exception as Error)?.message}`,
+        `[${traceId}] ${req.method} ${req.originalUrl} - ${(exception as Error)?.message}`,
         (exception as Error)?.stack,
       );
     }

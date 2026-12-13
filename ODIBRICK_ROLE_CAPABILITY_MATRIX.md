@@ -1,9 +1,9 @@
-# ODIBRICK — ROLE CAPABILITY MATRIX
+# ODIBRICK - ROLE CAPABILITY MATRIX
 
-**Document Version**: 1.0.0 (Authoritative Reference)  
-**Date**: 2026-10-05  
-**System**: Odibrick Real Estate & Tenancy Ecosystem  
-**Target Roles**: `ADMIN`, `LEGAL_TEAM`, `KYC_TEAM`, `OWNER`, `TENANT`, `AGENT`, `BUILDER`  
+**Document Version**: 1.0.0 (Authoritative Reference)
+**Date**: 2026-10-05
+**System**: Odibrick Real Estate & Tenancy Ecosystem
+**Target Roles**: `ADMIN`, `LEGAL_TEAM`, `KYC_TEAM`, `OWNER`, `TENANT`, `AGENT`, `BUILDER`
 
 ---
 

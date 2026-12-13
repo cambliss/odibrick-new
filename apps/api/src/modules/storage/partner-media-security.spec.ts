@@ -85,7 +85,7 @@ function makeMockRes() {
   return res;
 }
 
-describe('Phase 8D.2 — Private Property Photograph Ownership & Media Security', () => {
+describe('Private Property Photograph Ownership & Media Security', () => {
   let db: jest.Mocked<Partial<DatabaseService>>;
   let audit: { record: jest.Mock };
   let storageService: StorageService;
@@ -332,7 +332,7 @@ describe('Phase 8D.2 — Private Property Photograph Ownership & Media Security'
       props.update(partnerA, 500, { city: 'Bengaluru', state: 'Maharashtra' } as any),
     ).rejects.toThrow(/does not match city/i);
 
-    // 6. Duplicate photograph attachment on the same property is rejected (Phase 8F.1C fix)
+    // 6. Duplicate photograph attachment on the same property is rejected
     (db.one as jest.Mock)
       .mockResolvedValueOnce({ id: 500, listed_by_user_id: partnerA.id, status: 'DRAFT' })
       .mockResolvedValueOnce({ property_id: 500 });
@@ -341,7 +341,7 @@ describe('Phase 8D.2 — Private Property Photograph Ownership & Media Security'
     ).rejects.toThrow(/already attached to this listing/i);
   });
 
-  it('preserves public photograph retrieval with public Cache-Control and ETag for ACTIVE properties in FULL mode while denying anonymous access to private, draft, archived, and unattached photographs (SEC-8F2-01)', async () => {
+  it('preserves public photograph retrieval with public Cache-Control and ETag for ACTIVE properties in FULL mode while denying anonymous access to private, draft, archived, and unattached photographs', async () => {
     initStorage('FULL');
 
     // 1. Legitimate ACTIVE public property image succeeds anonymously with public Cache-Control
@@ -382,7 +382,7 @@ describe('Phase 8D.2 — Private Property Photograph Ownership & Media Security'
     expect(storageService.readPublicObject).toHaveBeenCalledTimes(1);
   });
 
-  it('enforces SEC-8F2-02 projectId ownership in PARTNER_ONBOARDING and FULL modes and SEC-8F2-03 ER_DUP_ENTRY mapping on concurrent attachImage', async () => {
+  it('enforces projectId ownership in PARTNER_ONBOARDING and FULL modes and ER_DUP_ENTRY mapping on concurrent attachImage', async () => {
     // 1. PARTNER_ONBOARDING mode rejects non-null projectId
     initStorage('PARTNER_ONBOARDING');
     const partnerProps = new PropertiesService(
@@ -450,7 +450,7 @@ describe('Phase 8D.2 — Private Property Photograph Ownership & Media Security'
       } as any),
     ).rejects.toBeInstanceOf(ForbiddenException);
 
-    // 3. SEC-8F2-03: ER_DUP_ENTRY during concurrent attachImage maps safely to 409 (same property) or 403 (different property)
+    // 3. ER_DUP_ENTRY during concurrent attachImage maps safely to 409 (same property) or 403 (different property)
     initStorage('PARTNER_ONBOARDING');
     (db.one as jest.Mock).mockReset();
     jest.spyOn(storageService, 'exists').mockResolvedValue(true);
@@ -475,7 +475,7 @@ describe('Phase 8D.2 — Private Property Photograph Ownership & Media Security'
     ).rejects.toThrow(/already attached to this listing/i);
   });
 
-  it('enforces SEC-8F2-09 LocalDriver filesystem containment, SEC-8F2-10 missing-image 404/503 without SVG fallback, and SEC-8F2-11 EXPECTED_APP_ACCESS_MODE', async () => {
+  it('enforces LocalDriver filesystem containment, missing-image 404/503 without SVG fallback, and EXPECTED_APP_ACCESS_MODE', async () => {
     const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'odibrick-8f3c-root-'));
     const outsideDir = fs.mkdtempSync(path.join(os.tmpdir(), 'odibrick-8f3c-out-'));
     try {
@@ -534,7 +534,7 @@ describe('Phase 8D.2 — Private Property Photograph Ownership & Media Security'
       sendSpy.mockRejectedValueOnce(new Error('ECONNRESET socket hang up'));
       await expect(s3.getRaw('private-properties/a/outage.png')).rejects.toBeInstanceOf(ServiceUnavailableException);
 
-      // SEC-8F2-11: EXPECTED_APP_ACCESS_MODE fails closed on missing or conflicting mode
+      // EXPECTED_APP_ACCESS_MODE fails closed on missing or conflicting mode
       expect(
         resolveAppAccessMode({
           rawMode: 'PARTNER_ONBOARDING',
@@ -562,7 +562,7 @@ describe('Phase 8D.2 — Private Property Photograph Ownership & Media Security'
     }
   });
 
-  it('enforces SEC-8F3D-01 unregistered private-properties fail-closed + safe upload compensation and SEC-8F3D-03 cleanup target verification', async () => {
+  it('enforces unregistered private-properties fail-closed + safe upload compensation and cleanup target verification', async () => {
     initStorage('PARTNER_ONBOARDING');
     const { verifyCleanupTarget } = require('../../cli/storage-cleanup-cli');
 
@@ -576,7 +576,7 @@ describe('Phase 8D.2 — Private Property Photograph Ownership & Media Security'
       ),
     ).rejects.toBeInstanceOf(ForbiddenException);
 
-    // 2. Upload registration failure with confirmed ABSENT DB state triggers compensating remove() + 503
+    // 2. Upload registration failure with confirmed ABSENT DB state triggers compensating remove + 503
     const removeSpy = jest.spyOn(storageService, 'remove').mockResolvedValueOnce(undefined);
     jest.spyOn(storageService, 'store').mockResolvedValueOnce({
       storageKey: `private-properties/${partnerA.publicId}/2026-12/comp.png`,
@@ -626,7 +626,7 @@ describe('Phase 8D.2 — Private Property Photograph Ownership & Media Security'
     ).rejects.toBeInstanceOf(ServiceUnavailableException);
     expect(removeSpy2).not.toHaveBeenCalledWith(`private-properties/${partnerA.publicId}/2026-12/uncertain.png`);
 
-    // 4. SEC-8F3D-03 / SEC-8F3F-04 verifyCleanupTarget rejects missing or mismatched DB host/port/name & storage driver/bucket/endpoint
+    // 4. verifyCleanupTarget rejects missing or mismatched DB host/port/name & storage driver/bucket/endpoint
     const baseS3Target = {
       configuredDbHost: 'prod-db.aivencloud.example',
       configuredDbPort: 25060,
@@ -673,7 +673,7 @@ describe('Phase 8D.2 — Private Property Photograph Ownership & Media Security'
     ).toThrow(/Local storage root mismatch/i);
   });
 
-  it('Phase 8G.3A.1 (FINDING-2): enforces 4 MiB partner photo limit with 413 and no storage/DB writes, while preserving FULL 10 MB', async () => {
+  it('enforces 4 MiB partner photo limit with 413 and no storage/DB writes, while preserving FULL 10 MB', async () => {
     const { PayloadTooLargeException } = await import('@nestjs/common');
     const { PARTNER_MAX_PHOTO_BYTES } = await import('../../config/configuration');
 

@@ -135,7 +135,7 @@ export class PartnerOnboardingController {
     return result;
   }
 
-  /** Phase 9C: Applicant correction resubmission scoped strictly by 256-bit correction token */
+  /** Applicant correction resubmission scoped by 256-bit correction token */
   @Public()
   @PartnerPortalPublic()
   @Throttle({ default: { limit: 10, ttl: 60_000 } })
@@ -153,7 +153,7 @@ export class PartnerOnboardingController {
     return this.opsReview.submitApplicantCorrection(body.token, body);
   }
 
-  /** Phase 9C: POST-only activation token inspection (GET never consumes or leaks token) */
+  /** POST-only activation token inspection (GET never consumes or leaks token) */
   @Public()
   @PartnerPortalPublic()
   @Throttle({ default: { limit: 15, ttl: 60_000 } })
@@ -163,7 +163,7 @@ export class PartnerOnboardingController {
     return this.opsReview.inspectActivationToken(body.token);
   }
 
-  /** Phase 9C: Complete partner activation (sets Argon2id password, activates user & grant) */
+  /** Complete partner activation (sets Argon2id password, activates user & grant) */
   @Public()
   @PartnerPortalPublic()
   @Throttle({ default: { limit: 10, ttl: 60_000 } })

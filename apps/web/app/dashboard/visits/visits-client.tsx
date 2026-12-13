@@ -263,7 +263,7 @@ export function VisitsClient({ userRoles = [] }: VisitsClientProps) {
 
       {actionError && (
         <div className="rounded-lg border border-rose-200 bg-rose-50 p-3 text-xs text-rose-800">
-          ⚠ {actionError}
+          {actionError}
         </div>
       )}
 

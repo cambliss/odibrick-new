@@ -456,7 +456,7 @@ export default async function AdminPage() {
 
       {/* Analytics & Metrics */}
       <div className="grid gap-6 lg:grid-cols-2">
-        {/* revenue — a plain bar chart drawn in the ledger language */}
+        {/* revenue - a plain bar chart drawn in the ledger language */}
         <Card>
           <CardHeader title="Revenue, last 12 months" note="Settled payments only." />
           <div className="p-5">

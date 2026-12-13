@@ -1,13 +1,13 @@
 /**
- * Odibrick — Production Storage Verification Tool
- * 
- * Non-destructive verification tool for DevOps and CI/CD pipelines.
- * Verifies storage configuration, driver status, S3/R2 settings,
- * directory permissions, and media integrity.
- * 
- * Usage:
- *   node scripts/verify-production-storage.js [--json]
- */
+  * Odibrick - Production Storage Verification Tool
+  *
+  * Non-destructive verification tool for DevOps and CI/CD pipelines.
+  * Verifies storage configuration, driver status, S3/R2 settings,
+  * directory permissions, and media integrity.
+  *
+  * Usage:
+  * node scripts/verify-production-storage.js [--json]
+  */
 
 const fs = require('fs');
 const path = require('path');
@@ -150,14 +150,14 @@ async function verifyProductionStorage() {
     console.log(`Timestamp:   ${report.timestamp}`);
     console.log(`Environment: ${report.environment}`);
     console.log(`Driver:      ${report.driver}`);
-    console.log(`Status:      ${report.status === 'HEALTHY' ? '✓ HEALTHY' : '⚠ ' + report.status}\n`);
+    console.log(`Status:      ${report.status === 'HEALTHY' ? ' HEALTHY' : ' ' + report.status}\n`);
 
     console.log('--- Configuration ---');
     console.log(JSON.stringify(report.configuration, null, 2));
 
     console.log('\n--- Diagnostic Checks ---');
     for (const chk of report.checks) {
-      const icon = chk.status === 'PASSED' ? '✓' : chk.status === 'WARNING' ? '⚠' : '✗';
+      const icon = chk.status === 'PASSED' ? '' : chk.status === 'WARNING' ? '' : '✗';
       console.log(`  ${icon} [${chk.status}] ${chk.name}: ${chk.details}`);
     }
 

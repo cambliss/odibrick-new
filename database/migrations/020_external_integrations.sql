@@ -1,7 +1,5 @@
--- ============================================================================
 -- ODIBRICK MIGRATION 020: EXTERNAL INTEGRATIONS, PROVIDER ADAPTERS & WEBHOOK ENGINE
--- Phase 18 Implementation
--- ============================================================================
+-- Implementation
 SET NAMES utf8mb4;
 
 -- 1. Register Integrations & Webhooks RBAC permissions

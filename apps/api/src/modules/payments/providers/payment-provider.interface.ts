@@ -1,13 +1,13 @@
 /**
- * Payment provider contract.
- *
- * Odibrick does not hold customer funds. An adapter either:
- *  - creates a collection order at a licensed PA/PG and reports back, or
- *  - records a payment that happened outside the platform (bank transfer, UPI).
- *
- * No adapter is permitted to mark a payment PAID without a verifiable
- * provider reference or an authorised staff attestation.
- */
+  * Payment provider contract.
+  *
+  * Odibrick does not hold customer funds. An adapter either:
+  * creates a collection order at a licensed PA/PG and reports back, or
+  * records a payment that happened outside the platform (bank transfer, UPI).
+  *
+  * No adapter is permitted to mark a payment PAID without a verifiable
+  * provider reference or an authorised staff attestation.
+  */
 export interface CollectionOrder {
   providerOrderId: string;
   amount: number;

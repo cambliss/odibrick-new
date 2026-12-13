@@ -1,9 +1,9 @@
 /**
- * Odibrick — Read-Only Media Inventory Audit
- * 
- * Cross-references local database image/document keys with physical files on disk.
- * Connects ONLY to local development MySQL (127.0.0.1:3307, odibrick).
- */
+  * Odibrick - Read-Only Media Inventory Audit
+  *
+  * Cross-references local database image/document keys with physical files on disk.
+  * Connects ONLY to local development MySQL (127.0.0.1:3307, odibrick).
+  */
 
 const mysql = require('mysql2/promise');
 const fs = require('fs');
@@ -14,7 +14,7 @@ const MANIFEST_PATH = path.resolve(REPO_ROOT, 'migration-media-manifest.json');
 
 async function runAudit() {
   console.log('===============================================================');
-  console.log('ODIBRICK — MEDIA INVENTORY AUDIT & DATABASE RECONCILIATION');
+  console.log('ODIBRICK - MEDIA INVENTORY AUDIT & DATABASE RECONCILIATION');
   console.log('===============================================================\n');
 
   // Read manifest
@@ -170,7 +170,7 @@ async function runAudit() {
 
   // Check Property 56 specifically (the reported property from investigation)
   const prop56Photos = propImages.filter((p) => p.property_id === 56);
-  console.log(`\nSpecific Check — Property 56 Photos (${prop56Photos.length} records):`);
+  console.log(`\nSpecific Check - Property 56 Photos (${prop56Photos.length} records):`);
   for (const photo of prop56Photos) {
     const hasPhysical = physicalMap.has(photo.storage_key.toLowerCase());
     console.log(`  Photo #${photo.id} (${photo.room_tag || 'NO TAG'}): ${photo.storage_key} -> ${hasPhysical ? 'PRESENT ON DISK' : 'MISSING ON DISK'}`);

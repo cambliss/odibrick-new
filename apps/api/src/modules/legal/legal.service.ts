@@ -15,15 +15,15 @@ import {
 import { StorageService } from '../storage/storage.service';
 
 /**
- * The legal workspace.
- *
- * Two rules are enforced here rather than left to the UI:
- *  1. A draft can only be produced by a signed-in member of the legal team, and
- *     `drafted_with_ai` records when a generation aid was used. Nothing is
- *     auto-approved.
- *  2. An agreement cannot move to AWAITING_SIGNATURES until a user holding
- *     `agreement.approve` has explicitly approved that exact version.
- */
+  * The legal workspace.
+  *
+  * Two rules are enforced here rather than left to the UI:
+  * 1. A draft can only be produced by a signed-in member of the legal team, and
+  * `drafted_with_ai` records when a generation aid was used. Nothing is
+  * auto-approved.
+  * 2. An agreement cannot move to AWAITING_SIGNATURES until a user holding
+  * `agreement.approve` has explicitly approved that exact version.
+  */
 @Injectable()
 export class LegalService {
   private readonly logger = new Logger(LegalService.name);
@@ -36,7 +36,7 @@ export class LegalService {
     private readonly storage: StorageService,
   ) {}
 
-  // ----------------------------------------------------------------- cases
+  // cases
   async caseQueue(user: AuthUser, status?: string, mineOnly = false, page?: number, perPage?: number) {
     const { page: p, perPage: pp, offset } = pageParams(page, perPage);
     const where: string[] = [];
@@ -191,7 +191,7 @@ export class LegalService {
     );
   }
 
-  // ------------------------------------------------------------ agreements
+  // agreements
   async draft(user: AuthUser, caseId: number, dto: DraftAgreementDto, req?: Request) {
     const legalCase = await this.db.one<any>(
       `SELECT lc.*, t.rent_amount, t.deposit_amount, t.maintenance_amount, t.lock_in_months,
@@ -399,10 +399,10 @@ export class LegalService {
   }
 
   /**
-   * Records a party's signature. The OTP/e-sign provider is abstracted: with no
-   * provider configured this records a click-wrap consent with IP and timestamp,
-   * which is what it is, and says so.
-   */
+    * Records a party's signature. The OTP/e-sign provider is abstracted: with no
+    * provider configured this records a click-wrap consent with IP and timestamp,
+    * which is what it is, and says so.
+    */
   async sign(user: AuthUser, agreementId: number, dto: SignAgreementDto, req?: Request) {
     const agreement = await this.db.one<any>('SELECT * FROM agreements WHERE id = ?', [agreementId]);
     if (!agreement) throw new NotFoundException('Agreement not found.');
@@ -530,7 +530,7 @@ export class LegalService {
     return { status: 'AWAITING_PAYMENT', pendingSignatures: 0 };
   }
 
-  // -------------------------------------------------------------- meetings
+  // meetings
   async scheduleMeeting(user: AuthUser, dto: ScheduleMeetingDto, req?: Request) {
     const legalCase = await this.db.one<any>(
       `SELECT lc.id, lc.tenancy_id, t.owner_user_id, t.tenant_user_id
@@ -599,12 +599,12 @@ export class LegalService {
     return { id, status: 'COMPLETED' };
   }
 
-  // ------------------------------------------------------------- internals
+  // internals
   private fill(template: string, vars: Record<string, unknown>): string {
     return template.replace(/{{\s*(\w+)\s*}}/g, (_, key) => String(vars[key] ?? `{{${key}}}`));
   }
 
-  // ------------------------------------------------------------- stamping workflow
+  // stamping workflow
   async submitStampingCertificate(user: AuthUser, agreementId: number, dto: SubmitStampingCertificateDto, req?: Request) {
     const agreement = await this.db.one<any>(
       `SELECT a.*, t.owner_user_id, t.tenant_user_id, t.property_id
@@ -1228,7 +1228,7 @@ export class LegalService {
     });
   }
 
-  // ------------------------------------------------------------- internals
+  // internals
 
   private assertCaseAccess(user: AuthUser, legalCase: any) {
     if (user.permissions.includes('legal.case.manage')) return;

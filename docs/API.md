@@ -6,7 +6,7 @@ login; there is no bearer-token flow for browser clients.
 ## Conventions
 
 **Authentication.** `POST /api/auth/login` sets `odb_at` (access, short-lived) and
-`odb_rt` (refresh, rotating). Every route is protected by default —
+`odb_rt` (refresh, rotating). Every route is protected by default -
 `JwtAuthGuard` is global, and a route opts out only with `@Public()`.
 
 **Authorisation.** `@Roles(...)` checks role codes; `@RequirePermissions(...)` checks
@@ -43,7 +43,7 @@ tighter bucket to `/api/auth/*`.
 
 ---
 
-## Auth — `/api/auth`
+## Auth - `/api/auth`
 
 | Method | Path | Access | Notes |
 | --- | --- | --- | --- |
@@ -60,17 +60,17 @@ tighter bucket to `/api/auth/*`.
 | --- | --- | --- |
 | GET | `/api/me/profile` | any |
 | PATCH | `/api/me/profile` | any |
-| GET | `/api/me/summary` | any — the dashboard next-action task list |
+| GET | `/api/me/summary` | any - the dashboard next-action task list |
 | GET | `/api/me/saved` | any |
-| POST | `/api/me/saved/:propertyId` | any — toggles |
-| GET | `/api/profiles/:publicId` | public — no contact details, ever |
+| POST | `/api/me/saved/:propertyId` | any - toggles |
+| GET | `/api/profiles/:publicId` | public - no contact details, ever |
 
-## KYC — `/api/kyc`
+## KYC - `/api/kyc`
 
 | Method | Path | Access |
 | --- | --- | --- |
 | GET | `/me` | any |
-| POST | `/` | any — ID number encrypted on write |
+| POST | `/` | any - ID number encrypted on write |
 | GET | `/queue` | `kyc.read` |
 | POST | `/:id/decision` | `kyc.review` |
 
@@ -87,7 +87,7 @@ tighter bucket to `/api/auth/*`.
 `storage_key` is an internal path. It is never a public URL and is not guessable
 from the response.
 
-## Properties — `/api/properties`
+## Properties - `/api/properties`
 
 | Method | Path | Access | Notes |
 | --- | --- | --- | --- |
@@ -167,13 +167,13 @@ document is in force.
 | GET | `/api/commissions` | `commission.manage` | |
 | POST | `/api/commissions/:id/invoice` | `commission.manage` | |
 
-## Inspections — `/api/inspections`
+## Inspections - `/api/inspections`
 
 | Method | Path | Access |
 | --- | --- | --- |
 | GET | `/checklist` | public |
 | GET | `/?tenancyId=` | party |
-| POST | `/` | party — opens or resumes a draft |
+| POST | `/` | party - opens or resumes a draft |
 | GET | `/:id` | party; includes the move-out comparison |
 | PUT | `/:id/items` | author, draft only |
 | POST | `/:id/media` | author, draft only |
@@ -181,7 +181,7 @@ document is in force.
 | POST | `/:id/acknowledge` | counterparty |
 
 Submission requires at least five items and five photographs. A submitted report is
-immutable — that is the point of it. `acknowledge` takes `ACKNOWLEDGE` or `DISPUTE`;
+immutable - that is the point of it. `acknowledge` takes `ACKNOWLEDGE` or `DISPUTE`;
 the latter sets `DISPUTED` rather than silently overwriting the record.
 
 ## Operations
@@ -200,20 +200,20 @@ the latter sets `DISPUTED` rather than silently overwriting the record.
 
 Internal ticket notes are filtered out of the response for non-staff.
 
-## Insurance — `/api/insurance`
+## Insurance - `/api/insurance`
 
 | Method | Path | Access |
 | --- | --- | --- |
-| GET | `/products` | public — each row carries its own disclosure text |
+| GET | `/products` | public - each row carries its own disclosure text |
 | POST | `/quotes` | any |
-| POST | `/quotes/:id/accept` | any — raises a premium payment, cover **not** in force |
+| POST | `/quotes/:id/accept` | any - raises a premium payment, cover **not** in force |
 | GET | `/policies` | any |
-| POST | `/policies/:id/confirm` | `insurance.manage` — requires the insurer's policy number |
+| POST | `/policies/:id/confirm` | `insurance.manage` - requires the insurer's policy number |
 
 A policy becomes `ACTIVE` only through `confirm`, which only a partner or admin can
 call. Nothing in the platform issues cover.
 
-## Marketing — `/api/marketing`
+## Marketing - `/api/marketing`
 
 | Method | Path | Access |
 | --- | --- | --- |
@@ -228,7 +228,7 @@ call. Nothing in the platform issues cover.
 A campaign cannot be set `LIVE` unless its order is `PAID`. Going live sets
 `is_featured` on the linked properties; pausing or completing clears it.
 
-## Notifications — `/api/notifications`
+## Notifications - `/api/notifications`
 
 | Method | Path |
 | --- | --- |
@@ -236,24 +236,24 @@ A campaign cannot be set `LIVE` unless its order is `PAID`. Going live sets
 | GET | `/unread-count` |
 | PATCH | `/read` |
 
-## Admin — `/api/admin`
+## Admin - `/api/admin`
 
 | Method | Path | Access |
 | --- | --- | --- |
 | GET | `/kpis` | `analytics.read` |
 | GET | `/users` | `user.read` |
-| PATCH | `/users/:id/status` | `user.manage` — cannot change your own |
-| POST | `/users/:id/roles` | `user.manage` — only a super admin grants `SUPER_ADMIN` |
+| PATCH | `/users/:id/status` | `user.manage` - cannot change your own |
+| POST | `/users/:id/roles` | `user.manage` - only a super admin grants `SUPER_ADMIN` |
 | GET/PATCH | `/settings[/:key]` | `settings.manage` |
 | GET/POST | `/commission-rules` | `commission.manage` |
 | GET | `/audit` | `audit.read` |
 | GET | `/fraud-signals` | `audit.read` |
 
-Fraud signals are three explainable heuristics — duplicate addresses, unusually rapid
+Fraud signals are three explainable heuristics - duplicate addresses, unusually rapid
 listing creation, prices far below the locality mean. They are surfaced for a human
 to look at. Nothing is auto-enforced.
 
 ## Health
 
-`GET /api/health` — public. Returns status, database reachability and latency. Nginx
+`GET /api/health` - public. Returns status, database reachability and latency. Nginx
 keeps it out of the access log.

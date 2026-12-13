@@ -6,10 +6,10 @@ import { Button, ErrorNote } from '@/components/ui';
 import { api, ApiError } from '@/lib/api';
 
 /**
- * Accepting is consequential: it creates the tenancy, opens a legal case and
- * pauses the listing. The confirmation step spells that out rather than hiding
- * it behind a one-click button.
- */
+  * Accepting is consequential: it creates the tenancy, opens a legal case and
+  * pauses the listing. The confirmation step spells that out rather than hiding
+  * it behind a one-click button.
+  */
 export function ApplicationDecision({
   applicationId,
   status,

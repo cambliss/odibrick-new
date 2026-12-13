@@ -9,22 +9,22 @@ export interface KeyedValue<T> {
 }
 
 /**
- * Passport-number protection (Phase 3A).
- *
- *  - HMAC-SHA256 (KYC_HMAC_KEY) of the normalised number is the default stored
- *    form: it supports duplicate detection without retaining the number.
- *  - AES-256-GCM (KYC_ENCRYPTION_KEY) helpers exist for a future, separately
- *    approved requirement to retain a full number. Nothing in Phase 3A calls
- *    encryptNumber(): the full passport number is NOT stored by default.
- *  - Both keys are independent of FIELD_ENCRYPTION_KEY and the auth secrets;
- *    configuration is refused if they collide.
- *
- * Key rotation: set the new key and a higher *_VERSION, keep the old key in
- * *_PREVIOUS (+ its version). New rows use the current version. Encrypted
- * values carry a 1-byte key-version prefix so old rows stay decryptable;
- * HMAC rows store number_hmac_key_ver, and duplicate lookups compute both the
- * current and previous HMAC until old rows are re-keyed by a maintenance job.
- */
+  * Passport-number protection .
+  *
+  * HMAC-SHA256 (KYC_HMAC_KEY) of the normalised number is the default stored
+  * form: it supports duplicate detection without retaining the number.
+  * AES-256-GCM (KYC_ENCRYPTION_KEY) helpers exist for a future, separately
+  * approved requirement to retain a full number. Nothing in calls
+  * encryptNumber: the full passport number is NOT stored by default.
+  * Both keys are independent of FIELD_ENCRYPTION_KEY and the auth secrets;
+  * configuration is refused if they collide.
+  *
+  * Key rotation: set the new key and a higher *_VERSION, keep the old key in
+  * *_PREVIOUS (+ its version). New rows use the current version. Encrypted
+  * values carry a 1-byte key-version prefix so old rows stay decryptable;
+  * HMAC rows store number_hmac_key_ver, and duplicate lookups compute both the
+  * current and previous HMAC until old rows are re-keyed by a maintenance job.
+  */
 @Injectable()
 export class KycCryptoService {
   constructor(private readonly config: ConfigService) {}
@@ -76,9 +76,9 @@ export class KycCryptoService {
   }
 
   /**
-   * HMAC-SHA256 over a scoped, normalised value. Scope separates document types
-   * and issuing countries so equal strings in different contexts never collide.
-   */
+    * HMAC-SHA256 over a scoped, normalised value. Scope separates document types
+    * and issuing countries so equal strings in different contexts never collide.
+    */
   numberHmac(scope: string, country: string | null, normalisedNumber: string, version = this.hmacVersion): KeyedValue<string> {
     this.assertConfigured();
     const key = this.keyForHmac(version);
@@ -88,7 +88,7 @@ export class KycCryptoService {
     return { value, keyVersion: version };
   }
 
-  /** HMACs for every configured key version (current first) – used to look up duplicates during rotation. */
+  /** HMACs for every configured key version (current first) - used to look up duplicates during rotation. */
   numberHmacCandidates(scope: string, country: string | null, normalisedNumber: string): string[] {
     const versions = [this.hmacVersion];
     const prev = Number(this.config.get<number>('kyc.hmacKeyPreviousVersion') || 0);

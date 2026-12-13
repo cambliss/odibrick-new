@@ -27,11 +27,9 @@ PRINT_W = 990
 SANS = "DejaVu Sans"
 MONO = "DejaVu Sans Mono"
 
-
 def esc(text):
     return (str(text).replace("&", "&amp;").replace("<", "&lt;")
             .replace(">", "&gt;").replace('"', "&quot;"))
-
 
 class Screen:
     """A stacking layout builder that emits one SVG element."""
@@ -43,7 +41,7 @@ class Screen:
         self.parts = []
         self.y = 0
 
-    # ---------------------------------------------------------- primitives
+    # primitives
     def _rect(self, x, y, w, h, fill, stroke=None, rx=3, sw=1, dash=None):
         s = f'<rect x="{x}" y="{y}" width="{w}" height="{h}" rx="{rx}" fill="{fill}"'
         if stroke:
@@ -73,7 +71,7 @@ class Screen:
         self.y += h
         return self
 
-    # ------------------------------------------------------------ chrome
+    # chrome
     def browser(self, url="odibrick.com"):
         """Browser chrome bar so a reader knows this is a web page."""
         self._rect(0, self.y, self.w, 26, "#E8EAE7", LINE, rx=0)
@@ -120,7 +118,7 @@ class Screen:
         self.y += size + 6
         return self
 
-    # ------------------------------------------------------------ widgets
+    # widgets
     def field(self, label, value="", w=None, hint=None, focused=False):
         x = self.pad + 14
         w = w or (self.w - 28 - self.pad * 2)
@@ -264,7 +262,7 @@ class Screen:
         return self
 
     def spine(self, events):
-        """The record spine — Odibrick's signature element."""
+        """The record spine - Odibrick's signature element."""
         x = self.pad + 26
         top = self.y + 6
         bottom = self.y + len(events) * 30 - 8
@@ -384,7 +382,6 @@ class Screen:
             return (f'<figure class="mock"><div class="mockframe">{svg}</div>'
                     f'<figcaption>{esc(caption)}</figcaption></figure>')
         return f'<div class="mockframe">{svg}</div>'
-
 
 # Shared navigation definitions, from apps/web/app/dashboard/dashboard-nav.tsx
 NAV_TENANT = [

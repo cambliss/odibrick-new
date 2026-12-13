@@ -165,7 +165,7 @@ export function PropertiesListClient({
       {/* Toast Notification */}
       {toastMessage && (
         <div className="fixed bottom-6 right-6 z-50 rounded-pill bg-ink px-4 py-2.5 text-xs text-white shadow-xl animate-fade-in flex items-center gap-2">
-          <span>ℹ️</span>
+
           <span>{toastMessage}</span>
         </div>
       )}
@@ -354,7 +354,7 @@ export function PropertiesListClient({
             <div className="flex items-center justify-between border-b border-line pb-3">
               <div className="flex items-center gap-2.5">
                 <span className="text-xl">
-                  {removeModal.eligibility.action === 'DELETE' ? '🗑️' : '📦'}
+                  {removeModal.eligibility.action === 'DELETE' ? '' : ''}
                 </span>
                 <h3 className="font-display text-lg font-bold text-ink">
                   Remove Property
@@ -377,7 +377,7 @@ export function PropertiesListClient({
               </p>
             </div>
 
-            {/* Authoritative Backend Action Banner */}
+            {/* Backend Action Banner */}
             <div
               className={`p-3.5 rounded-card border text-xs space-y-2 ${
                 removeModal.eligibility.action === 'DELETE'

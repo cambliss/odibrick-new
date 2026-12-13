@@ -1,4 +1,4 @@
-# Odibrick Phase 9 — Reproducible Disposable Integration Tests
+# Odibrick Reproducible Disposable Integration Tests
 
 These integration scripts validate real MySQL 8.4 schema upgrades (`031 -> 037`), S3-compatible coordinated encrypted backups & guarded DR restore, and full Agent + Builder HTTP onboarding journeys against **disposable local containers only**.
 
@@ -38,7 +38,7 @@ docker run -d --name odibrick-test-fb-emu -p 127.0.0.1:9099:9099 \
 # Build API dist first
 npm run build --workspace=@odibrick/api
 
-# A. Phase 8 (031) -> Phase 9 (037) MySQL 8.4 migration upgrade & data preservation
+# A. (031) -> (037) MySQL 8.4 migration upgrade & data preservation
 node tools/integration-tests/verify-migration-upgrade-031-to-037.mjs
 
 # B. S3-compatible coordinated encrypted backup, tampered-object, sentinel, & guarded DR restore

@@ -26,12 +26,12 @@ import {
 } from '@/lib/partner-photo-upload';
 
 /**
- * The listing wizard.
- *
- * Ten steps, each of which saves to the same draft. Nothing is published until
- * the owner explicitly submits for verification, and the API re-checks
- * completeness there rather than trusting this form.
- */
+  * The listing wizard.
+  *
+  * Ten steps, each of which saves to the same draft. Nothing is published until
+  * the owner explicitly submits for verification, and the API re-checks
+  * completeness there rather than trusting this form.
+  */
 const STEPS = [
   'Purpose',
   'Property type',
@@ -164,7 +164,7 @@ export function ListingWizard({
 
   return (
     <div className="grid gap-6 lg:grid-cols-[200px_1fr]">
-      {/* step rail — reuses the spine language from the rest of the product */}
+      {/* step rail - reuses the spine language from the rest of the product */}
       <nav aria-label="Listing steps" className="lg:sticky lg:top-6 lg:self-start">
         <ol className="spine hidden lg:block">
           {STEPS.map((label, index) => (
@@ -913,7 +913,7 @@ function PhotoUploader({
       for (const file of validFiles) {
         const localPreview = URL.createObjectURL(file);
         const tempKey = `local_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
-        
+
         // Add optimistic item
         setImages((curr) => [
           ...curr,

@@ -5,7 +5,7 @@ import { AuditService } from '../../common/audit/audit.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { AutomationService } from '../automation/automation.service';
 
-describe('PersonalizationService — Phase 2 Multi-Locality & Multi-BHK Matching', () => {
+describe('PersonalizationService - Multi-Locality & Multi-BHK Matching', () => {
   let service: PersonalizationService;
   let db: jest.Mocked<Partial<DatabaseService>>;
 

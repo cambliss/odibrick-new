@@ -1,19 +1,19 @@
 #!/usr/bin/env node
 /**
- * Local-only staging maintenance script to delete ONLY the two specified
- * newly created test accounts (IDs 1 and 2) from `odibrick_staging`.
- *
- * Safety guarantees:
- * - Hard-restricted to database `odibrick_staging`, user `odibrick_staging_app`,
- *   port `11843`, and the exact configured Aiven staging hostname (`EXPECTED_DB_HOST`).
- * - Enforces TLSv1.2+ with CA certificate verification (`rejectUnauthorized: true`).
- * - Requires exact 4-way match on `(id, email, phone, is_demo = 0)` for both targets.
- * - Never prints phone numbers, passwords, or certificates in logs or error messages.
- * - Requires interactive operator confirmation (`DELETE STAGING TEST ACCOUNTS 1 AND 2`).
- * - Runs inside a single database transaction with `FOR UPDATE` row locks, restrictive
- *   foreign-key checks, post-delete absence verification, and automatic rollback on any error.
- * - Never touches `audit_logs` (preserving append-only audit history) or unrelated records.
- */
+  * Local-only staging maintenance script to delete ONLY the two specified
+  * newly created test accounts (IDs 1 and 2) from `odibrick_staging`.
+  *
+  * Safety guarantees:
+  * Hard-restricted to database `odibrick_staging`, user `odibrick_staging_app`,
+  * port `11843`, and the exact configured Aiven staging hostname (`EXPECTED_DB_HOST`).
+  * Enforces TLSv1.2+ with CA certificate verification (`rejectUnauthorized: true`).
+  * Requires exact 4-way match on `(id, email, phone, is_demo = 0)` for both targets.
+  * Never prints phone numbers, passwords, or certificates in logs or error messages.
+  * Requires interactive operator confirmation (`DELETE STAGING TEST ACCOUNTS 1 AND 2`).
+  * Runs inside a single database transaction with `FOR UPDATE` row locks, restrictive
+  * foreign-key checks, post-delete absence verification, and automatic rollback on any error.
+  * Never touches `audit_logs` (preserving append-only audit history) or unrelated records.
+  */
 
 const fs = require('fs');
 const path = require('path');
@@ -199,7 +199,7 @@ async function main() {
     transactionStarted = true;
 
     // 1. Lock both target rows and verify exact 4-way identity match:
-    //    (id, email, phone, is_demo = 0). Never log phone numbers.
+    // (id, email, phone, is_demo = 0). Never log phone numbers.
     for (const target of targets) {
       const [rows] = await connection.execute(
         `SELECT id, email, phone, is_demo
@@ -238,7 +238,7 @@ async function main() {
     }
 
     // 2. Discover all direct foreign keys referencing users.id that restrict
-    //    deletion, and check them inside the active transaction.
+    // deletion, and check them inside the active transaction.
     const [foreignKeys] = await connection.execute(
       `SELECT k.TABLE_NAME AS table_name,
               k.COLUMN_NAME AS column_name,
@@ -277,7 +277,7 @@ async function main() {
     );
 
     // 3. Delete only the two exact, previously locked and validated user rows.
-    //    Append-only audit_logs are intentionally preserved and never deleted.
+    // Append-only audit_logs are intentionally preserved and never deleted.
     for (const target of targets) {
       const [result] = await connection.execute(
         `DELETE FROM users

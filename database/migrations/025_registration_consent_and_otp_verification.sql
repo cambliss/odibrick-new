@@ -1,20 +1,18 @@
--- ----------------------------------------------------------------------------
 -- 025_registration_consent_and_otp_verification.sql
--- Phase 1: Registration Terms Consent & Contact OTP Verification (Email + SMS)
--- ----------------------------------------------------------------------------
+-- Registration Terms Consent & Contact OTP Verification (Email + SMS)
 
 -- 1. Record server-side terms acceptance metadata on users.
---    Historical and seeded accounts remain NULL because no interactive consent
---    artifact was captured for them at registration time.
+-- Historical and seeded accounts remain NULL because no interactive consent
+-- artifact was captured for them at registration time.
 ALTER TABLE users
   ADD COLUMN terms_accepted_at DATETIME NULL AFTER phone_verified_at,
   ADD COLUMN terms_version VARCHAR(32) NULL AFTER terms_accepted_at,
   ADD COLUMN terms_accepted_ip VARCHAR(45) NULL AFTER terms_version;
 
 -- 2. Backfill phone_verified_at ONLY for canonical pre-seeded synthetic demo
---    accounts (@demo.odibrick.test with is_demo = 1) that seed.js created as
---    ACTIVE with email_verified_at already set. Never marks non-demo accounts
---    as verified and never fabricates terms_accepted_at consent records.
+-- accounts (@demo.odibrick.test with is_demo = 1) that seed.js created as
+-- ACTIVE with email_verified_at already set. Never marks non-demo accounts
+-- as verified and never fabricates terms_accepted_at consent records.
 UPDATE users
    SET phone_verified_at = email_verified_at
  WHERE is_demo = 1

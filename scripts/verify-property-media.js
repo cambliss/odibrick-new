@@ -9,7 +9,7 @@ const path = require('path');
 
 async function main() {
   console.log('========================================================================');
-  console.log('ODIBRICK — PROPERTY PHOTOS & MEDIA MANAGEMENT VERIFICATION TEST SUITE');
+  console.log('ODIBRICK - PROPERTY PHOTOS & MEDIA MANAGEMENT VERIFICATION TEST SUITE');
   console.log('========================================================================\n');
 
   const app = await NestFactory.createApplicationContext(AppModule, { logger: false });
@@ -22,7 +22,7 @@ async function main() {
 
   function assert(condition, message) {
     if (condition) {
-      console.log(`  ✓ PASS: ${message}`);
+      console.log(`   PASS: ${message}`);
       passed++;
     } else {
       console.error(`  ✗ FAIL: ${message}`);
@@ -114,7 +114,7 @@ async function main() {
 
   // 1. Storage Layer Validation & File Storage Tests
   console.log('--- 1. File Upload & Validation (MIME / Extensions / Size) ---');
-  
+
   // Valid JPEG file (with real JPEG magic bytes)
   const validJpegBuffer = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46, 0x49, 0x46, 0x00, 0x01]);
   const validJpegFile = {
@@ -396,7 +396,7 @@ async function main() {
   // 10. Audit Log Verification
   console.log('\n--- 10. Audit Logging Verification ---');
   const auditLogs = await db.query(
-    `SELECT action, object_id, created_at FROM audit_logs 
+    `SELECT action, object_id, created_at FROM audit_logs
       WHERE object_type = 'property' AND object_id = ?
       ORDER BY id DESC LIMIT 10`,
     [propertyId],
@@ -410,7 +410,7 @@ async function main() {
   // 11. Database Property Photo Inventory
   console.log('\n--- 11. Database Photo Inventory Analysis ---');
   const inventoryStats = await db.one(`
-    SELECT 
+    SELECT
       COUNT(*) AS total_properties,
       SUM(CASE WHEN (SELECT COUNT(*) FROM property_images pi WHERE pi.property_id = p.id) = 0 THEN 1 ELSE 0 END) AS zero_photos,
       SUM(CASE WHEN (SELECT COUNT(*) FROM property_images pi WHERE pi.property_id = p.id) BETWEEN 1 AND 3 THEN 1 ELSE 0 END) AS one_to_three_photos,

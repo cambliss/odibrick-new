@@ -97,12 +97,12 @@ describe('PropertiesService', () => {
     await expect(service.moderate(verifier, 1, 'REJECT')).rejects.toBeInstanceOf(BadRequestException);
   });
 
-  it('refuses approval of a listing that is still in DRAFT status (D-08)', async () => {
+  it('refuses approval of a listing that is still in DRAFT status', async () => {
     (db.one as jest.Mock).mockResolvedValue({ id: 1, status: 'DRAFT' });
     await expect(service.moderate(verifier, 1, 'APPROVE')).rejects.toBeInstanceOf(BadRequestException);
   });
 
-  it('approving a PENDING_VERIFICATION listing activates property without auto-verifying checks (D-09)', async () => {
+  it('approving a PENDING_VERIFICATION listing activates property without auto-verifying checks', async () => {
     (db.one as jest.Mock).mockResolvedValue({ id: 1, status: 'PENDING_VERIFICATION', published_at: null });
     const result = await service.moderate(verifier, 1, 'APPROVE');
     expect(result.status).toBe('ACTIVE');
@@ -111,7 +111,7 @@ describe('PropertiesService', () => {
     expect(db.execute).not.toHaveBeenCalledWith(expect.stringContaining('UPDATE property_verifications'), expect.anything());
   });
 
-  describe('attachImage - D-18 storage key validation', () => {
+  describe('attachImage - storage key validation', () => {
     beforeEach(() => {
       (db.one as jest.Mock).mockImplementation((sql: string) => {
         if (sql.includes('SELECT * FROM properties')) {

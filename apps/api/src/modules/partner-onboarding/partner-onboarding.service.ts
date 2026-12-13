@@ -61,7 +61,7 @@ const DOC_PENDING_TTL_HOURS = 4;
 
 const PAN_RE = /^[A-Z]{5}[0-9]{4}[A-Z]$/;
 const GST_RE = /^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][0-9A-Z]Z[0-9A-Z]$/;
-const SYNTHETIC_CONSENT_VERSION = 'PHASE9B-SYNTHETIC-DEV-CONSENT-v1';
+const SYNTHETIC_CONSENT_VERSION = 'DEV-SYNTHETIC-CONSENT-v1';
 const SYNTHETIC_CONSENT_TEXT =
   'Odibrick Partner Onboarding Declaration & Draft Privacy Notice (Synthetic Development Version).';
 
@@ -507,7 +507,7 @@ export class PartnerOnboardingService {
       [providerName, providerMessageId, challengeId],
     );
 
-    // Generic anti-enumeration response — never leaks OTP or existing account state
+    // Generic anti-enumeration response - never leaks OTP or existing account state
     return {
       sent: true,
       expiresInSeconds: EMAIL_OTP_TTL_SECONDS,
@@ -636,7 +636,7 @@ export class PartnerOnboardingService {
       throw new BadRequestException('Cumulative document upload size limit (24 MiB) exceeded.');
     }
 
-    // Store strictly under private KYC namespace (distinct from private-properties/)
+    // Store under private KYC namespace (distinct from private-properties/)
     const prefix = `private-kyc-applications/${session.public_id}/${docSlot}`;
     const stored = await this.storage.store(file, prefix);
     const publicId = newPublicId();

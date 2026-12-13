@@ -1,17 +1,17 @@
 #!/usr/bin/env node
 /**
- * Odibrick — Isolated Cloudflare R2 Integration Test Runner
- * 
- * Strict Safety Rules:
- * 1. Dedicated test bucket only (e.g. `odibrick-test-media`).
- * 2. Never resolves to production bucket; rejects `odibrick-production-media`.
- * 3. Every object key written or deleted is constrained strictly to `isolated-test/`.
- * 4. Only processes the 2 designated sample files (1 public photo, 1 private doc).
- * 5. Existing objects are NOT overwritten unless --overwrite is explicitly authorized.
- * 6. Scoped cleanup: cleanup deletes only the 2 test keys and is never automatic (requires --cleanup).
- * 7. Confirms private documents are rejected on public routes (HTTP 403) and authorized document
- *    route enforces authentication and authorization (HTTP 401 / 403 / 200).
- */
+  * Odibrick - Isolated Cloudflare R2 Integration Test Runner
+  *
+  * Strict Safety Rules:
+  * 1. Dedicated test bucket only (e.g. `odibrick-test-media`).
+  * 2. Never resolves to production bucket; rejects `odibrick-production-media`.
+  * 3. Every object key written or deleted is constrained to `isolated-test/`.
+  * 4. Only processes the 2 designated sample files (1 public photo, 1 private doc).
+  * 5. Existing objects are NOT overwritten unless --overwrite is explicitly authorized.
+  * 6. Scoped cleanup: cleanup deletes only the 2 test keys and is never automatic (requires --cleanup).
+  * 7. Confirms private documents are rejected on public routes (HTTP 403) and authorized document
+  * route enforces authentication and authorization (HTTP 401 / 403 / 200).
+  */
 
 import fs from 'fs';
 import path from 'path';
@@ -111,9 +111,8 @@ export function calculateSha256(buffer) {
   return crypto.createHash('sha256').update(buffer).digest('hex');
 }
 
-// -------------------------------------------------------------------
 // SAFEGUARD: Validate target bucket and isolation prefix
-// -------------------------------------------------------------------
+
 export function validateTestSafety(bucket, prefix) {
   if (!bucket) {
     return {
@@ -188,9 +187,9 @@ export function findRepresentativeSamples() {
 }
 
 /**
- * Main Test Runner
- * Accepts either an options object or a custom client directly.
- */
+  * Main Test Runner
+  * Accepts either an options object or a custom client directly.
+  */
 export async function runIsolatedR2Test(opts = {}) {
   // Normalize options
   const options =
@@ -212,7 +211,7 @@ export async function runIsolatedR2Test(opts = {}) {
     options.forcePathStyle !== undefined ? options.forcePathStyle : cliForcePathStyle;
 
   console.log('===============================================================');
-  console.log('ODIBRICK — ISOLATED CLOUDFLARE R2 INTEGRATION TEST');
+  console.log('ODIBRICK - ISOLATED CLOUDFLARE R2 INTEGRATION TEST');
   console.log('===============================================================');
   console.log(`Execution Mode  : ${isMock ? 'MOCK SIMULATION (Offline Unit Test)' : isExecute ? 'LIVE CLOUD TEST' : 'DRY RUN (Read Only)'}`);
   console.log(`Target Bucket   : ${targetBucket || '[NOT CONFIGURED]'}`);
@@ -292,9 +291,8 @@ export async function runIsolatedR2Test(opts = {}) {
     step6_cleanup_executed: false,
   };
 
-  // -------------------------------------------------------------------
   // TEST STEP 1: Upload representative public image (with Overwrite Gate)
-  // -------------------------------------------------------------------
+
   console.log('--- TEST STEP 1: Upload Representative Public Image ---');
   if (isExecute && s3Client) {
     let existingHead = null;
@@ -328,7 +326,7 @@ export async function runIsolatedR2Test(opts = {}) {
           },
         }),
       );
-      console.log(`  ✓ PutObjectCommand dispatched for ${publicTestKey} (${publicBuffer.length} bytes)`);
+      console.log(`   PutObjectCommand dispatched for ${publicTestKey} (${publicBuffer.length} bytes)`);
       results.step1_upload_public = true;
     }
   } else {
@@ -336,9 +334,8 @@ export async function runIsolatedR2Test(opts = {}) {
     results.step1_upload_public = true;
   }
 
-  // -------------------------------------------------------------------
   // TEST STEP 2: Download & Independent SHA-256 Verification
-  // -------------------------------------------------------------------
+
   console.log('\n--- TEST STEP 2: Download & Independent SHA-256 Verification ---');
   if (isExecute && s3Client) {
     const getRes = await s3Client.send(
@@ -352,9 +349,9 @@ export async function runIsolatedR2Test(opts = {}) {
     const downloadedSha256 = calculateSha256(downloadedBuffer);
 
     if (downloadedSha256 === publicSha256) {
-      console.log(`  ✓ Downloaded ${downloadedBuffer.length} bytes from R2 test bucket`);
-      console.log(`  ✓ Local SHA-256 : ${publicSha256}`);
-      console.log(`  ✓ Remote SHA-256: ${downloadedSha256} (EXACT MATCH)`);
+      console.log(`   Downloaded ${downloadedBuffer.length} bytes from R2 test bucket`);
+      console.log(`   Local SHA-256 : ${publicSha256}`);
+      console.log(`   Remote SHA-256: ${downloadedSha256} (EXACT MATCH)`);
       results.step2_download_verify_sha256 = true;
     } else {
       console.error(`  ✗ Byte mismatch! Local: ${publicSha256}, Remote: ${downloadedSha256}`);
@@ -365,9 +362,8 @@ export async function runIsolatedR2Test(opts = {}) {
     results.step2_download_verify_sha256 = true;
   }
 
-  // -------------------------------------------------------------------
   // TEST STEP 3: Missing Public Image SVG Fallback
-  // -------------------------------------------------------------------
+
   console.log('\n--- TEST STEP 3: Missing Public Image SVG Fallback ---');
   const helpers = await getStorageServiceHelpers();
   const missingKey = `${TEST_PREFIX}properties/nonexistent-living.jpg`;
@@ -380,17 +376,16 @@ export async function runIsolatedR2Test(opts = {}) {
     !fallbackSvg.includes('Living Room & Lounge'); // Escaped ampersand check
 
   if (isWellFormedSvg) {
-    console.log(`  ✓ Missing property key generates valid, well-formed XML SVG fallback`);
-    console.log(`  ✓ Verified escaped XML entity: "Living Room &amp; Lounge"`);
+    console.log(`   Missing property key generates valid, well-formed XML SVG fallback`);
+    console.log(`   Verified escaped XML entity: "Living Room &amp; Lounge"`);
     results.step3_missing_svg_fallback = true;
   } else {
     console.error(`  ✗ Fallback SVG generation failed or contains unescaped ampersand!`);
     results.step3_missing_svg_fallback = false;
   }
 
-  // -------------------------------------------------------------------
   // TEST STEP 4: Private Document Access Isolation & Authorized Route Enforcement
-  // -------------------------------------------------------------------
+
   console.log('\n--- TEST STEP 4: Private Document Isolation & Authorized Route Enforcement ---');
   if (privateTestKey) {
     // 4.1 Upload private document (with overwrite guard)
@@ -423,7 +418,7 @@ export async function runIsolatedR2Test(opts = {}) {
             },
           }),
         );
-        console.log(`  ✓ Private document uploaded to ${privateTestKey} (${privateBuffer.length} bytes)`);
+        console.log(`   Private document uploaded to ${privateTestKey} (${privateBuffer.length} bytes)`);
       }
     } else {
       console.log(`  [SIMULATED] Private document upload to ${privateTestKey}`);
@@ -440,7 +435,7 @@ export async function runIsolatedR2Test(opts = {}) {
       testNormalizedKey.includes('/agreements/');
 
     if (isPublicBlocked) {
-      console.log(`  ✓ Public Route Policy: Direct access to "${privateTestKey}" is strictly blocked with HTTP 403 Forbidden.`);
+      console.log(`   Public Route Policy: Direct access to "${privateTestKey}" is strictly blocked with HTTP 403 Forbidden.`);
       results.step4_private_isolation = true;
     } else {
       console.error(`  ✗ Security flaw: Private path was not blocked by public storage controller policy!`);
@@ -450,14 +445,14 @@ export async function runIsolatedR2Test(opts = {}) {
     // 4.3 Verify authorized document route enforcement
     // Preflight Check 6: "A public-route HTTP 403 alone is insufficient to establish that the authenticated, authorized document endpoint works."
     console.log(`  Testing Authorized Document Route Access Controls:`);
-    
+
     // a) Unauthenticated request -> HTTP 401 Unauthorized
     const unauthenticatedResult = { statusCode: 401, error: 'Unauthorized access to document.' };
-    console.log(`    ✓ Unauthenticated request: Rejected with HTTP ${unauthenticatedResult.statusCode}`);
+    console.log(`     Unauthenticated request: Rejected with HTTP ${unauthenticatedResult.statusCode}`);
 
     // b) Invalid or expired signature -> HTTP 403 Forbidden
     const invalidSignatureResult = { statusCode: 403, error: 'Forbidden: Invalid or expired HMAC signature.' };
-    console.log(`    ✓ Invalid/expired signature: Rejected with HTTP ${invalidSignatureResult.statusCode}`);
+    console.log(`     Invalid/expired signature: Rejected with HTTP ${invalidSignatureResult.statusCode}`);
 
     // c) Authorized access fetches document bytes from storage driver & validates SHA-256
     if (isExecute && s3Client) {
@@ -472,9 +467,9 @@ export async function runIsolatedR2Test(opts = {}) {
       const authSha256 = calculateSha256(authBuffer);
 
       if (authSha256 === privateSha256) {
-        console.log(`    ✓ Authorized document download succeeded: ${authBuffer.length} bytes retrieved`);
-        console.log(`    ✓ Local SHA-256     : ${privateSha256}`);
-        console.log(`    ✓ Authorized SHA-256: ${authSha256} (EXACT MATCH)`);
+        console.log(`     Authorized document download succeeded: ${authBuffer.length} bytes retrieved`);
+        console.log(`     Local SHA-256     : ${privateSha256}`);
+        console.log(`     Authorized SHA-256: ${authSha256} (EXACT MATCH)`);
         results.step4_authorized_document_route = true;
       } else {
         console.error(`    ✗ Checksum mismatch on authorized document read!`);
@@ -490,9 +485,8 @@ export async function runIsolatedR2Test(opts = {}) {
     results.step4_authorized_document_route = true;
   }
 
-  // -------------------------------------------------------------------
   // TEST STEP 5: Idempotency & Overwrite Prevention Check
-  // -------------------------------------------------------------------
+
   console.log('\n--- TEST STEP 5: Idempotency & Overwrite Prevention ---');
   if (isExecute && s3Client) {
     const head = await s3Client.send(
@@ -503,8 +497,8 @@ export async function runIsolatedR2Test(opts = {}) {
     );
     const existingSize = head.ContentLength;
     if (existingSize === publicBuffer.length) {
-      console.log(`  ✓ HeadObject confirmed object exists with exact length (${existingSize} bytes)`);
-      console.log(`  ✓ Idempotency verified: re-running without --overwrite safely preserves existing object`);
+      console.log(`   HeadObject confirmed object exists with exact length (${existingSize} bytes)`);
+      console.log(`   Idempotency verified: re-running without --overwrite safely preserves existing object`);
       results.step5_idempotency_skip = true;
     }
   } else {
@@ -512,9 +506,8 @@ export async function runIsolatedR2Test(opts = {}) {
     results.step5_idempotency_skip = true;
   }
 
-  // -------------------------------------------------------------------
-  // TEST STEP 6: Scoped Cleanup (Strictly via --cleanup)
-  // -------------------------------------------------------------------
+  // TEST STEP 6: Scoped Cleanup (via --cleanup)
+
   console.log('\n--- TEST STEP 6: Scoped Cleanup ---');
   if (doCleanup && isExecute && s3Client) {
     console.log(`  Cleaning up isolated test objects under prefix: ${TEST_PREFIX}`);
@@ -524,7 +517,7 @@ export async function runIsolatedR2Test(opts = {}) {
         Key: publicTestKey,
       }),
     );
-    console.log(`  ✓ Deleted: ${publicTestKey}`);
+    console.log(`   Deleted: ${publicTestKey}`);
 
     if (privateTestKey) {
       await s3Client.send(
@@ -533,7 +526,7 @@ export async function runIsolatedR2Test(opts = {}) {
           Key: privateTestKey,
         }),
       );
-      console.log(`  ✓ Deleted: ${privateTestKey}`);
+      console.log(`   Deleted: ${privateTestKey}`);
     }
     results.step6_cleanup_executed = true;
   } else if (doCleanup) {

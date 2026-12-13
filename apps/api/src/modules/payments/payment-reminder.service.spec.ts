@@ -5,7 +5,7 @@ import { DatabaseService } from '../../common/database/database.service';
 import { AuditService } from '../../common/audit/audit.service';
 import { NotificationsService } from '../notifications/notifications.service';
 
-describe('PaymentReminderService - D-11 Pagination limits', () => {
+describe('PaymentReminderService - Pagination limits', () => {
   let service: PaymentReminderService;
   let db: jest.Mocked<Partial<DatabaseService>>;
 

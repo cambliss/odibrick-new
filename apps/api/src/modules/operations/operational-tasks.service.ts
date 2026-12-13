@@ -39,9 +39,7 @@ export class OperationalTasksService {
     private readonly notify: NotificationsService,
   ) {}
 
-  /**
-   * Get KPI metrics and high-level summary for the Management Operations Control Tower.
-   */
+  // Get KPI metrics and high-level summary for the Management Operations Control Tower.
   async getOverview(user: AuthUser): Promise<TaskOverviewSummary> {
     const counts = await this.db.query<any>(
       `SELECT
@@ -116,9 +114,7 @@ export class OperationalTasksService {
     };
   }
 
-  /**
-   * List and filter operational tasks with pagination and computed metadata.
-   */
+  // List and filter operational tasks with pagination and computed metadata.
   async getTasks(
     user: AuthUser,
     query: TaskQueryDto,
@@ -233,9 +229,7 @@ export class OperationalTasksService {
     };
   }
 
-  /**
-   * Get single operational task with full timeline, context, and linked domain entity details.
-   */
+  // Get single operational task with full timeline, context, and linked domain entity details.
   async getTaskById(user: AuthUser, id: number): Promise<{
     task: OperationalTask;
     events: OperationalTaskEvent[];
@@ -298,9 +292,7 @@ export class OperationalTasksService {
     };
   }
 
-  /**
-   * Create a new operational task with SLA computation and deterministic idempotency.
-   */
+  // Create a new operational task with SLA computation and deterministic idempotency.
   async createTask(
     actor: AuthUser | null,
     dto: CreateOperationalTaskDto,
@@ -400,9 +392,7 @@ export class OperationalTasksService {
     return { task: result.task, created: true };
   }
 
-  /**
-   * Assign or reassign an operational task to a staff member or operational team.
-   */
+  // Assign or reassign an operational task to a staff member or operational team.
   async assignTask(
     actor: AuthUser,
     taskId: number,
@@ -472,9 +462,7 @@ export class OperationalTasksService {
     return updated.task;
   }
 
-  /**
-   * Update task priority and optionally recalibrate SLA thresholds.
-   */
+  // Update task priority and optionally recalibrate SLA thresholds.
   async updatePriority(
     actor: AuthUser,
     taskId: number,
@@ -522,9 +510,7 @@ export class OperationalTasksService {
     return updated.task;
   }
 
-  /**
-   * Update task status across governed workflow lifecycle states.
-   */
+  // Update task status across governed workflow lifecycle states.
   async updateStatus(
     actor: AuthUser,
     taskId: number,
@@ -579,9 +565,7 @@ export class OperationalTasksService {
     return updated.task;
   }
 
-  /**
-   * Escalate an operational task to High/Urgent/Critical priority and alert Management.
-   */
+  // Escalate an operational task to High/Urgent/Critical priority and alert Management.
   async escalateTask(
     actor: AuthUser,
     taskId: number,
@@ -649,9 +633,9 @@ export class OperationalTasksService {
   }
 
   /**
-   * Resolve an operational task with governance resolution notes.
-   * INVARIANT: Zero mutation to underlying financial/legal/KYC domain state.
-   */
+    * Resolve an operational task with governance resolution notes.
+    * INVARIANT: Zero mutation to underlying financial/legal/KYC domain state.
+    */
   async resolveTask(
     actor: AuthUser,
     taskId: number,
@@ -699,9 +683,7 @@ export class OperationalTasksService {
     return updated.task;
   }
 
-  /**
-   * Reopen a resolved or closed operational task.
-   */
+  // Reopen a resolved or closed operational task.
   async reopenTask(
     actor: AuthUser,
     taskId: number,
@@ -749,9 +731,7 @@ export class OperationalTasksService {
     return updated.task;
   }
 
-  /**
-   * Add a comment/audit note to the operational task timeline.
-   */
+  // Add a comment/audit note to the operational task timeline.
   async addComment(
     actor: AuthUser,
     taskId: number,
@@ -788,9 +768,7 @@ export class OperationalTasksService {
     };
   }
 
-  /**
-   * Unified exception aggregator across all platform business systems.
-   */
+  // Unified exception aggregator across all platform business systems.
   async getExceptionsOverview(): Promise<{
     financialExceptions: number;
     complianceExceptions: number;
@@ -924,7 +902,7 @@ export class OperationalTasksService {
     };
   }
 
-  // --- Helper Methods ---
+  // Helper Methods ---
 
   private formatTaskRow(r: any): OperationalTask {
     const now = new Date();

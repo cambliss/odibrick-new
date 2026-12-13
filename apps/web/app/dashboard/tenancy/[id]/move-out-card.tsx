@@ -513,7 +513,7 @@ export function MoveOutCard({
         ) : null}
       </div>
 
-      {/* -------------------- Notice Modal -------------------- */}
+      {/* Notice Modal -------------------- */}
       {showNoticeModal ? (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-ink/40 p-4 backdrop-blur-sm">
           <div className="w-full max-w-md rounded-card border border-line bg-white p-6 shadow-xl space-y-4">
@@ -592,7 +592,7 @@ export function MoveOutCard({
         </div>
       ) : null}
 
-      {/* -------------------- Settlement Modal -------------------- */}
+      {/* Settlement Modal -------------------- */}
       {showSettlementModal ? (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-ink/40 p-4 backdrop-blur-sm">
           <div className="w-full max-w-lg rounded-card border border-line bg-white p-6 shadow-xl space-y-4 max-h-[90vh] overflow-y-auto">
@@ -735,7 +735,7 @@ export function MoveOutCard({
         </div>
       ) : null}
 
-      {/* -------------------- Dispute Modal -------------------- */}
+      {/* Dispute Modal -------------------- */}
       {showDisputeModal ? (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-ink/40 p-4 backdrop-blur-sm">
           <div className="w-full max-w-md rounded-card border border-line bg-white p-6 shadow-xl space-y-4">

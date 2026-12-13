@@ -1,12 +1,12 @@
 /**
- * Odibrick — Storage Drivers & Production Media Test Suite
- * 
- * Verifies:
- * 1. LocalDriver operations (put, get, exists, remove, SVG fallback)
- * 2. S3Driver operations (AWS S3 & Cloudflare R2 compatibility)
- * 3. Driver selection logic & fail-fast configuration validation
- * 4. Security protections (path traversal, vault isolation, key sanitization)
- */
+  * Odibrick - Storage Drivers & Production Media Test Suite
+  *
+  * Verifies:
+  * 1. LocalDriver operations (put, get, exists, remove, SVG fallback)
+  * 2. S3Driver operations (AWS S3 & Cloudflare R2 compatibility)
+  * 3. Driver selection logic & fail-fast configuration validation
+  * 4. Security protections (path traversal, vault isolation, key sanitization)
+  */
 
 const fs = require('fs');
 const path = require('path');
@@ -19,7 +19,7 @@ let failedTests = 0;
 function assert(condition, message) {
   totalTests++;
   if (condition) {
-    console.log(`  ✓ PASS: ${message}`);
+    console.log(`   PASS: ${message}`);
     passedTests++;
   } else {
     console.error(`  ✗ FAIL: ${message}`);
@@ -36,9 +36,8 @@ async function runTests() {
   const storageServiceModule = require('../apps/api/dist/modules/storage/storage.service');
   const { LocalDriver, S3Driver, StorageService } = storageServiceModule;
 
-  // -------------------------------------------------------------------
   // TEST GROUP 1: LOCAL DRIVER TESTS
-  // -------------------------------------------------------------------
+
   console.log('--- TEST GROUP 1: LocalDriver ---');
   const testStorageDir = path.resolve(__dirname, '../storage/test-suite');
   if (!fs.existsSync(testStorageDir)) {
@@ -76,9 +75,8 @@ async function runTests() {
   }
   assert(notFoundCaught, 'LocalDriver correctly rejects missing vault documents');
 
-  // -------------------------------------------------------------------
   // TEST GROUP 2: S3 DRIVER UNIT & COMPATIBILITY TESTS
-  // -------------------------------------------------------------------
+
   console.log('\n--- TEST GROUP 2: S3Driver & R2 Compatibility ---');
 
   // 2.1 S3Driver Constructor requires S3_BUCKET
@@ -168,9 +166,8 @@ async function runTests() {
   await s3Aws.remove('properties/test-prop/2026-10/img.jpg');
   assert(sentCommand && sentCommand.constructor.name === 'DeleteObjectCommand', 'S3Driver.remove dispatches DeleteObjectCommand');
 
-  // -------------------------------------------------------------------
   // TEST GROUP 3: DRIVER SELECTION & CONFIGURATION VALIDATION
-  // -------------------------------------------------------------------
+
   console.log('\n--- TEST GROUP 3: Driver Selection & Fail-Fast Validation ---');
 
   const mockDb = { insert: async () => 1, one: async () => null, execute: async () => {} };
@@ -219,9 +216,8 @@ async function runTests() {
   const storageS3Service = new StorageService(configS3Valid, mockDb, mockAudit, mockNotify);
   assert(storageS3Service.getDriverName() === 'S3', 'StorageService initializes S3Driver cleanly when credentials and bucket are valid');
 
-  // -------------------------------------------------------------------
   // SUMMARY
-  // -------------------------------------------------------------------
+
   console.log('\n========================================================');
   console.log(`TEST SUMMARY: ${passedTests}/${totalTests} PASSED (${failedTests} FAILED)`);
   console.log('========================================================\n');

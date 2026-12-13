@@ -1,7 +1,7 @@
 /** @type {import('next').NextConfig} */
 const API_INTERNAL_URL = process.env.API_INTERNAL_URL ?? 'http://127.0.0.1:4000';
 
-// SEC-8F3D-04: Validate APP_ACCESS_MODE / APP_ACCESS_MODE_REQUIRED / EXPECTED_APP_ACCESS_MODE
+// Validate APP_ACCESS_MODE / APP_ACCESS_MODE_REQUIRED / EXPECTED_APP_ACCESS_MODE
 // using the exact same fail-closed contract as `apps/web/lib/access-mode.ts` so build-time
 // and server-boot configuration cannot silently drift to FULL mode.
 function resolveBuildAccessMode() {
@@ -89,7 +89,7 @@ const nextConfig = {
           {
             key: 'Content-Security-Policy',
             value:
-              "default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https:; connect-src 'self' http://localhost:* ws://localhost:* https:; frame-ancestors 'none'; base-uri 'self'; form-action 'self';",
+              "default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval' https://www.google.com/recaptcha/ https://www.gstatic.com/recaptcha/ https://apis.google.com; frame-src 'self' https://www.google.com/recaptcha/ https://recaptcha.google.com/recaptcha/ https://*.firebaseapp.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https:; connect-src 'self' http://localhost:* ws://localhost:* https:; frame-ancestors 'none'; base-uri 'self'; form-action 'self';",
           },
         ],
       },

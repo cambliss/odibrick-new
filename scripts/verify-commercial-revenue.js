@@ -10,7 +10,7 @@ const { DatabaseService } = require('../apps/api/dist/common/database/database.s
 
 async function run() {
   console.log('======================================================================');
-  console.log('ODIBRICK PHASE 8 — PLATFORM REVENUE, COMMISSION & COMMERCIAL OPERATIONS');
+  console.log('ODIBRICK PLATFORM REVENUE, COMMISSION & COMMERCIAL OPERATIONS');
   console.log('======================================================================\n');
 
   let app;
@@ -20,11 +20,11 @@ async function run() {
   function assert(condition, message) {
     totalTests++;
     if (!condition) {
-      console.error(`❌ FAILED: ${message}`);
+      console.error(` FAILED: ${message}`);
       throw new Error(message);
     }
     passedTests++;
-    console.log(`  ✓ ${totalTests}. ${message}`);
+    console.log(`   ${totalTests}. ${message}`);
   }
 
   try {
@@ -89,7 +89,7 @@ async function run() {
     await db.execute('DELETE FROM commercial_adjustments');
     await db.execute('DELETE FROM commercial_obligations');
 
-    console.log('GROUP A — MANAGEMENT AUTHORIZATION & RBAC');
+    console.log('MANAGEMENT AUTHORIZATION & RBAC');
     // 1. Admin can access commercial overview.
     const adminOverview = await commercialService.getCommercialOverview(adminUser);
     assert(adminOverview && adminOverview.volume && adminOverview.counts, 'Admin can access commercial overview');
@@ -150,13 +150,13 @@ async function run() {
     }
     assert(tenantReportingBlocked, 'Tenant access to revenue reporting rejected (403 Forbidden)');
 
-    console.log('\nGROUP B — COMMERCIAL PRICING RULES ENGINE');
+    console.log('\nCOMMERCIAL PRICING RULES ENGINE');
     const testRuleCode = `RULE-COMM-TEST-${Date.now() % 100000}`;
 
     // 8. Create commercial pricing rule.
     const createdRule = await commercialService.createRule(adminUser, {
       code: testRuleCode,
-      name: 'Phase 8 Test Commission Rule',
+      name: 'Test Commission Rule',
       category: 'COMMISSION',
       appliesTo: 'STANDARD',
       basis: 'PERCENT_OF_MONTHLY_RENT',
@@ -226,7 +226,7 @@ async function run() {
 
     // 17. Update commercial rule.
     const updatedRule = await commercialService.updateRule(adminUser, createdRule.id, {
-      name: 'Phase 8 Updated Commission Rule',
+      name: 'Updated Commission Rule',
       percentValue: 85.0,
       priority: 60,
     });
@@ -240,7 +240,7 @@ async function run() {
     const reactRes = await commercialService.activateRule(adminUser, createdRule.id);
     assert(reactRes.isActive === true, 'Commercial rule successfully reactivated');
 
-    console.log('\nGROUP C — CALCULATION PREVIEW SIMULATOR');
+    console.log('\nCALCULATION PREVIEW SIMULATOR');
     // 20. Percentage calculation preview.
     const pctPreview = commercialService.previewCalculation({
       category: 'COMMISSION',
@@ -299,7 +299,7 @@ async function run() {
     });
     assert(typeof decimalPreview.totalAmount === 'number' && !isNaN(decimalPreview.totalAmount), 'Decimal precision verified safe');
 
-    console.log('\nGROUP D — RULE MATCHING & DETERMINISTIC SELECTION');
+    console.log('\nRULE MATCHING & DETERMINISTIC SELECTION');
     // 25. Match highest priority rule.
     const matchedRule = await commercialService.matchRule('COMMISSION', 'STANDARD', 'Mumbai');
     assert(matchedRule && matchedRule.id === createdRule.id, 'Deterministic match picked highest priority Mumbai rule');
@@ -308,7 +308,7 @@ async function run() {
     const fallbackRule = await commercialService.matchRule('COMMISSION', 'STANDARD', 'Pune');
     assert(fallbackRule && fallbackRule.city === null, 'Fell back to general rule for unmatched city');
 
-    console.log('\nGROUP E — COMMERCIAL OBLIGATION CREATION & IDEMPOTENCY');
+    console.log('\nCOMMERCIAL OBLIGATION CREATION & IDEMPOTENCY');
     const sampleTenancy = await db.one('SELECT id, property_id, owner_user_id, tenant_user_id FROM tenancies LIMIT 1') || { id: 3, property_id: 1, owner_user_id: ownerUser.id, tenant_user_id: tenantUser.id };
     const testTenancyId = sampleTenancy.id;
     // 27. Create commercial obligation for rental agreement.
@@ -355,7 +355,7 @@ async function run() {
     );
     assert(Number(duplicateDbCheck[0].c) === 1, 'Database confirms exactly 1 commercial obligation exists for source');
 
-    console.log('\nGROUP F — MANAGEMENT APPROVAL & PAYMENT SERVICE INTEGRATION');
+    console.log('\nMANAGEMENT APPROVAL & PAYMENT SERVICE INTEGRATION');
     // 34. Approve commercial obligation.
     const approvedObligation = await commercialService.approveObligation(adminUser, obligation1.id, {
       notes: 'Approved by management for collection',
@@ -384,7 +384,7 @@ async function run() {
     }
     assert(reapproveBlocked || approvedObligation.status === 'PAYMENT_DUE', 'Re-approval safely handled');
 
-    console.log('\nGROUP G — PAYMENT SETTLEMENT & INVOICE LINKAGE');
+    console.log('\nPAYMENT SETTLEMENT & INVOICE LINKAGE');
     // 39. Settle payment and trigger sync.
     await db.update('payments', approvedObligation.paymentId, {
       status: 'PAID',
@@ -405,7 +405,7 @@ async function run() {
     const invoicedObligation = await commercialService.getObligationById(adminUser, obligation1.id);
     assert(invoicedObligation.invoiceId === invoiceRes.id, 'Invoice ID bidirectionally linked to commercial obligation');
 
-    console.log('\nGROUP H — WAIVERS, ADJUSTMENTS & CANCELLATIONS');
+    console.log('\nWAIVERS, ADJUSTMENTS & CANCELLATIONS');
     // 43. Create a second test obligation for waiver testing.
     const obligation2 = await commercialService.createCommercialObligation(adminUser, {
       category: 'SERVICE_FEE',
@@ -476,7 +476,7 @@ async function run() {
     assert(cancelledObligation.status === 'CANCELLED', 'Commercial obligation successfully cancelled');
     assert(cancelledObligation.cancellationReason.includes('Client cancelled'), 'Cancellation reason recorded');
 
-    console.log('\nGROUP I — REVENUE ANALYTICAL REPORTING');
+    console.log('\nREVENUE ANALYTICAL REPORTING');
     // 51. Query revenue report grouped by category.
     const categoryReport = await commercialService.getRevenueReporting(adminUser, { groupBy: 'category' });
     assert(categoryReport && categoryReport.summary, 'Revenue report summary returned');
@@ -491,7 +491,7 @@ async function run() {
     const ruleReport = await commercialService.getRevenueReporting(adminUser, { groupBy: 'rule' });
     assert(ruleReport && ruleReport.breakdown.length > 0, 'Commercial rule revenue breakdown returned');
 
-    console.log('\nGROUP J — AUDIT LOGS & GOVERNANCE');
+    console.log('\nAUDIT LOGS & GOVERNANCE');
     // 54. Rule creation audit event.
     const ruleCreatedAudit = await db.one('SELECT * FROM audit_logs WHERE action = "commercial.rule_created" AND object_id = ?', [createdRule.id]);
     assert(ruleCreatedAudit !== null, 'commercial.rule_created audit event captured');
@@ -520,20 +520,20 @@ async function run() {
     const obligationCancelledAudit = await db.one('SELECT * FROM audit_logs WHERE action = "commercial.cancelled" AND object_id = ?', [obligation4.id]);
     assert(obligationCancelledAudit !== null, 'commercial.cancelled audit event captured');
 
-    console.log('\nGROUP K — OWNER PAYOUT & RECONCILIATION INTEGRATION');
+    console.log('\nOWNER PAYOUT & RECONCILIATION INTEGRATION');
     // 61. Owner gross receivables deduction includes commission.
     const payableCalc = await payoutsService.previewOwnerPayable(adminUser, { ownerUserId: ownerUser.id });
     assert(payableCalc && payableCalc.calculation && payableCalc.calculation.grossReceivable !== undefined, 'Owner payable calculation interfaces with commercial deductions');
 
-    // 62. Phase 7 Financial Operations reconciliation engine runs with commercial checks.
+    // 62. Financial Operations reconciliation engine runs with commercial checks.
     const reconRun = await finOpsService.runReconciliation(adminUser, {
       periodStart: '2026-01-01',
       periodEnd: '2026-12-31',
     });
-    assert(reconRun && reconRun.status.startsWith('COMPLETED'), 'Phase 7 Financial Reconciliation engine executes cleanly with commercial layer');
+    assert(reconRun && reconRun.status.startsWith('COMPLETED'), 'Financial Reconciliation engine executes cleanly with commercial layer');
     assert(Number(reconRun.records_scanned || reconRun.recordsScanned) > 0, 'Reconciliation scanned payments, payouts, invoices, and commercial obligations');
 
-    console.log('\nGROUP L — SYSTEM INTEGRITY & HISTORICAL INVARIANTS');
+    console.log('\nSYSTEM INTEGRITY & HISTORICAL INVARIANTS');
     // 63. Payments table ledger integrity.
     const paymentsCount = await db.one('SELECT COUNT(*) as c FROM payments');
     assert(Number(paymentsCount.c) > 0, 'Payments ledger intact');

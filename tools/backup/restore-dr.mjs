@@ -1,20 +1,20 @@
 #!/usr/bin/env node
 /**
- * Odibrick Guarded Disaster Recovery Restore Utility (Phase 9D.5 / 9D.6 Hardened)
- *
- * - Requires POSITIVE identification of disposable recovery targets (`targetClassification: 'DISPOSABLE'`
- *   plus explicit `disposableTargetMarker`) rather than relying solely on hostname/DB-name regexes.
- * - Blocks protected/remote targets unless explicit `allowProtectedTarget`, `confirmDestructive`, and
- *   `authorizationTicket` are provided.
- * - Prevents TOCTOU archive replacement by opening every encrypted file descriptor ONCE up front,
- *   pre-verifying manifest HMAC + `COMPLETE` + AES-256-GCM AuthTags + `encSha256` + `plainSha256`
- *   for BOTH the DB dump and ALL objects BEFORE applying a single byte to the restore target.
- * - Writes a `_dr_restore_sentinel` table (`RESTORE_IN_PROGRESS`) before applying SQL and flips it to
- *   `RECONCILED_COMPLETE` ONLY after DB restore, object restore, and full security reconciliation succeed,
- *   ensuring an interrupted restore never appears usable.
- * - Executes comprehensive post-restore security reconciliation and reports mandatory JWT signing-key
- *   rotation (while preserving data-encryption keys and password pepper).
- */
+  * Odibrick Guarded Disaster Recovery Restore Utility
+  *
+  * Requires POSITIVE identification of disposable recovery targets (`targetClassification: 'DISPOSABLE'`
+  * plus explicit `disposableTargetMarker`) rather than relying solely on hostname/DB-name regexes.
+  * Blocks protected/remote targets unless explicit `allowProtectedTarget`, `confirmDestructive`, and
+  * `authorizationTicket` are provided.
+  * Prevents TOCTOU archive replacement by opening every encrypted file descriptor ONCE up front,
+  * pre-verifying manifest HMAC + `COMPLETE` + AES-256-GCM AuthTags + `encSha256` + `plainSha256`
+  * for BOTH the DB dump and ALL objects BEFORE applying a single byte to the restore target.
+  * Writes a `_dr_restore_sentinel` table (`RESTORE_IN_PROGRESS`) before applying SQL and flips it to
+  * `RECONCILED_COMPLETE` ONLY after DB restore, object restore, and full security reconciliation succeed,
+  * ensuring an interrupted restore never appears usable.
+  * Executes comprehensive post-restore security reconciliation and reports mandatory JWT signing-key
+  * rotation (while preserving data-encryption keys and password pepper).
+  */
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -104,7 +104,7 @@ export async function runGuardedRestore(opts) {
   };
 
   try {
-    // PHASE 1: Snapshot ALL archive files into isolated read-only staging & pre-verify AES-256-GCM
+    // Snapshot ALL archive files into isolated read-only staging & pre-verify AES-256-GCM
     // AuthTags + encSha256 + plainSha256 BEFORE modifying a single byte of the restore target.
     const dbHandle = openIsolatedCopy(path.join(backupSetDir, manifest.dbDump.encryptedFile), 'db.sql.enc');
     const dbCheck = await decryptFdToStream(dbHandle.fd, dbHandle.size, null, masterKeyBuf);
@@ -126,7 +126,7 @@ export async function runGuardedRestore(opts) {
       objHandles.push({ obj, handle: h });
     }
 
-    // PHASE 2: Mark target DB with `_dr_restore_sentinel` = RESTORE_IN_PROGRESS so an interrupted
+    // Mark target DB with `_dr_restore_sentinel` = RESTORE_IN_PROGRESS so an interrupted
     // restore can NEVER be mistaken for a healthy environment.
     await mysqlConn.query(`USE \`${targetDb}\``);
     await mysqlConn.query(`
@@ -144,7 +144,7 @@ export async function runGuardedRestore(opts) {
       [manifest.backupSetId],
     );
 
-    // PHASE 3: Stream-decrypt DB backup from the exact pinned FD directly into MySQL 8.4 (zero plaintext SQL on disk)
+    // Stream-decrypt DB backup from the exact pinned FD directly into MySQL 8.4 (zero plaintext SQL on disk)
     const dockerHost = targetHost === '127.0.0.1' || targetHost === 'localhost' ? 'host.docker.internal' : targetHost;
     const mysqlArgs = useDockerMysqlClient
       ? [
@@ -186,7 +186,7 @@ export async function runGuardedRestore(opts) {
       throw new Error('Simulated restore interruption prior to reconciliation (sentinel remains RESTORE_IN_PROGRESS).');
     }
 
-    // PHASE 4: Decrypt from pinned FDs & write every verified object into target storage
+    // Decrypt from pinned FDs & write every verified object into target storage
     let restoredObjects = 0;
     for (const { obj, handle } of objHandles) {
       const chunks = [];
@@ -204,7 +204,7 @@ export async function runGuardedRestore(opts) {
       restoredObjects++;
     }
 
-    // PHASE 5: Comprehensive Post-Restore Security Reconciliation
+    // Comprehensive Post-Restore Security Reconciliation
     await mysqlConn.query(`USE \`${targetDb}\``);
     const safeExec = async (sql, params = []) => {
       try {

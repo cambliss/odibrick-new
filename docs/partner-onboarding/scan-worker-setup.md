@@ -1,14 +1,14 @@
 # Odibrick Private Outbound-Only KYC Scan Worker Setup Guide
 
 > [!IMPORTANT]
-> **Trust Boundary Notice:** The outbound-only scanning worker authenticates to Odibrick using a unique, revocable credential and receives short-lived per-job leases to download only its assigned KYC document. Authentication verifies an authorized scanning host, **not** cryptographic proof of antivirus execution — compromising the worker host invalidates its scan assurance. Treat the workstation/server as a sensitive KYC processing endpoint and revoke compromised worker credentials immediately.
+> **Trust Boundary Notice:** The outbound-only scanning worker authenticates to Odibrick using a unique, revocable credential and receives short-lived per-job leases to download only its assigned KYC document. Authentication verifies an authorized scanning host, **not** cryptographic proof of antivirus execution - compromising the worker host invalidates its scan assurance. Treat the workstation/server as a sensitive KYC processing endpoint and revoke compromised worker credentials immediately.
 
 ---
 
 ## 1. Minimum Host & OS Security Requirements (Windows 11 or Linux Server)
 
 Do **not** deploy on an unmanaged or shared personal computer. The scanning host must satisfy:
-- **Hardware:** ≥4 GiB free RAM (ClamAV requires ~1.02–1.5 GiB idle; 2 GiB Docker limit recommended), ≥10 GiB free SSD, reliable power/UPS.
+- **Hardware:** ≥4 GiB free RAM (ClamAV requires ~1.02-1.5 GiB idle; 2 GiB Docker limit recommended), ≥10 GiB free SSD, reliable power/UPS.
 - **Disk Encryption:** BitLocker (Windows 11 Pro/Enterprise) or LUKS full-disk encryption (Linux) enabled.
 - **OS Hardening:** Dedicated non-admin service account, automatic OS security patches enabled, host firewall blocking **all inbound ports**, zero public port forwarding, and locked physical access.
 - **Network:** Outbound HTTPS (`443`) to Odibrick API + `database.clamav.net` for `freshclam` only. **Never expose ClamAV TCP port `3310` beyond `127.0.0.1`.**
@@ -42,7 +42,7 @@ docker inspect --format '{{.State.Health.Status}}' odibrick-clamav
    ```
 2. Insert the **SHA-256 hash only** into `partner_scan_workers` (`status = 'ACTIVE'`, unique `worker_id` e.g. `office-win11-01`).
 3. Store `ODIBRICK_WORKER_ID` and `ODIBRICK_WORKER_KEY` in a restricted local environment file (Windows ACL / Linux `chmod 600`) outside Git.
-4. **Immediate Revocation:** `UPDATE partner_scan_workers SET status='REVOKED', revoked_at=NOW() WHERE worker_id='office-win11-01';` — takes effect on the very next API call.
+4. **Immediate Revocation:** `UPDATE partner_scan_workers SET status='REVOKED', revoked_at=NOW() WHERE worker_id='office-win11-01';` - takes effect on the very next API call.
 
 ---
 

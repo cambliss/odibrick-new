@@ -939,7 +939,7 @@ export function PartnerKycWizard({ initialRole }: { initialRole: WizardPartnerRo
           ) : (
             <form onSubmit={handleSubmit} noValidate autoComplete="off">
               <div className="p-6 md:p-9">
-                {/* Progress — distinguishes current step from actual completed/verified sections */}
+                {/* Progress - distinguishes current step from actual completed/verified sections */}
                 <div className="flex flex-wrap items-center justify-between gap-2 text-[12px] font-semibold text-[#5B6B63]">
                   <span>
                     STEP {step + 1} OF {STEPS.length} · {STEPS[step].title.toUpperCase()}

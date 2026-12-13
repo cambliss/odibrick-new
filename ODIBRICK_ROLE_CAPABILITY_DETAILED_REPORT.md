@@ -1,21 +1,21 @@
-# ODIBRICK — COMPLETE ROLE CAPABILITY & PERMISSION BIBLE
+# ODIBRICK - COMPLETE ROLE CAPABILITY & PERMISSION BIBLE
 
-**Document Version**: 1.0.0 (Authoritative Implementation Reference)  
-**Date**: 2026-10-05  
-**System**: Odibrick Real Estate & Rental Governance Monorepo  
-**Target Roles**: `ADMIN`, `LEGAL_TEAM`, `KYC_TEAM`, `OWNER`, `TENANT`, `AGENT`, `BUILDER`  
+**Document Version**: 1.0.0 (Authoritative Implementation Reference)
+**Date**: 2026-10-05
+**System**: Odibrick Real Estate & Rental Governance Monorepo
+**Target Roles**: `ADMIN`, `LEGAL_TEAM`, `KYC_TEAM`, `OWNER`, `TENANT`, `AGENT`, `BUILDER`
 
 ---
 
 ## TABLE OF CONTENTS
 1. [Platform Architecture & RBAC Fundamentals](#1-platform-architecture--rbac-fundamentals)
-2. [Role 1 — ADMIN (`superadmin@demo.odibrick.test`)](#role-1--admin)
-3. [Role 2 — LEGAL TEAM (`legal_team@demo.odibrick.test`)](#role-2--legal-team)
-4. [Role 3 — KYC / VERIFICATION DESK (`kyc_team@demo.odibrick.test`)](#role-3--kyc--verification-desk)
-5. [Role 4 — PROPERTY OWNER (`owner1@demo.odibrick.test`)](#role-4--property-owner)
-6. [Role 5 — TENANT (`tenant1@demo.odibrick.test`)](#role-5--tenant)
-7. [Role 6 — REAL ESTATE AGENT (`agent1@demo.odibrick.test`)](#role-6--real-estate-agent)
-8. [Role 7 — BUILDER / DEVELOPER (`builder1@demo.odibrick.test`)](#role-7--builder--developer)
+2. [Role 1 - ADMIN (`superadmin@demo.odibrick.test`)](#role-1--admin)
+3. [Role 2 - LEGAL TEAM (`legal_team@demo.odibrick.test`)](#role-2--legal-team)
+4. [Role 3 - KYC / VERIFICATION DESK (`kyc_team@demo.odibrick.test`)](#role-3--kyc--verification-desk)
+5. [Role 4 - PROPERTY OWNER (`owner1@demo.odibrick.test`)](#role-4--property-owner)
+6. [Role 5 - TENANT (`tenant1@demo.odibrick.test`)](#role-5--tenant)
+7. [Role 6 - REAL ESTATE AGENT (`agent1@demo.odibrick.test`)](#role-6--real-estate-agent)
+8. [Role 7 - BUILDER / DEVELOPER (`builder1@demo.odibrick.test`)](#role-7--builder--developer)
 9. [Role vs Role Cross-Functional Comparison](#9-role-vs-role-cross-functional-comparison)
 10. [End-to-End Workflow Ownership & Authority Matrix](#10-end-to-end-workflow-ownership--authority-matrix)
 11. [Management Governance & Override Framework](#11-management-governance--override-framework)
@@ -47,7 +47,7 @@ graph TD
 
 ---
 
-## ROLE 1 — ADMIN
+## ROLE 1 - ADMIN
 
 ### Identity & Credentials Profile
 - **Canonical Demo Account**: `superadmin@demo.odibrick.test` (User ID: `1`, Name: `Odibrick Admin`) / `admin@demo.odibrick.test` (User ID: `2`, Name: `Operations Desk`)
@@ -57,7 +57,7 @@ graph TD
 
 ---
 
-### Comprehensive Capabilities Analysis (Sections 1–37)
+### Comprehensive Capabilities Analysis (Sections 1-37)
 
 #### 1. LOGIN & AUTHENTICATION
 - **Login**: Fully supported via `POST /api/auth/login` returning access token and user metadata.
@@ -222,7 +222,7 @@ graph TD
 
 ---
 
-## ROLE 2 — LEGAL TEAM
+## ROLE 2 - LEGAL TEAM
 
 ### Identity & Credentials Profile
 - **Canonical Demo Account**: `legal_team@demo.odibrick.test` (User ID: `3`, Name: `Adv. Shalini Menon` / Legal Counsel)
@@ -267,7 +267,7 @@ graph TD
 
 ---
 
-## ROLE 3 — KYC / VERIFICATION DESK
+## ROLE 3 - KYC / VERIFICATION DESK
 
 ### Identity & Credentials Profile
 - **Canonical Demo Account**: `kyc_team@demo.odibrick.test` (User ID: `4`, Name: `Verification Desk`)
@@ -294,7 +294,7 @@ graph TD
 
 ---
 
-## ROLE 4 — PROPERTY OWNER
+## ROLE 4 - PROPERTY OWNER
 
 ### Identity & Credentials Profile
 - **Canonical Demo Account**: `owner1@demo.odibrick.test` (User ID: `8`, Name: `Tara Verma`)
@@ -336,7 +336,7 @@ graph TD
 
 ---
 
-## ROLE 5 — TENANT
+## ROLE 5 - TENANT
 
 ### Identity & Credentials Profile
 - **Canonical Demo Account**: `tenant1@demo.odibrick.test` (User ID: `18`, Name: `Naveen Gupta`)
@@ -379,7 +379,7 @@ graph TD
 
 ---
 
-## ROLE 6 — REAL ESTATE AGENT
+## ROLE 6 - REAL ESTATE AGENT
 
 ### Identity & Credentials Profile
 - **Canonical Demo Account**: `agent1@demo.odibrick.test` (User ID: `38`, Name: `Naveen Nair`)
@@ -397,7 +397,7 @@ graph TD
 
 ---
 
-## ROLE 7 — BUILDER / DEVELOPER
+## ROLE 7 - BUILDER / DEVELOPER
 
 ### Identity & Credentials Profile
 - **Canonical Demo Account**: `builder1@demo.odibrick.test` (User ID: `43`, Name: `Meridian Developers Sales`)
@@ -490,7 +490,7 @@ Odibrick operates a strict double-entry ledger architecture:
 - **P0 (Critical)**: **0** (No critical security, financial, or runtime defects).
 - **P1 (High)**: **0** (All P1 defects, including `ODIBRICK-DEFECT-001`, verified fixed).
 - **P2 (Medium)**: **0** (Zero functional blockers).
-- **P3 / INFO (Informational)**: 
+- **P3 / INFO (Informational)**:
   - External SMS/WhatsApp notifications currently run on adapter simulation in local test environments; production requires live credentials in `.env`.
 
 ---

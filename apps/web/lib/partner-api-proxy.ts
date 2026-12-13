@@ -1,24 +1,15 @@
-/**
- * SEC-8F3D-04 / SEC-8F3F-01: Independent frontend-tier API allowlist and strict
- * path canonicalization for APP_ACCESS_MODE=PARTNER_ONBOARDING.
- *
- * Enforced by the Next.js `/api/[...path]` proxy route handler BEFORE forwarding to
- * `API_INTERNAL_URL`, ensuring that:
- *  - Encoded traversal (`..%2F`, `%2e%2e`, `%252e`, `\`, null bytes) cannot bypass
- *    route restrictions or normalize to an unauthorized upstream path.
- *  - Only the exact 18 partner portal endpoints can be forwarded in partner mode.
- */
+/* API allowlist and path canonicalization for the PARTNER_ONBOARDING web proxy. */
 
 const INT = /^\d+$/;
 const PUBLIC_ID = /^[A-Za-z0-9]{20,32}$/;
 const AMBIGUOUS_ENCODING_RE = /%2e|%2f|%5c|%00|%252e|%252f|%255c/i;
 
 /**
- * Validates raw incoming URL path and decoded Next.js catch-all segments before
- * constructing an upstream URL. Returns the canonical relative subpath (without
- * leading/trailing slashes) or `null` if the path contains traversal, encoded
- * separators, malformed encoding, or normalization drift.
- */
+  * Validates raw incoming URL path and decoded Next.js catch-all segments before
+  * constructing an upstream URL. Returns the canonical relative subpath (without
+  * leading/trailing slashes) or `null` if the path contains traversal, encoded
+  * separators, malformed encoding, or normalization drift.
+  */
 export function validateAndNormalizeProxySubpath(rawUrlOrPathname: string, segments: string[]): string | null {
   if (!Array.isArray(segments) || segments.length === 0) return null;
 
@@ -106,7 +97,7 @@ export function isAllowedPartnerApiRequest(
 
   if (m === 'GET' && clean === 'health') return true;
 
-  // Phase 9B: Narrowly scoped public partner-onboarding endpoints (ONLY when explicitly enabled)
+  // Narrowly scoped public partner-onboarding endpoints (ONLY when explicitly enabled)
   if (publicOnboardingEnabled && parts[0] === 'partner-onboarding') {
     if (m === 'POST' && clean === 'partner-onboarding/sessions') return true;
     if (m === 'GET' && clean === 'partner-onboarding/sessions/current') return true;
@@ -124,7 +115,7 @@ export function isAllowedPartnerApiRequest(
     return false;
   }
 
-  // Auth (login, refresh, logout, me only — no register, google OAuth, OTP, password change)
+  // Auth (login, refresh, logout, me only - no register, google OAuth, OTP, password change)
   if (m === 'POST' && (clean === 'auth/login' || clean === 'auth/refresh' || clean === 'auth/logout')) {
     return true;
   }
@@ -138,7 +129,7 @@ export function isAllowedPartnerApiRequest(
     return parts.length >= 4;
   }
 
-  // Partner property lifecycle endpoints (strictly matching PartnerPortalGuard allowlist)
+  // Partner property lifecycle endpoints (matching PartnerPortalGuard allowlist)
   if (parts[0] === 'properties') {
     if (m === 'GET' && parts.length === 2 && parts[1] === 'mine') return true;
     if (m === 'GET' && parts.length === 3 && parts[1] === 'mine' && INT.test(parts[2])) return true;
@@ -204,10 +195,10 @@ const FULL_MODE_STRIPPED_REQ_HEADERS = new Set([
 ]);
 
 /**
- * SEC-8F3F-02: In FULL mode, preserves webhook signature headers (e.g. `x-razorpay-signature`,
- * `x-provider-signature`, custom provider headers) while stripping hop-by-hop, untrusted
- * forwarding/host, and internal `x-odibrick-*` control headers.
- */
+  * In FULL mode, preserves webhook signature headers (e.g. `x-razorpay-signature`,
+  * `x-provider-signature`, custom provider headers) while stripping hop-by-hop, untrusted
+  * forwarding/host, and internal `x-odibrick-*` control headers.
+  */
 export function shouldForwardFullModeRequestHeader(headerName: string): boolean {
   const lower = (headerName || '').trim().toLowerCase();
   if (!lower) return false;

@@ -5,7 +5,7 @@ g = Guide(
     role="Platform administration",
     title="Running the\nplatform",
     lede=("Control centre, users and roles, payments, commissions, campaigns, "
-          "support, maintenance and insurance — one guide for every staff role."),
+          "support, maintenance and insurance - one guide for every staff role."),
     audience="Odibrick admins, marketing, support, property managers and partners",
 )
 
@@ -25,7 +25,7 @@ g.toc([
     "Things the platform deliberately will not let you do",
 ])
 
-# ------------------------------------------------------------------ roles
+# roles
 g.h2("1. Roles and what each can actually do")
 
 g.p("Twelve roles, twenty-eight permissions. A person can hold several roles and "
@@ -34,7 +34,7 @@ g.p("Twelve roles, twenty-eight permissions. A person can hold several roles and
 g.table(
     ["Role", "Can do", "Cannot do"],
     [["Super admin", "Everything.",
-      "Nothing is withheld — which is why this role should be held by as few people "
+      "Nothing is withheld - which is why this role should be held by as few people "
       "as possible."],
      ["Admin", "Users, KYC, moderation, payments, commissions, marketing, "
       "maintenance, insurance, disputes, support, settings, audit, analytics.",
@@ -54,18 +54,17 @@ g.table(
      ["Insurance partner", "Confirm a policy they issued.",
       "Everything else. One permission, deliberately."]])
 
-g.note("An admin cannot draft or approve an agreement. This is not an oversight — "
+g.note("An admin cannot draft or approve an agreement. This is not an oversight - "
        "it is the separation the whole legal guarantee rests on. If an admin needs "
        "legal access, they need the legal role granted explicitly and audited, not a "
        "workaround.", kind="warn")
 
-# ----------------------------------------------------------------- control
+# control
 g.pagebreak()
 g.h2("2. The control centre")
 
 s = Screen()
 s.appbar("Operations Desk")
-
 
 def body(b):
     b.gap(10)
@@ -85,13 +84,12 @@ def body(b):
             "Applications           218",
             "Tenancies created       31    (0.17% view-to-tenancy)"], h=76)
 
-
 s.sidebar_page(NAV_ADMIN, "Control centre", body)
 g.mock(s, "The admin control centre")
 
 g.note("Nothing on this page is a placeholder or a projection. Every number is a "
        "query against the live database. If a figure looks wrong, it is either "
-       "genuinely wrong in the data or the query needs fixing — it is not a demo "
+       "genuinely wrong in the data or the query needs fixing - it is not a demo "
        "value someone forgot to remove.", kind="tip")
 
 g.h3("What to watch")
@@ -106,7 +104,7 @@ g.table(
       "queue."],
      ["One city dominating", "Fine early on. Worth knowing before you plan spend."]])
 
-# ------------------------------------------------------------------ users
+# users
 g.h2("3. Users, roles and account status")
 
 s = Screen()
@@ -123,7 +121,7 @@ g.mock(s, "User management")
 
 g.h3("Changing account status")
 g.p("Suspending an account revokes every outstanding session immediately, so the "
-    "user is signed out everywhere. It is a real consequence for a real person — "
+    "user is signed out everywhere. It is a real consequence for a real person - "
     "record a reason, and prefer a support conversation first where one is "
     "possible.")
 
@@ -136,10 +134,10 @@ g.ul([
 ])
 
 g.note("Give one person one account. Every action in the platform is audited against "
-       "an actor, and a shared login destroys that entirely — a shared admin account "
+       "an actor, and a shared login destroys that entirely - a shared admin account "
        "means no audit log worth having.", kind="warn")
 
-# ---------------------------------------------------------------- payments
+# payments
 g.pagebreak()
 g.h2("4. Recording payments and refunds")
 
@@ -150,7 +148,7 @@ g.p("With the default non-custodial provider, money moves directly between the "
 s = Screen()
 s.gap(10)
 s.eyebrow("ODB-PAY-2026-000412")
-s.h1("Security deposit — ₹1,12,000", 15)
+s.h1("Security deposit - ₹1,12,000", 15)
 s.badges([("Due", "ochre")])
 s.gap(4)
 s.datarows([("Payer", "Priya Sharma"), ("Payee", "Ramesh Reddy"),
@@ -164,7 +162,7 @@ g.mock(s, "Recording an off-platform payment")
 
 g.step(1, "Match the credit against the bank statement first",
        "<p>Amount, date and reference. Do not record from a screenshot the payer "
-       "sent you — a screenshot is not a bank statement.</p>")
+       "sent you - a screenshot is not a bank statement.</p>")
 
 g.step(2, "Enter the real bank reference",
        "<p>The system requires one and will refuse without it. That reference is "
@@ -184,7 +182,7 @@ g.p("Under the non-custodial provider, you send the money by bank transfer and t
     "original payment, and a partial refund is recorded as such rather than "
     "overwriting the original amount.")
 
-# ------------------------------------------------------------- commissions
+# commissions
 g.h2("5. Commission rules and invoicing")
 
 g.p("Commissions are generated automatically when a tenancy starts, one row per "
@@ -205,19 +203,19 @@ g.mock(s, "The commission queue")
 g.h3("Editing rules")
 g.p("Rules carry a date range and an optional city. A city-specific rule wins over "
     "the general one. To change pricing, add a new rule with a future effective date "
-    "and close the old one — do not edit a rule that is already in force.")
+    "and close the old one - do not edit a rule that is already in force.")
 
 g.note("Changing a rule never reprices an existing tenancy. Whatever rule applied "
        "when a tenancy started governs it for its whole life. This is deliberate and "
        "it is the behaviour you want to be able to explain to an owner.")
 
-# ---------------------------------------------------------------- settings
+# settings
 g.h2("6. Platform settings")
 
 g.table(
     ["Setting group", "Contains", "Care needed"],
     [["Brand", "Name, promise", "Low"],
-     ["Commission", "Default rule, grace days", "Medium — affects new tenancies"],
+     ["Commission", "Default rule, grace days", "Medium - affects new tenancies"],
      ["Payments", "Provider, settlement mode",
       "<strong>High.</strong> Switching to a gateway needs a merchant account and a "
       "webhook secret in place first"],
@@ -225,14 +223,14 @@ g.table(
       "<strong>High.</strong> Auto-publish bypasses human verification and should "
       "stay off"],
      ["Search", "Default city, launch cities", "Low"],
-     ["Tax", "GST rate", "Medium — affects invoicing"]])
+     ["Tax", "GST rate", "Medium - affects invoicing"]])
 
 g.note("<code>listing.auto_publish</code> exists as a setting but turning it on "
        "removes the human check that gives a verification badge its meaning. If "
        "somebody proposes enabling it to clear a queue backlog, the answer is more "
        "reviewers, not fewer checks.", kind="warn")
 
-# ------------------------------------------------------------------ audit
+# audit
 g.h2("7. The audit log")
 
 g.p("Every consequential action is recorded: verification decisions, drafts, "
@@ -259,26 +257,26 @@ g.note("The application database user has no delete grant on the audit table, an
        "financial and legal records are never hard-deleted. The log and the data it "
        "describes stay in agreement by construction.")
 
-# -------------------------------------------------------------- marketing
+# marketing
 g.pagebreak()
 g.h2("8. Marketing: the campaign board")
 
 s = Screen()
 s.gap(10)
 s.h1("Campaign board", 15)
-s.card("Tech corridor rentals · Skyline Realty",
-       ["Growth package · ₹24,999 · order PAID",
-        "Budget ₹15,000 · spent ₹6,420 · 62,180 impressions · 43 leads",
-        "6 properties linked · runs 05 Aug — 04 Sep"],
-       tone="seal", note="LIVE · MANAGER: CAMBLISS CAMPAIGNS")
-s.card("Meridian Heights launch · Meridian Developers",
-       ["Builder Enterprise · custom quote · order REQUESTED",
+s.card("Tech corridor rentals | Skyline Realty",
+       ["Growth package | ₹24,999 | order PAID",
+        "Budget ₹15,000 | spent ₹6,420 | 62,180 impressions | 43 leads",
+        "6 properties linked | runs 05 Aug - 04 Sep"],
+       tone="seal", note="LIVE | MANAGER: CAMBLISS CAMPAIGNS")
+s.card("Meridian Heights launch | Meridian Developers",
+       ["Builder Enterprise | custom quote | order REQUESTED",
         "Awaiting scoped proposal"],
        tone="ochre", note="REQUESTED")
 g.mock(s, "The Cambliss campaign board")
 
 g.h3("Moving a campaign through production")
-g.p("Requested → Approved → In production → Scheduled → Live → Completed. Two "
+g.p("Requested -> Approved -> In production -> Scheduled -> Live -> Completed. Two "
     "behaviours are enforced rather than left to discipline:")
 
 g.ul([
@@ -292,11 +290,11 @@ g.ul([
 
 g.h3("Reporting performance")
 g.p("Impressions, clicks, spend and leads are entered from the ad platforms. Where a "
-    "figure has not been reported, leave it empty — the client dashboard shows "
+    "figure has not been reported, leave it empty - the client dashboard shows "
     "nothing rather than an estimate, which is the honest presentation and the one "
     "you can defend.")
 
-# ---------------------------------------------------------------- support
+# support
 g.h2("9. Support: the ticket queue")
 
 g.p("Tickets are ordered urgent first, then by age. You can read the requester's "
@@ -307,7 +305,7 @@ s.gap(10)
 s.eyebrow("ODB-SUP-2026-000114")
 s.h1("My Aadhaar upload keeps failing", 15)
 s.badges([("Open", "ochre"), ("KYC", "neutral"), ("Normal", "neutral")])
-s.card("Priya Sharma · 2 days ago",
+s.card("Priya Sharma | 2 days ago",
        ["The file is a 6 MB PDF scan and the upload just spins."], h=42)
 s.field("Reply", "Try re-saving the scan as a JPEG under 10 MB…")
 s.gap(2)
@@ -325,10 +323,10 @@ g.table(
      ["A platform bug", "Capture the trace ID from the error and escalate"]])
 
 g.note("Internal notes are hidden from the requester and the filtering is enforced "
-       "server-side. Still write them as though they might one day be read out — "
+       "server-side. Still write them as though they might one day be read out - "
        "they are part of the record.")
 
-# ------------------------------------------------------------ prop manager
+# prop manager
 g.h2("10. Property managers: inspections and maintenance")
 
 g.p("Property managers can create inspections and manage maintenance across "
@@ -348,11 +346,11 @@ g.table(
      ["Normal", "Within a week."],
      ["Low", "Scheduled with other work."]])
 
-g.p("Record the cost bearer honestly — owner, tenant, shared, Odibrick, or "
+g.p("Record the cost bearer honestly - owner, tenant, shared, Odibrick, or "
     "undecided. <em>Undecided</em> is a legitimate state while responsibility is "
     "being worked out, and it is better than guessing.")
 
-# --------------------------------------------------------------- insurance
+# insurance
 g.h2("11. Insurance partners: confirming a policy")
 
 g.p("An insurance partner account holds exactly one permission: confirming a policy "
@@ -361,10 +359,10 @@ g.p("An insurance partner account holds exactly one permission: confirming a pol
 s = Screen()
 s.gap(10)
 s.h1("Confirm policy", 15)
-s.card("Tenant contents cover · request #44",
-       ["Holder: Priya Sharma · sum insured ₹3,00,000",
-        "Premium ₹4,200 — PAID 14 Jun 2026",
-        "Status: PAYMENT PENDING — cover is not in force"], tone="ochre", h=58)
+s.card("Tenant contents cover | request #44",
+       ["Holder: Priya Sharma | sum insured ₹3,00,000",
+        "Premium ₹4,200 - PAID 14 Jun 2026",
+        "Status: PAYMENT PENDING - cover is not in force"], tone="ochre", h=58)
 s.field_row([("Policy number", "TC/2026/889201", 220),
              ("Starts on", "15 Jun 2026", 160)])
 s.gap(10)
@@ -377,10 +375,10 @@ g.note("<strong>Odibrick does not issue insurance.</strong> A policy becomes Act
        "Until then the platform tells the customer plainly that cover is not in "
        "force. The catalogue also separates INSURANCE_POLICY products, underwritten "
        "by a licensed insurer, from ODIBRICK_SERVICE products, which are platform "
-       "services that pay no claims — never let a customer conversation blur "
+       "services that pay no claims - never let a customer conversation blur "
        "those.", kind="warn")
 
-# ------------------------------------------------------------------ limits
+# limits
 g.h2("12. What the platform will not let you do")
 
 g.table(
@@ -407,8 +405,8 @@ g.p("Each of these is enforced in the service layer, not the interface. Hiding a
 g.h2("Where to get help")
 g.p("Platform bugs go through a ticket with the trace ID attached. Anything "
     "involving money, legal wording or a user's account status is worth a second "
-    "opinion before you act — the actions in this guide are the consequential ones, "
+    "opinion before you act - the actions in this guide are the consequential ones, "
     "and every one of them carries your name in the audit log.")
 
-g.build("/home/claude/guides/out/Odibrick-Administration-Guide.pdf")
+g.build("./out/Odibrick-Administration-Guide.pdf")
 print("administration guide built")

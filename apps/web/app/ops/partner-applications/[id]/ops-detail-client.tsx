@@ -356,7 +356,7 @@ export function OpsApplicationDetailClient({ applicationId }: { applicationId: n
                 )}
               </section>
 
-              {/* Transactional Notification Delivery Tracking (Phase 9D.2) */}
+              {/* Transactional Notification Delivery Tracking */}
               <section className="rounded-2xl border border-[#DCE5E1] bg-white p-6 shadow-sm">
                 <h2 className="font-brand-serif text-[19px] font-semibold">Transactional Notifications</h2>
                 <p className="mt-1 text-[12px] text-[#5B6B63]">

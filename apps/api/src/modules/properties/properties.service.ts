@@ -31,7 +31,7 @@ export class PropertiesService {
     @Optional() private readonly partnerAuth?: PartnerOnboardingAuthService,
   ) {}
 
-  // -------------------------------------------------------------- search (public)
+  // search (public)
   async search(dto: PropertySearchDto): Promise<Paginated<any>> {
     const { page, perPage, offset } = pageParams(dto.page, dto.perPage, 48);
     const where: string[] = ['p.status = ?', 'p.deleted_at IS NULL'];
@@ -122,7 +122,7 @@ export class PropertiesService {
     return paginate(rows.map(this.mapCard), countRow?.total ?? 0, page, perPage);
   }
 
-  /** Live listings only — a draft or a rejected listing must never reach the index. */
+  /** Live listings only - a draft or a rejected listing must never reach the index. */
   async sitemapEntries() {
     const data = await this.db.query(
       `SELECT slug, updated_at FROM properties
@@ -155,7 +155,7 @@ export class PropertiesService {
     return { localities, types, priceBand };
   }
 
-  // ---------------------------------------------------------------- detail
+  // detail
   async findBySlugOrPublicId(identifier: string, viewer?: AuthUser) {
     const property = await this.db.one<any>(
       `SELECT p.*, u.full_name AS lister_name, u.public_id AS lister_public_id,
@@ -293,11 +293,11 @@ export class PropertiesService {
   }
 
   /**
-   * SEC-8F2-02: Validates builder project association.
-   * - In PARTNER_ONBOARDING mode: rejects any non-null client-supplied projectId.
-   * - In FULL mode: verifies project existence and ownership (owned by the calling
-   *   BUILDER's builders.id, or an authorized staff moderator/admin).
-   */
+    * Validates builder project association.
+    * In PARTNER_ONBOARDING mode: rejects any non-null client-supplied projectId.
+    * In FULL mode: verifies project existence and ownership (owned by the calling
+    * BUILDER's builders.id, or an authorized staff moderator/admin).
+    */
   private async resolveAuthorizedProjectId(
     user: AuthUser,
     listerRole: 'OWNER' | 'AGENT' | 'BUILDER',
@@ -345,7 +345,7 @@ export class PropertiesService {
     return Number(ownedProject.id);
   }
 
-  // --------------------------------------------------------- create / wizard
+  // create / wizard
   async create(user: AuthUser, dto: CreatePropertyDto, req?: Request) {
     await this.assertContactVerifiedUser(user, true);
     const listerRole = this.resolveListerRole(user);
@@ -468,12 +468,12 @@ export class PropertiesService {
   }
 
   /**
-   * SEC-8F2-06 / SEC-8F3D-02: Authoritative partner revalidation inside a mutating transaction.
-   * Consistent lock ordering: locks `users` FIRST (matching AuthService and
-   * PartnerProvisioningService) before locking `properties` and `property_images`.
-   * Rejects any in-flight mutation if the partner's account was suspended/disabled,
-   * grant was revoked, eligible partner role was removed, or session_version was incremented.
-   */
+    * partner revalidation inside a mutating transaction.
+    * Consistent lock ordering: locks `users` FIRST (matching AuthService and
+    * PartnerProvisioningService) before locking `properties` and `property_images`.
+    * Rejects any in-flight mutation if the partner's account was suspended/disabled,
+    * grant was revoked, eligible partner role was removed, or session_version was incremented.
+    */
   private async assertActivePartnerInTx(conn: any, user: AuthUser): Promise<void> {
     if (!this.partnerAuth?.isPartnerOnboardingMode()) return;
     const [rows] = await conn.query(
@@ -502,7 +502,7 @@ export class PropertiesService {
       [user.id],
     );
     const liveRoles = (roleRows ?? []).map((r: any) => String(r.code));
-    // SEC-8F3F-03: Apply exact PartnerOnboardingAuthService / PartnerPortalGuard role policy:
+    // Apply exact PartnerOnboardingAuthService / PartnerPortalGuard role policy:
     // every live role held by the account MUST be AGENT or BUILDER (no OWNER/TENANT/staff)
     // AND the account must still hold the role matching its active grant.
     const onlyPartnerRoles =
@@ -514,9 +514,9 @@ export class PropertiesService {
   }
 
   /**
-   * SEC-8F3F-03: Revalidates ownership against the locked `properties` row inside a
-   * mutating transaction so authorization never relies solely on a pre-transaction read.
-   */
+    * Revalidates ownership against the locked `properties` row inside a
+    * mutating transaction so authorization never relies solely on a pre-transaction read.
+    */
   private async assertLockedPropertyOwnedInTx(
     conn: any,
     lockedProp: { listed_by_user_id?: number; owner_id?: number | null; agent_id?: number | null; builder_id?: number | null },
@@ -680,12 +680,12 @@ export class PropertiesService {
   }
 
   /**
-   * Phase 8B: Direct private listing completion (DRAFT -> LISTED_PRIVATELY).
-   * - Requires PARTNER_ONBOARDING mode and an authoritative active partner grant.
-   * - Requires no administrative approval, creates no VERIFIED checks, sends no
-   *   email/SMS notifications, and leaves the listing private (excluded from all
-   *   public search, detail, sitemap, and facet queries).
-   */
+    * Direct private listing completion (DRAFT -> LISTED_PRIVATELY).
+    * Requires PARTNER_ONBOARDING mode and an active partner grant.
+    * Requires no administrative approval, creates no VERIFIED checks, sends no
+    * email/SMS notifications, and leaves the listing private (excluded from all
+    * public search, detail, sitemap, and facet queries).
+    */
   async completePrivateListing(user: AuthUser, id: number, req?: Request) {
     if (!this.partnerAuth?.isPartnerOnboardingMode()) {
       throw new ForbiddenException(
@@ -701,7 +701,7 @@ export class PropertiesService {
     }
 
     const property = await this.assertCanEdit(user, id);
-    // Intended lifecycle is strictly DRAFT -> LISTED_PRIVATELY. Any other source state is refused:
+    // Intended lifecycle is DRAFT -> LISTED_PRIVATELY. Any other source state is refused:
     // ACTIVE would silently unpublish a live listing, PENDING_VERIFICATION/REJECTED belong to the
     // marketplace moderation workflow, and the rest are terminal or operational states.
     if (property.status !== 'DRAFT') {
@@ -723,7 +723,7 @@ export class PropertiesService {
       true,
     );
 
-    // SEC-8F2-10: Verify physical storage existence of attached photographs BEFORE
+    // Verify physical storage existence of attached photographs BEFORE
     // acquiring database row locks (prevents network/storage I/O inside InnoDB locks).
     let existingStorageKeys: Set<string> | null = null;
     if (typeof this.db.transaction === 'function' && typeof this.storage?.exists === 'function') {
@@ -1201,7 +1201,7 @@ export class PropertiesService {
     return this.findOwned(user, copyId.insertId);
   }
 
-  // ------------------------------------------------------------- inventory
+  // inventory
   async listMine(user: AuthUser, status?: string, page?: number, perPage?: number) {
     const { page: p, perPage: pp, offset } = pageParams(page, perPage);
     const where = ['p.listed_by_user_id = ?', 'p.deleted_at IS NULL'];
@@ -1268,7 +1268,7 @@ export class PropertiesService {
     return { ...this.mapDetail(row, true), amenityCodes: amenities.map((a: any) => a.code), images };
   }
 
-  // ------------------------------------------------------------------ media
+  // media
   async getImages(user: AuthUser, propertyId: number) {
     const property = await this.db.one<any>('SELECT * FROM properties WHERE id = ? AND deleted_at IS NULL', [propertyId]);
     if (!property) throw new NotFoundException('Listing not found.');
@@ -1372,7 +1372,7 @@ export class PropertiesService {
       );
     }
 
-    // SEC-8F2-03: Serialize property image attachment inside a transaction locking the
+    // Serialize property image attachment inside a transaction locking the
     // property row FOR UPDATE so cover/sort_order stay consistent, and map MySQL
     // uq_property_images_storage_key (ER_DUP_ENTRY) to safe 403/409 responses.
     let id: number;
@@ -1408,7 +1408,7 @@ export class PropertiesService {
           await this.assertLockedPropertyOwnedInTx(conn, lockedProp, user);
           this.assertPropertyMutable(lockedProp, user);
 
-          // SEC-8F2-08 / SEC-8F3D-01: Validate & lock upload lifecycle record (prevents attaching
+          // Validate & lock upload lifecycle record (prevents attaching
           // unregistered, detached, or expired uploads or racing against orphan cleanup).
           const [uploadRows]: any = await conn.query(
             'SELECT id, uploader_user_id, status, expires_at FROM partner_media_uploads WHERE storage_key = ? FOR UPDATE',
@@ -1671,7 +1671,7 @@ export class PropertiesService {
           }
         }
 
-        // SEC-8F2-08: Mark detached in partner_media_uploads (or insert a DETACHED tombstone
+        // Mark detached in partner_media_uploads (or insert a DETACHED tombstone
         // for legacy keys) so the detached key is immediately ineligible for read/re-attach.
         await conn.execute(
           `INSERT INTO partner_media_uploads (storage_key, uploader_user_id, status, expires_at, detached_at)
@@ -1718,7 +1718,7 @@ export class PropertiesService {
     return { success: true };
   }
 
-  // -------------------------------------------------------------- internals
+  // internals
   private async setAmenitiesOnConn(conn: any, propertyId: number, codes: string[]) {
     await conn.execute('DELETE FROM property_amenities WHERE property_id = ?', [propertyId]);
     if (!codes.length) return;

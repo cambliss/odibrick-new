@@ -19,7 +19,7 @@ import { RentalController } from '../../modules/rental/rental.controller';
 import { PaymentsController } from '../../modules/payments/payments.controller';
 import { HealthController } from '../../modules/health/health.module';
 
-describe('Phase 8C — PartnerPortalGuard (Deny-by-Default Policy & Multi-Role Isolation)', () => {
+describe('PartnerPortalGuard (Deny-by-Default Policy & Multi-Role Isolation)', () => {
   let reflector: Reflector;
   let db: jest.Mocked<Partial<DatabaseService>>;
 
@@ -251,7 +251,7 @@ describe('Phase 8C — PartnerPortalGuard (Deny-by-Default Policy & Multi-Role I
   });
 });
 
-describe('Phase 8C — AuthService Partner Login, Refresh Revocation & OAuth Defense-in-Depth', () => {
+describe('AuthService Partner Login, Refresh Revocation & OAuth Defense-in-Depth', () => {
   let db: jest.Mocked<Partial<DatabaseService>>;
   let audit: { record: jest.Mock };
   let jwt: { signAsync: jest.Mock };
@@ -463,7 +463,7 @@ describe('Phase 8C — AuthService Partner Login, Refresh Revocation & OAuth Def
     expect(fullAuthSvc.getGoogleConfig()).toEqual({ enabled: true, clientId: 'google-client-id' });
   });
 
-  it('SEC-8F2-04: partner logout increments session_version, revokes refresh tokens, ignores stale tokens, and clears cookies with matching flags', async () => {
+  it('partner logout increments session_version, revokes refresh tokens, ignores stale tokens, and clears cookies with matching flags', async () => {
     const { authService } = makeAuthService('PARTNER_ONBOARDING');
     const txConn = (db as any).__txConn;
 
@@ -524,7 +524,7 @@ describe('Phase 8C — AuthService Partner Login, Refresh Revocation & OAuth Def
     });
   });
 
-  it('SEC-8F2-05: PartnerPortalGuard fails closed on Origin: null, same-site, missing origin evidence, and spoofed forwarded host', async () => {
+  it('PartnerPortalGuard fails closed on Origin: null, same-site, missing origin evidence, and spoofed forwarded host', async () => {
     const reflector = new Reflector();
     const cfg = {
       get: jest.fn((key: string) => {

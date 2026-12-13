@@ -11,7 +11,7 @@ async function main() {
   });
 
   const query = `
-    SELECT 
+    SELECT
       p.status,
       COUNT(DISTINCT p.id) as total_properties,
       SUM(CASE WHEN img_count.cnt = 0 OR img_count.cnt IS NULL THEN 1 ELSE 0 END) as zero_photos,

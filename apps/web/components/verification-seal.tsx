@@ -11,9 +11,9 @@ const LABELS: Record<string, string> = {
 };
 
 /**
- * A seal appears only when a verification row exists and reads VERIFIED.
- * There is no "assumed verified" state anywhere in this component.
- */
+  * A seal appears only when a verification row exists and reads VERIFIED.
+  * There is no "assumed verified" state anywhere in this component.
+  */
 export function VerificationSeals({ checks, compact }: { checks: string[]; compact?: boolean }) {
   if (!checks?.length) {
     return compact ? null : (

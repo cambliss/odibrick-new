@@ -20,7 +20,7 @@ const STAGING_CONFIG = {
 
 async function runStagingValidation() {
   console.log('========================================================================');
-  console.log('  ODIBRICK PHASE 3 — STAGING RESTORE & VALIDATION SUITE');
+  console.log('ODIBRICK STAGING RESTORE & VALIDATION SUITE');
   console.log('========================================================================\n');
 
   // Step 1: Verify Checksum of Snapshot
@@ -38,7 +38,7 @@ async function runStagingValidation() {
   if (actualHash !== EXPECTED_HASH) {
     throw new Error(`Checksum mismatch! Expected: ${EXPECTED_HASH}, got: ${actualHash}`);
   }
-  console.log('✓ Snapshot Checksum Verified Exactly.\n');
+  console.log(' Snapshot Checksum Verified Exactly.\n');
 
   // Step 2: Establish Isolated Staging Database
   console.log('--- STEP 2: PROVISION ISOLATED STAGING DATABASE ---');
@@ -55,7 +55,7 @@ async function runStagingValidation() {
 
   await rootConn.query(`DROP DATABASE IF EXISTS \`${STAGING_CONFIG.database}\``);
   await rootConn.query(`CREATE DATABASE \`${STAGING_CONFIG.database}\` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci`);
-  console.log(`✓ Clean staging database \`${STAGING_CONFIG.database}\` created.\n`);
+  console.log(` Clean staging database \`${STAGING_CONFIG.database}\` created.\n`);
 
   // Step 3: Restore Snapshot into Staging
   console.log('--- STEP 3: RESTORE SNAPSHOT INTO STAGING ---');
@@ -74,7 +74,7 @@ async function runStagingValidation() {
   if (restoreProc.error || restoreProc.status !== 0) {
     throw new Error(`mysql restore into staging failed: ${restoreProc.stderr || restoreProc.error}`);
   }
-  console.log('✓ Staging Restore Completed Successfully (Exit Code 0).\n');
+  console.log(' Staging Restore Completed Successfully (Exit Code 0).\n');
 
   // Step 4: Validate Staging Schema & Row Counts
   console.log('--- STEP 4: VALIDATE STAGING SCHEMA & ROW COUNTS ---');
@@ -86,10 +86,10 @@ async function runStagingValidation() {
   const [tables] = await stagingConn.query("SHOW FULL TABLES WHERE Table_type = 'BASE TABLE'");
   const tableKey = Object.keys(tables[0])[0];
   const stagingTableNames = tables.map(t => t[tableKey]);
-  console.log(`✓ Staging Tables Count: ${stagingTableNames.length} / 100`);
+  console.log(` Staging Tables Count: ${stagingTableNames.length} / 100`);
 
   const [migrations] = await stagingConn.query('SELECT filename, checksum, applied_at FROM schema_migrations ORDER BY filename');
-  console.log(`✓ Applied Migrations in Staging: ${migrations.length} / 21`);
+  console.log(` Applied Migrations in Staging: ${migrations.length} / 21`);
 
   // Count key entities in Staging
   const keyQueries = [
@@ -126,7 +126,7 @@ async function runStagingValidation() {
       table: kq.table,
       stagingCount: res.c,
       sourceExpected: kq.expected,
-      status: matched ? 'MATCH ✓' : 'MISMATCH ✗',
+      status: matched ? 'MATCH ' : 'MISMATCH ✗',
     });
   }
   console.table(rowCountResults);
@@ -155,7 +155,7 @@ async function runStagingValidation() {
     const [[res]] = await stagingConn.query(oc.query);
     const isZero = res.c === 0;
     if (!isZero) allOrphansZero = false;
-    console.log(`  • ${oc.name}: ${res.c} orphan records ${isZero ? '(OK ✓)' : '(FAILED ✗)'}`);
+    console.log(`  • ${oc.name}: ${res.c} orphan records ${isZero ? '(OK )' : '(FAILED ✗)'}`);
   }
 
   // Step 6: Test Authentication Compatibility with PASSWORD_PEPPER
@@ -208,9 +208,9 @@ async function runStagingValidation() {
       email: acc.email,
       expectedRole: acc.role,
       assignedRoles: assignedRoles.join(', '),
-      passwordHashValid: isValid ? 'VALID ✓' : 'INVALID ✗',
+      passwordHashValid: isValid ? 'VALID ' : 'INVALID ✗',
       status: user.status,
-      result: isValid && hasRole ? 'AUTHENTICATED ✓' : 'FAILED ✗',
+      result: isValid && hasRole ? 'AUTHENTICATED ' : 'FAILED ✗',
     });
   }
   console.table(authResults);
@@ -225,7 +225,7 @@ async function runStagingValidation() {
     JOIN users u ON u.id = a.tenant_user_id
     WHERE u.email = 'tenant1@demo.odibrick.test'
   `);
-  console.log(`✓ Tenant1 Applications (${tenantApps.length} found):`, tenantApps.map(a => `${a.public_id} (${a.status}) - ${a.property_title}`));
+  console.log(` Tenant1 Applications (${tenantApps.length} found):`, tenantApps.map(a => `${a.public_id} (${a.status}) - ${a.property_title}`));
 
   // Owner workflow: check owned properties, tenancies, payouts
   const [ownerProps] = await stagingConn.query(`
@@ -234,7 +234,7 @@ async function runStagingValidation() {
     JOIN users u ON u.id = p.listed_by_user_id
     WHERE u.email = 'owner1@demo.odibrick.test'
   `);
-  console.log(`✓ Owner1 Properties (${ownerProps.length} found):`, ownerProps.map(p => `${p.public_id} [${p.status}] - "${p.title}"`));
+  console.log(` Owner1 Properties (${ownerProps.length} found):`, ownerProps.map(p => `${p.public_id} [${p.status}] - "${p.title}"`));
 
   // Legal Team workflow: check legal cases and assigned notes
   const [legalCases] = await stagingConn.query(`
@@ -242,24 +242,24 @@ async function runStagingValidation() {
     FROM legal_cases lc
     ORDER BY lc.id ASC LIMIT 5
   `);
-  console.log(`✓ Legal Cases Sample (${legalCases.length} found):`, legalCases.map(c => `${c.case_number} (${c.case_type} / ${c.status})`));
+  console.log(` Legal Cases Sample (${legalCases.length} found):`, legalCases.map(c => `${c.case_number} (${c.case_type} / ${c.status})`));
 
   // Finance workflow: check invoices, payments, payouts
   const [[finSum]] = await stagingConn.query(`
-    SELECT 
+    SELECT
       (SELECT COUNT(*) FROM invoices) as total_invoices,
       (SELECT SUM(total) FROM invoices) as total_invoiced,
       (SELECT COUNT(*) FROM payments WHERE status = 'PAID') as paid_count,
       (SELECT SUM(amount) FROM payments WHERE status = 'PAID') as total_paid,
       (SELECT COUNT(*) FROM owner_payouts) as total_payouts
   `);
-  console.log('✓ Finance Ledger Rollup in Staging:', finSum);
+  console.log(' Finance Ledger Rollup in Staging:', finSum);
 
   // Admin marketplace & governance
   const [adminPropStats] = await stagingConn.query(`
     SELECT status, COUNT(*) as count FROM properties GROUP BY status
   `);
-  console.log('✓ Admin Property Status Distribution in Staging:', adminPropStats);
+  console.log(' Admin Property Status Distribution in Staging:', adminPropStats);
 
   // Step 8: Media Reconciliation
   console.log('\n--- STEP 8: MEDIA RECONCILIATION AUDIT ---');

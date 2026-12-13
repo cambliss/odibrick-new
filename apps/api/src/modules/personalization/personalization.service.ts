@@ -40,9 +40,7 @@ export class PersonalizationService {
     private readonly automation: AutomationService,
   ) {}
 
-  // =========================================================================
-  // 1. USER PROPERTY PREFERENCES
-  // =========================================================================
+  // User property preferences
 
   async getPreferences(userId: number): Promise<UserPropertyPreferences | null> {
     const row = await this.db.one<any>(
@@ -169,9 +167,7 @@ export class PersonalizationService {
     return updated!;
   }
 
-  // =========================================================================
-  // 2. SAVED PROPERTIES
-  // =========================================================================
+  // Saved properties
 
   async getSavedProperties(userId: number, page = 1, perPage = 20): Promise<Paginated<any>> {
     const { offset, perPage: limit, page: currentPage } = pageParams(page, perPage);
@@ -302,9 +298,7 @@ export class PersonalizationService {
     return { unsaved: true, propertyId };
   }
 
-  // =========================================================================
-  // 3. SAVED SEARCHES & SEARCH ALERTS
-  // =========================================================================
+  // Saved searches & search alerts
 
   async getSavedSearches(userId: number): Promise<SavedSearch[]> {
     const rows = await this.db.query(
@@ -500,9 +494,7 @@ export class PersonalizationService {
     return { deleted: true, id };
   }
 
-  // =========================================================================
-  // 4. PROPERTY INTERACTIONS & RECENTLY VIEWED
-  // =========================================================================
+  // Property interactions & recently viewed
 
   async trackInteraction(
     userId: number | null,
@@ -581,9 +573,7 @@ export class PersonalizationService {
     }));
   }
 
-  // =========================================================================
-  // 5. DETERMINISTIC PROPERTY MATCHING ENGINE
-  // =========================================================================
+  // Deterministic property matching engine
 
   calculatePropertyMatch(property: any, criteria: any): MatchResult {
     let locationScore = 0;
@@ -753,9 +743,7 @@ export class PersonalizationService {
     };
   }
 
-  // =========================================================================
-  // 6. RECOMMENDATION ENGINE (DETERMINISTIC & EXPLAINABLE)
-  // =========================================================================
+  // Recommendation engine (deterministic & explainable)
 
   async getRecommendations(
     userId: number,
@@ -924,9 +912,7 @@ export class PersonalizationService {
     return recommendations.slice(0, limit);
   }
 
-  // =========================================================================
-  // 7. SEARCH ALERTS NOTIFICATION ORCHESTRATION
-  // =========================================================================
+  // Search alerts notification orchestration
 
   async evaluateNewListingAgainstSavedSearches(propertyId: number): Promise<{ alertsDispatched: number }> {
     const prop = await this.db.one<any>(
@@ -992,9 +978,7 @@ export class PersonalizationService {
     return { alertsDispatched: count };
   }
 
-  // =========================================================================
-  // 8. CUSTOMER DASHBOARD OVERVIEW AGGREGATOR
-  // =========================================================================
+  // Customer dashboard overview aggregator
 
   async getCustomerOverview(userId: number): Promise<CustomerDashboardOverview> {
     const preferences = await this.getPreferences(userId);
@@ -1026,9 +1010,7 @@ export class PersonalizationService {
     };
   }
 
-  // =========================================================================
-  // 9. PROVIDER / OWNER DASHBOARD & ACTION CENTRE
-  // =========================================================================
+  // Provider / owner dashboard & action centre
 
   async getProviderActionCentre(providerUserId: number): Promise<ProviderActionCentreOverview> {
     // 1. Get properties managed/owned by this user
@@ -1290,9 +1272,7 @@ export class PersonalizationService {
     };
   }
 
-  // =========================================================================
-  // 10. SEARCH ANALYTICS (MANAGEMENT)
-  // =========================================================================
+  // Search analytics (management)
 
   async getSearchAnalytics(): Promise<any> {
     const totalSearchesRow = await this.db.one<any>(

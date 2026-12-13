@@ -64,9 +64,8 @@ export class CommercialOperationsService {
     return `ODB-COM-${year}-${String(nextSeq).padStart(6, '0')}`;
   }
 
-  // =========================================================================
-  // 1. COMMERCIAL OVERVIEW & METRICS
-  // =========================================================================
+  // Commercial overview & metrics
+
   async getCommercialOverview(user: AuthUser, periodStart?: string, periodEnd?: string) {
     if (!this.isManagement(user)) {
       throw new ForbiddenException('Only Odibrick Management can access the Commercial Overview.');
@@ -168,9 +167,8 @@ export class CommercialOperationsService {
     };
   }
 
-  // =========================================================================
-  // 2. COMMERCIAL RULES MANAGEMENT
-  // =========================================================================
+  // Commercial rules management
+
   async getRules(user: AuthUser, category?: string, isActive?: boolean) {
     if (!this.isManagement(user)) {
       throw new ForbiddenException('Only Management can access Commercial Rules.');
@@ -408,9 +406,8 @@ export class CommercialOperationsService {
     return { id, isActive: false };
   }
 
-  // =========================================================================
-  // 3. CALCULATION PREVIEW SIMULATOR (READ-ONLY)
-  // =========================================================================
+  // Calculation preview simulator (read-only)
+
   previewCalculation(dto: PreviewCommercialCalculationDto) {
     const base = Number(dto.baseAmount || 0);
     let fee = 0;
@@ -455,9 +452,8 @@ export class CommercialOperationsService {
     };
   }
 
-  // =========================================================================
-  // 4. RULE MATCHING & DETERMINISTIC ENGINE
-  // =========================================================================
+  // Rule matching & deterministic engine
+
   async matchRule(
     category: CommercialCategory | string,
     appliesTo: string = 'STANDARD',
@@ -480,9 +476,8 @@ export class CommercialOperationsService {
     return rules[0] || null;
   }
 
-  // =========================================================================
-  // 5. COMMERCIAL OBLIGATION CREATION (IDEMPOTENT)
-  // =========================================================================
+  // Commercial obligation creation (idempotent)
+
   async createCommercialObligation(
     user: AuthUser,
     params: {
@@ -606,9 +601,8 @@ export class CommercialOperationsService {
     return this.getObligationById(user, obligationId);
   }
 
-  // =========================================================================
-  // 6. QUERY COMMERCIAL OBLIGATIONS (PAGINATED & FILTERABLE)
-  // =========================================================================
+  // Query commercial obligations (paginated & filterable)
+
   async getObligations(user: AuthUser, query: QueryCommercialObligationsDto) {
     const isMgmt = this.isManagement(user);
     const whereClauses: string[] = ['1=1'];
@@ -859,9 +853,8 @@ export class CommercialOperationsService {
     };
   }
 
-  // =========================================================================
   // 7. MANAGEMENT LIFECYCLE: APPROVE, WAIVE, ADJUST, CANCEL
-  // =========================================================================
+
   async approveObligation(user: AuthUser, id: number, dto: ApproveCommercialObligationDto) {
     if (!this.isSuperOrAdmin(user)) {
       throw new ForbiddenException('Only Odibrick Management can approve Commercial Obligations.');
@@ -1089,9 +1082,8 @@ export class CommercialOperationsService {
     return this.getObligationById(user, id);
   }
 
-  // =========================================================================
-  // 8. PAYMENT SYNC HOOK (CALLED WHEN PAYMENT BECOMES PAID)
-  // =========================================================================
+  // Payment sync hook (called when payment becomes paid)
+
   async syncPaymentStatus(paymentId: number, newStatus: string, invoiceId?: number) {
     const obligation = await this.db.one<any>(
       'SELECT id, status FROM commercial_obligations WHERE payment_id = ?',
@@ -1115,9 +1107,8 @@ export class CommercialOperationsService {
     }
   }
 
-  // =========================================================================
-  // 9. REVENUE ANALYTICAL REPORTING
-  // =========================================================================
+  // Revenue analytical reporting
+
   async getRevenueReporting(user: AuthUser, query: QueryCommercialRevenueDto) {
     if (!this.isManagement(user)) {
       throw new ForbiddenException('Only Odibrick Management can access Revenue Reporting.');

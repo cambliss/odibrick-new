@@ -1,11 +1,11 @@
-# ODIBRICK — LEGAL ADVOCATE NAME DISPLAY DEFECT REPORT
+# ODIBRICK - LEGAL ADVOCATE NAME DISPLAY DEFECT REPORT
 
-**Defect ID**: `ODIBRICK-DEFECT-002`  
-**Severity**: P2 (Data Integrity / Test Contamination Fix)  
-**Date**: 2026-10-06  
-**Status**: **CLOSED / VERIFIED FIXED**  
-**Component**: Legal Team Management & Queue  
-**Affected Demo Account**: `legal_team@demo.odibrick.test` (User ID: 3)  
+**Defect ID**: `ODIBRICK-DEFECT-002`
+**Severity**: P2 (Data Integrity / Test Contamination Fix)
+**Date**: 2026-10-06
+**Status**: **CLOSED / VERIFIED FIXED**
+**Component**: Legal Team Management & Queue
+**Affected Demo Account**: `legal_team@demo.odibrick.test` (User ID: 3)
 
 ---
 

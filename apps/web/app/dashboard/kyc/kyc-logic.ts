@@ -1,8 +1,8 @@
 /**
- * Client-side KYC form contract, validation, and payload builder.
- * Mirrors apps/api/src/modules/kyc/kyc.dto.ts, kyc-consent.ts, and kyc-state.ts
- * without introducing any extra requirements or storing sensitive identity data.
- */
+  * Client-side KYC form contract, validation, and payload builder.
+  * Mirrors apps/api/src/modules/kyc/kyc.dto.ts, kyc-consent.ts, and kyc-state.ts
+  * without introducing any extra requirements or storing sensitive identity data.
+  */
 
 export const KYC_CONSENT_VERSION = 'PLACEHOLDER-PENDING-LEGAL-REVIEW-v0';
 

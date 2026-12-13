@@ -24,7 +24,7 @@ g.toc([
     "What the platform will not do",
 ])
 
-# ------------------------------------------------------------ responsibility
+# responsibility
 g.h2("1. Your responsibility, and the system's")
 
 g.p("Odibrick's central promise to users is that a qualified person reads the "
@@ -48,9 +48,9 @@ g.note("The platform does not give legal advice and neither does any automated p
        "of it. There is no clause suggestion that auto-applies, no risk score, and "
        "no automated dispute outcome anywhere in the system. Where a drafting aid is "
        "used, the version records <code>drafted_with_ai</code> as a fact for the "
-       "audit trail — it is a disclosure, not an endorsement.", kind="warn")
+       "audit trail - it is a disclosure, not an endorsement.", kind="warn")
 
-# ------------------------------------------------------------------- rules
+# rules
 g.h2("2. The two rules enforced in code")
 
 g.h3("Rule one: an unapproved draft cannot be signed")
@@ -62,20 +62,19 @@ g.h3("Rule two: an approval belongs to one version")
 g.p("When you approve, you approve a specific version number. If the draft is "
     "changed afterwards, the approval is cleared automatically and the agreement "
     "returns to review. Equally, if you open a draft, someone redrafts it while you "
-    "are reading, and you then approve — the system refuses, because the version you "
+    "are reading, and you then approve - the system refuses, because the version you "
     "reviewed is no longer the current one.")
 
 g.note("These two rules together close the gap that matters: a document that was "
        "reviewed cannot be edited into something that was not, and then signed. "
        "You do not have to police this manually.", kind="tip")
 
-# ------------------------------------------------------------------- queue
+# queue
 g.pagebreak()
 g.h2("3. The case queue")
 
 s = Screen()
 s.appbar("Adv. Shalini Menon")
-
 
 def body(b):
     b.gap(10)
@@ -84,23 +83,22 @@ def body(b):
     b.gap(6)
     b.badges([("All open", "seal"), ("Intake", "neutral"), ("Document review", "neutral"),
               ("Consultation", "neutral"), ("Drafting", "neutral")])
-    b.card("ODB-LGL-2026-000118 · 2 BHK apartment in Gachibowli",
-           ["Gachibowli, Hyderabad · R. Reddy ⟷ Priya Sharma",
-            "New agreement · Rent ₹28,000 · Deposit ₹1,12,000 · Telangana",
-            "Opened 3 days ago · Assigned to nobody yet"],
-           tone="ochre", note="INTAKE · HIGH PRIORITY")
-    b.card("ODB-LGL-2026-000117 · 3 BHK villa in Kokapet",
-           ["Kokapet, Hyderabad · S. Iyer ⟷ A. Nair",
-            "New agreement · Rent ₹52,000 · Protected plan",
-            "Opened 5 days ago · Assigned to Adv. Shalini Menon"],
-           note="DRAFTING · AGREEMENT AWAITING APPROVAL")
-
+    b.card("ODB-LGL-2026-000118 | 2 BHK apartment in Gachibowli",
+           ["Gachibowli, Hyderabad | R. Reddy ⟷ Priya Sharma",
+            "New agreement | Rent ₹28,000 | Deposit ₹1,12,000 | Telangana",
+            "Opened 3 days ago | Assigned to nobody yet"],
+           tone="ochre", note="INTAKE | HIGH PRIORITY")
+    b.card("ODB-LGL-2026-000117 | 3 BHK villa in Kokapet",
+           ["Kokapet, Hyderabad | S. Iyer ⟷ A. Nair",
+            "New agreement | Rent ₹52,000 | Protected plan",
+            "Opened 5 days ago | Assigned to Adv. Shalini Menon"],
+           note="DRAFTING | AGREEMENT AWAITING APPROVAL")
 
 s.sidebar_page(NAV_LEGAL, "Legal queue", body)
 g.mock(s, "The legal case queue")
 
 g.h3("How the queue is ordered")
-g.p("Urgent first, then high, then normal, then low — and within each band, oldest "
+g.p("Urgent first, then high, then normal, then low - and within each band, oldest "
     "first. A case that has been sitting for a week rises above one opened this "
     "morning at the same priority.")
 
@@ -113,7 +111,7 @@ g.table(
      ["Approved", "A version has been approved and is out for signature."],
      ["Executed", "All parties have signed. Case closed."]])
 
-# ------------------------------------------------------------------- case
+# case
 g.h2("4. Opening a case")
 
 g.step(1, "Assign it to yourself",
@@ -140,8 +138,8 @@ s.gap(10)
 s.eyebrow("ODB-LGL-2026-000118")
 s.h1("Case detail", 15)
 s.datarows([("Property", "2 BHK apartment, Gachibowli"),
-            ("Owner", "R. Reddy — KYC verified 04 Jun"),
-            ("Tenant", "Priya Sharma — KYC verified 12 Jun"),
+            ("Owner", "R. Reddy - KYC verified 04 Jun"),
+            ("Tenant", "Priya Sharma - KYC verified 12 Jun"),
             ("Rent / deposit", "₹28,000 / ₹1,12,000"),
             ("Lock-in / notice", "6 months / 60 days"),
             ("Service plan", "Protected"),
@@ -151,11 +149,11 @@ s.buttons([("Schedule consultation", "primary"), ("Start draft", "secondary"),
 g.mock(s, "A case in document review")
 
 g.note("Internal notes are visible only to the legal team. Notes marked "
-       "<em>Parties</em> are visible to the owner and tenant. Choose deliberately — "
+       "<em>Parties</em> are visible to the owner and tenant. Choose deliberately - "
        "the distinction is enforced, but only you know which one a given note should "
        "be.")
 
-# ------------------------------------------------------------------ clauses
+# clauses
 g.pagebreak()
 g.h2("5. The clause library")
 
@@ -168,17 +166,17 @@ s.gap(10)
 s.h1("Clause library", 15)
 s.badges([("Mandatory", "seal"), ("Payment", "neutral"), ("Termination", "neutral"),
           ("Maintenance", "neutral"), ("Use", "neutral")])
-s.card("Rent and payment terms  ·  mandatory  ·  v2  ·  Telangana",
+s.card("Rent and payment terms  |  mandatory  |  v2  |  Telangana",
        ["The Licensee shall pay a monthly licence fee of INR {{rent_amount}} on or",
         "before the {{rent_due_day}} day of each calendar month..."], h=58)
-s.card("Security deposit and refund  ·  mandatory  ·  v2",
+s.card("Security deposit and refund  |  mandatory  |  v2",
        ["A refundable deposit of INR {{deposit_amount}} shall be returned within",
         "{{refund_days}} days of the Licensee vacating..."], h=58)
 g.mock(s, "The clause library")
 
 g.h3("Working with placeholders")
 g.p("Placeholders in double braces are substituted at draft time from the tenancy "
-    "record — rent, deposit, maintenance, lock-in, notice, rent due day. You can "
+    "record - rent, deposit, maintenance, lock-in, notice, rent due day. You can "
     "override any of them, and you can add variables of your own. A placeholder with "
     "no matching value is left visible in the output rather than silently rendering "
     "as blank, so an unfilled variable is obvious on review.")
@@ -186,10 +184,10 @@ g.p("Placeholders in double braces are substituted at draft time from the tenanc
 g.h3("Adding a custom clause")
 g.p("You can add clauses that are not in the library for a specific agreement; they "
     "are marked as custom on the version. If you find yourself writing the same "
-    "custom clause repeatedly, it belongs in the library — raise it so it can be "
+    "custom clause repeatedly, it belongs in the library - raise it so it can be "
     "reviewed and versioned properly.")
 
-# ----------------------------------------------------------------- drafting
+# drafting
 g.h2("6. Drafting an agreement")
 
 g.step(1, "Start the draft from the case",
@@ -212,14 +210,14 @@ g.step(4, "Disclose a drafting aid if you used one",
 
 g.note("Every redraft increments the version and clears any existing approval. The "
        "agreement returns to <strong>Legal review</strong>. This is not a bug to "
-       "work around — it is the mechanism that makes approval meaningful.")
+       "work around - it is the mechanism that makes approval meaningful.")
 
 g.h3("What you cannot redraft")
 g.p("An agreement that is already out for signature cannot be redrafted. Cancel it "
     "first. This prevents the situation where one party has signed a document and "
     "the other signs a different one.")
 
-# ------------------------------------------------------------ consultation
+# consultation
 g.pagebreak()
 g.h2("7. The consultation")
 
@@ -261,15 +259,15 @@ g.step(2, "Draft to match what was agreed",
 
 g.note("You are advising both parties at once, and you are not either party's "
        "personal counsel. Say so on the call. Where one side's interests would be "
-       "better served by independent advice — an unusual lock-in, a corporate "
-       "counterparty, a high-value deposit — tell them that plainly.", kind="warn")
+       "better served by independent advice - an unusual lock-in, a corporate "
+       "counterparty, a high-value deposit - tell them that plainly.", kind="warn")
 
-# ---------------------------------------------------------------- approval
+# approval
 g.h2("8. Approving a version")
 
 s = Screen()
 s.gap(10)
-s.eyebrow("ODB-AGR-2026-000001 · version 2")
+s.eyebrow("ODB-AGR-2026-000001 | version 2")
 s.h1("Leave and Licence Agreement", 15)
 s.badges([("Legal review", "ochre")])
 s.card("Change summary (version 2)",
@@ -297,7 +295,7 @@ g.p("Drafting and approval are separate permissions precisely so they can be hel
     "approving their own work is permitted by the system but is not what the "
     "permission split is for.")
 
-# --------------------------------------------------------------- execution
+# execution
 g.h2("9. Signature and execution")
 
 g.p("Parties sign in order. The agreement moves to <strong>Partially signed</strong> "
@@ -316,13 +314,13 @@ g.note("With no e-signature provider configured, a signature is recorded as a "
        "deployment requires more, that is a provider integration, not a UI "
        "change.", kind="warn")
 
-# ---------------------------------------------------------------- disputes
+# disputes
 g.pagebreak()
 g.h2("10. Disputes")
 
 g.p("The legal team holds the dispute management permission. A dispute arrives with "
     "a category, a claimed amount if any, and whatever evidence the parties have "
-    "attached — condition reports, payment records, maintenance tickets, documents.")
+    "attached - condition reports, payment records, maintenance tickets, documents.")
 
 g.h3("How to work one")
 g.ol([
@@ -338,12 +336,12 @@ g.ol([
 g.note("<strong>You facilitate; you do not adjudicate.</strong> Odibrick has no "
        "authority to compel either party, and nothing in the system makes an "
        "automated determination. The move-out comparison carries an explicit note "
-       "that it is a record and not a determination of liability — do not undercut "
+       "that it is a record and not a determination of liability - do not undercut "
        "that by presenting a resolution as a ruling. Either party's remedies through "
        "the rent authority or the courts are unaffected, and where a matter clearly "
        "belongs there, say so.", kind="warn")
 
-# ------------------------------------------------------------------ limits
+# limits
 g.h2("11. What the platform will not do")
 
 g.table(
@@ -367,8 +365,8 @@ g.table(
 
 g.h2("Where to get help")
 g.p("Platform problems go through a support ticket. Questions of legal substance are "
-    "for your own professional judgement and your firm's supervision — the platform "
+    "for your own professional judgement and your firm's supervision - the platform "
     "supports your process, it does not supervise it.")
 
-g.build("/home/claude/guides/out/Odibrick-Legal-Team-Guide.pdf")
+g.build("./out/Odibrick-Legal-Team-Guide.pdf")
 print("legal guide built")

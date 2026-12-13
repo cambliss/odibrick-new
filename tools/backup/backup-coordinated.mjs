@@ -1,20 +1,20 @@
 #!/usr/bin/env node
 /**
- * Odibrick Coordinated Encrypted Database + Object Storage Backup (Phase 9D.5 / 9D.6 Hardened)
- *
- * - Single-instance lockfile with stale-PID lock recovery prevents concurrent backup races
- *   without permanently wedging after an abrupt host crash.
- * - Pre-flight disk-space check prevents partial fills.
- * - Streams a single MySQL 8.4 transactional snapshot (`--single-transaction --complete-insert
- *   --skip-extended-insert`) directly into AES-256-GCM (zero plaintext SQL on disk).
- * - Derives schema_migrations AND referenced/excluded object inventories directly from that
- *   EXACT same transactional SQL dump stream (zero two-connection snapshot skew!).
- * - Explicitly accounts for deliberately excluded INFECTED, DELETED, and ORPHANED objects
- *   inside the HMAC-SHA256 authenticated manifest.
- * - Uses MYSQL_PWD env (never exposes DB password in CLI args or logs).
- * - Enforces restricted file permissions (0600 / owner-only ACL) on archives and manifests.
- * - Marks backup INCOMPLETE and fails closed on any missing or SHA-256-mismatched object.
- */
+  * Odibrick Coordinated Encrypted Database + Object Storage Backup
+  *
+  * Single-instance lockfile with stale-PID lock recovery prevents concurrent backup races
+  * without permanently wedging after an abrupt host crash.
+  * Pre-flight disk-space check prevents partial fills.
+  * Streams a single MySQL 8.4 transactional snapshot (`--single-transaction --complete-insert
+  * skip-extended-insert`) directly into AES-256-GCM (zero plaintext SQL on disk).
+  * Derives schema_migrations AND referenced/excluded object inventories directly from that
+  * EXACT same transactional SQL dump stream (zero two-connection snapshot skew!).
+  * Explicitly accounts for excluded INFECTED, DELETED, and ORPHANED objects
+  * inside the HMAC-SHA256 authenticated manifest.
+  * Uses MYSQL_PWD env (never exposes DB password in CLI args or logs).
+  * Enforces restricted file permissions (0600 / owner-only ACL) on archives and manifests.
+  * Marks backup INCOMPLETE and fails closed on any missing or SHA-256-mismatched object.
+  */
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
@@ -91,8 +91,8 @@ function assertMinimumDiskSpace(targetDir, minFreeMb) {
 }
 
 /**
- * Parses a single-row MySQL `VALUES (...)` tuple from `--complete-insert --skip-extended-insert`.
- */
+  * Parses a single-row MySQL `VALUES (...)` tuple from `--complete-insert --skip-extended-insert`.
+  */
 function parseSqlValuesTuple(tupleStr) {
   const values = [];
   let i = 0;
@@ -141,9 +141,9 @@ function parseSqlValuesTuple(tupleStr) {
 }
 
 /**
- * Extracts rows for target tables directly from the streaming mysqldump output so the
- * object inventory and migration checksums come from the EXACT same transactional snapshot.
- */
+  * Extracts rows for target tables directly from the streaming mysqldump output so the
+  * object inventory and migration checksums come from the EXACT same transactional snapshot.
+  */
 function createDumpInventoryExtractor() {
   const TARGET_TABLES = new Set([
     'schema_migrations',
@@ -189,9 +189,7 @@ function createDumpInventoryExtractor() {
   };
 }
 
-/**
- * Runs a coordinated encrypted DB + object backup.
- */
+// Runs a coordinated encrypted DB + object backup.
 export async function runCoordinatedBackup(opts) {
   const {
     environment,
@@ -221,7 +219,7 @@ export async function runCoordinatedBackup(opts) {
     fs.mkdirSync(path.join(setDir, 'objects'), { recursive: true, mode: 0o700 });
 
     // 1. Stream MySQL 8.4 transactional snapshot directly into AES-256-GCM (zero plaintext SQL on disk!)
-    //    Simultaneously extract schema_migrations and referenced/excluded object inventory from that EXACT dump stream.
+    // Simultaneously extract schema_migrations and referenced/excluded object inventory from that EXACT dump stream.
     const dbEncPath = path.join(setDir, 'db.sql.enc');
     const host = dbConfig.host || '127.0.0.1';
     const isRemote = host !== '127.0.0.1' && host !== 'localhost';

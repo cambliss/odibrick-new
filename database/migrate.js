@@ -1,14 +1,14 @@
 #!/usr/bin/env node
 /**
- * Odibrick migration runner.
- *
- * Applies every .sql file in database/migrations in filename order, records
- * each one in schema_migrations, and skips anything already applied. Safe to
- * re-run; it is the dedicated CLI tool for deliberate schema changes.
- *
- *   node database/migrate.js            apply pending migrations
- *   node database/migrate.js --status   inspect applied and pending migrations (read-only)
- */
+  * Odibrick migration runner.
+  *
+  * Applies every .sql file in database/migrations in filename order, records
+  * each one in schema_migrations, and skips anything already applied. Safe to
+  * re-run; it is the dedicated CLI tool for deliberate schema changes.
+  *
+  * node database/migrate.js apply pending migrations
+  * node database/migrate.js --status inspect applied and pending migrations (read-only)
+  */
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');

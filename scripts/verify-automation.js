@@ -1,21 +1,21 @@
 #!/usr/bin/env node
 /**
- * ODIBRICK PHASE 14 VERIFICATION SUITE
- * CENTRALIZED EVENT, NOTIFICATION & WORKFLOW AUTOMATION ENGINE
- *
- * Comprehensive assertions validating:
- * 1. Event Model & Registry (public IDs ODB-EVT-*, correlation IDs, actor context, payload persistence)
- * 2. Deterministic Rule Matching & Condition Engine (numeric, boolean, nested context comparison, priority ordering)
- * 3. Governed Action Engine (SEND_NOTIFICATION, CREATE_SYSTEM_MESSAGE, CREATE_AUDIT_EVENT, ESCALATE_TO_MANAGEMENT, CREATE_COMPLIANCE_EXCEPTION, MARK_SLA_BREACHED)
- * 4. Recipient Resolution (ACTOR, PAYER, PAYEE, OWNER, TENANT, CUSTOMER, ASSIGNEE, MANAGEMENT)
- * 5. Idempotency & Duplicate Suppression (deterministic idempotency keys, duplicate event protection, scheduler rerun safety)
- * 6. Execution Tracking & Failure Recovery (workflow_executions lifecycle, error logging, retry counters, max retries threshold)
- * 7. Management Rule Governance (enable/disable toggles, execution inspection, failure acknowledgment, manual retries)
- * 8. User Notification Preferences (category & channel filtering, critical/action alert preservation)
- * 9. Scheduled Automation Processor (payment overdue, document expiry, stale leads, visit reminders, SLA breach monitoring)
- * 10. Financial, Legal & Compliance Safety Boundaries (zero unauthorized ledger mutations, zero contract executions, zero auto-KYC approvals)
- * 11. Complete RBAC, Audit Logging & Non-Regression Invariants across all previous 13 phases
- */
+  * ODIBRICK VERIFICATION SUITE
+  * CENTRALIZED EVENT, NOTIFICATION & WORKFLOW AUTOMATION ENGINE
+  *
+  * Comprehensive assertions validating:
+  * 1. Event Model & Registry (public IDs ODB-EVT-*, correlation IDs, actor context, payload persistence)
+  * 2. Deterministic Rule Matching & Condition Engine (numeric, boolean, nested context comparison, priority ordering)
+  * 3. Governed Action Engine (SEND_NOTIFICATION, CREATE_SYSTEM_MESSAGE, CREATE_AUDIT_EVENT, ESCALATE_TO_MANAGEMENT, CREATE_COMPLIANCE_EXCEPTION, MARK_SLA_BREACHED)
+  * 4. Recipient Resolution (ACTOR, PAYER, PAYEE, OWNER, TENANT, CUSTOMER, ASSIGNEE, MANAGEMENT)
+  * 5. Idempotency & Duplicate Suppression (deterministic idempotency keys, duplicate event protection, scheduler rerun safety)
+  * 6. Execution Tracking & Failure Recovery (workflow_executions lifecycle, error logging, retry counters, max retries threshold)
+  * 7. Management Rule Governance (enable/disable toggles, execution inspection, failure acknowledgment, manual retries)
+  * 8. User Notification Preferences (category & channel filtering, critical/action alert preservation)
+  * 9. Scheduled Automation Processor (payment overdue, document expiry, stale leads, visit reminders, SLA breach monitoring)
+  * 10. Financial, Legal & Compliance Safety Boundaries (zero unauthorized ledger mutations, zero contract executions, zero auto-KYC approvals)
+  * 11. RBAC, Audit Logging & Core Module Regression Checks
+  */
 
 const assert = require('assert');
 const path = require('path');
@@ -31,7 +31,7 @@ function it(name, fn) {
   try {
     fn();
     passed++;
-    console.log(`  ✓ [TEST ${total.toString().padStart(3, '0')}] ${name}`);
+    console.log(`   [TEST ${total.toString().padStart(3, '0')}] ${name}`);
   } catch (err) {
     console.error(`  ✗ [FAIL ${total.toString().padStart(3, '0')}] ${name}`);
     console.error(`    -> ${err.message}`);
@@ -44,7 +44,7 @@ async function itAsync(name, fn) {
   try {
     await fn();
     passed++;
-    console.log(`  ✓ [TEST ${total.toString().padStart(3, '0')}] ${name}`);
+    console.log(`   [TEST ${total.toString().padStart(3, '0')}] ${name}`);
   } catch (err) {
     console.error(`  ✗ [FAIL ${total.toString().padStart(3, '0')}] ${name}`);
     console.error(`    -> ${err.message}`);
@@ -79,7 +79,7 @@ function loadEnv() {
 
 async function main() {
   console.log('\n===============================================================');
-  console.log('  ODIBRICK PHASE 14 AUTOMATION & WORKFLOW VERIFICATION SUITE');
+  console.log('ODIBRICK AUTOMATION & WORKFLOW VERIFICATION SUITE');
   console.log('===============================================================\n');
 
   const { NestFactory } = require('@nestjs/core');
@@ -133,11 +133,10 @@ async function main() {
   await db.query(`DELETE FROM workflow_events WHERE entity_id IN (9991, 9992, 9993, 8881, 8882)`);
   await db.query(`DELETE FROM user_notification_preferences WHERE user_id IN (?, ?)`, [customerUser.id, ownerUser.id]);
 
-
   try {
-    // -------------------------------------------------------------
+
     // SECTION 1: DATABASE SCHEMA & MIGRATION INTEGRITY (016)
-    // -------------------------------------------------------------
+
     console.log('--- SECTION 1: DATABASE SCHEMA & MIGRATION INTEGRITY ---');
 
     await itAsync('Table `workflow_events` exists with all required columns and indexes', async () => {
@@ -188,7 +187,7 @@ async function main() {
       });
     });
 
-    await itAsync('Phase 14 automation RBAC permissions are properly registered', async () => {
+    await itAsync('automation RBAC permissions are properly registered', async () => {
       const rows = await db.query(
         `SELECT code FROM permissions WHERE code IN ('automation.read', 'automation.manage', 'automation.trigger', 'automation.override')`
       );
@@ -208,9 +207,8 @@ async function main() {
       assert(ruleCodes.includes('RULE-VISIT-REMINDER-01'), 'Missing RULE-VISIT-REMINDER-01');
     });
 
-    // -------------------------------------------------------------
     // SECTION 2: EVENT DISPATCHER & EMISSION (Service Integration)
-    // -------------------------------------------------------------
+
     console.log('\n--- SECTION 2: EVENT DISPATCHER & EMISSION ---');
 
     let emittedEvent1;
@@ -272,9 +270,8 @@ async function main() {
       assert.strictEqual(res.rulesMatched, 1, 'Only standard overdue rule should match, escalation rule requires >= 7 days');
     });
 
-    // -------------------------------------------------------------
     // SECTION 3: IDEMPOTENCY & DUPLICATE SUPPRESSION
-    // -------------------------------------------------------------
+
     console.log('\n--- SECTION 3: IDEMPOTENCY & DUPLICATE SUPPRESSION ---');
 
     await itAsync('Service: Emitting same event with identical idempotency key suppresses duplicate action execution', async () => {
@@ -307,9 +304,8 @@ async function main() {
       assert.strictEqual(afterExecutions.length, 1, 'Execution count must remain 1');
     });
 
-    // -------------------------------------------------------------
     // SECTION 4: RULE GOVERNANCE & MANAGEMENT TOGGLES
-    // -------------------------------------------------------------
+
     console.log('\n--- SECTION 4: RULE GOVERNANCE & MANAGEMENT TOGGLES ---');
 
     let staleLeadRuleId;
@@ -355,9 +351,8 @@ async function main() {
       assert(res.rulesMatched >= 1, 'Re-enabled rule must now match');
     });
 
-    // -------------------------------------------------------------
     // SECTION 5: FAILURE HANDLING, RETRIES & RECOVERY
-    // -------------------------------------------------------------
+
     console.log('\n--- SECTION 5: FAILURE HANDLING, RETRIES & RECOVERY ---');
 
     let testFailedExecId;
@@ -428,9 +423,8 @@ async function main() {
       assert(dbExec.last_error.includes('Manually verified with client'));
     });
 
-    // -------------------------------------------------------------
     // SECTION 6: USER NOTIFICATION PREFERENCES
-    // -------------------------------------------------------------
+
     console.log('\n--- SECTION 6: USER NOTIFICATION PREFERENCES ---');
 
     await itAsync('Service: User updates notification preference to disable MARKETPLACE channel', async () => {
@@ -508,9 +502,8 @@ async function main() {
       assert(notif, 'Critical alert must be dispatched regardless of preference setting');
     });
 
-    // -------------------------------------------------------------
     // SECTION 7: SCHEDULED AUTOMATION PROCESSOR
-    // -------------------------------------------------------------
+
     console.log('\n--- SECTION 7: SCHEDULED AUTOMATION PROCESSOR ---');
 
     await itAsync('Service: runScheduledAutomation executes all scheduled rules safely and returns summary', async () => {
@@ -522,9 +515,8 @@ async function main() {
       assert(res.summary.staleLeads !== undefined);
     });
 
-    // -------------------------------------------------------------
     // SECTION 8: ANALYTICS & PAGINATED QUERIES
-    // -------------------------------------------------------------
+
     console.log('\n--- SECTION 8: ANALYTICS & PAGINATED QUERIES ---');
 
     await itAsync('Service: getAnalytics returns real-time KPI metrics', async () => {
@@ -548,9 +540,8 @@ async function main() {
       assert(res.meta ? res.meta.total >= items.length : res.total >= items.length);
     });
 
-    // -------------------------------------------------------------
     // SECTION 9: SAFETY BOUNDARIES & AUDIT TRAIL
-    // -------------------------------------------------------------
+
     console.log('\n--- SECTION 9: SAFETY BOUNDARIES & AUDIT TRAIL ---');
 
     await itAsync('Financial Safety: Automation does not modify payment amounts or mark PAID', async () => {
@@ -581,9 +572,8 @@ async function main() {
       assert(logs.length >= 1, 'Expected automation audit entries');
     });
 
-    // -------------------------------------------------------------
     // SECTION 10: DETERMINISTIC CONDITION ENGINE EDGE CASES
-    // -------------------------------------------------------------
+
     console.log('\n--- SECTION 10: DETERMINISTIC CONDITION ENGINE EDGE CASES ---');
 
     await itAsync('Condition Engine: Numeric comparison (gte, lte, eq) behaves deterministically', () => {
@@ -649,9 +639,8 @@ async function main() {
       assert.strictEqual(evalSafe({ score: { gte: 50 } }, {}), true);
     });
 
-    // -------------------------------------------------------------
     // SECTION 11: RECIPIENT RESOLUTION ENGINE
-    // -------------------------------------------------------------
+
     console.log('\n--- SECTION 11: RECIPIENT RESOLUTION ENGINE ---');
 
     await itAsync('Recipient Resolution: ACTOR resolves correctly from event context', () => {
@@ -707,9 +696,8 @@ async function main() {
       assert(adminIds.includes(adminUser.id), 'Admin user ID must be in resolved management IDs');
     });
 
-    // -------------------------------------------------------------
     // SECTION 12: CONTEXT URL ROUTING & ACTION HANDLERS
-    // -------------------------------------------------------------
+
     console.log('\n--- SECTION 12: CONTEXT URL ROUTING & ACTION HANDLERS ---');
 
     await itAsync('Context Routing: Customer navigation URLs resolve to appropriate dashboards', () => {
@@ -754,9 +742,8 @@ async function main() {
       assert.strictEqual(resolveAdminUrl('conversation', 50), '/dashboard/admin/messages');
     });
 
-    // -------------------------------------------------------------
     // SECTION 13: CONTROLLER LAYER & API ENDPOINTS
-    // -------------------------------------------------------------
+
     console.log('\n--- SECTION 13: CONTROLLER LAYER & API ENDPOINTS ---');
 
     const {
@@ -802,9 +789,8 @@ async function main() {
       assert(Array.isArray(prefs));
     });
 
-    // -------------------------------------------------------------
     // SECTION 14: RBAC & PERMISSION ISOLATION
-    // -------------------------------------------------------------
+
     console.log('\n--- SECTION 14: RBAC & PERMISSION ISOLATION ---');
 
     await itAsync('RBAC: Non-admin users without automation.read cannot access admin endpoints', () => {
@@ -882,7 +868,7 @@ async function main() {
     await db.query(`DELETE FROM notifications WHERE title = 'Test Fail' OR title = 'Test Ack'`);
 
     console.log('\n===============================================================');
-    console.log(`  PHASE 14 VERIFICATION SUCCESS: ${passed}/${total} ASSERTIONS PASSED!`);
+    console.log(`VERIFICATION SUCCESS: ${passed}/${total} ASSERTIONS PASSED!`);
     console.log('===============================================================\n');
 
     await app.close();

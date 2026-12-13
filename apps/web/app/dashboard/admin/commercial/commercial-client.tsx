@@ -285,7 +285,7 @@ export function CommercialClient() {
           <div className="flex items-center gap-2">
             <h1 className="text-2xl font-serif font-bold text-ink">Commercial & Revenue Operations</h1>
             <span className="rounded-full bg-seal-soft px-2.5 py-0.5 text-xs font-semibold text-seal-deep">
-              Phase 8 Layer
+              Commercial Layer
             </span>
           </div>
           <p className="text-sm text-muted">

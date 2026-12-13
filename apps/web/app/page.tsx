@@ -26,7 +26,7 @@ export const revalidate = 300;
 
 type SearchResponse = { data: PropertyCardData[]; meta: { total: number } };
 
-/** The specimen record shown in the hero — the product's whole claim in one card. */
+/** The specimen record shown in the hero - the product's whole claim in one card. */
 const SPECIMEN = [
   { title: 'Listing verified', detail: 'Ownership document and owner identity checked', occurred_at: '2026-06-02T10:12:00Z' },
   { title: 'Legal consultation', detail: 'Deposit, lock-in and notice agreed on a recorded call', occurred_at: '2026-06-06T05:30:00Z' },
@@ -63,7 +63,7 @@ export default async function HomePage() {
     <>
       <SiteHeader variant="landing" />
 
-      {/* ---------------------------------------------------------------- hero */}
+      {/* hero */}
       <section className="brickgrid relative overflow-hidden bg-brand-green pt-10 font-brand-sans text-white md:pt-16">
         <div className="relative z-[2] mx-auto grid w-[calc(100%-36px)] max-w-[1240px] items-end gap-12 md:w-[calc(100%-64px)] lg:grid-cols-[1.08fr_0.92fr] lg:gap-14">
           <div className="min-w-0 pb-16 lg:pb-[72px]">
@@ -120,26 +120,26 @@ export default async function HomePage() {
         <Skyline variant="hero" className="absolute inset-x-0 bottom-0 z-[1]" />
       </section>
 
-      {/* ---------------------------------------------------------- quick paths */}
+      {/* quick paths */}
       <QuickPaths
         listHref={listHref}
         professionalHref="/for-agents"
       />
 
-      {/* ------------------------------------------------------------- explore */}
+      {/* explore */}
       <ExploreSection
         initialRentData={featured}
         initialRentTotal={total}
         initialFailed={fetchFailed}
       />
 
-      {/* ------------------------------------------------------------ services */}
+      {/* services */}
       <ServicesSection />
 
-      {/* -------------------------------------------------------- how it works */}
+      {/* how it works */}
       <HowItWorksSection ownerListHref={listHref} />
 
-      {/* ----------------------------------------------------------------- cta */}
+      {/* cta */}
       <CtaBand listHref={listHref} />
 
       <SiteFooter variant="landing" />

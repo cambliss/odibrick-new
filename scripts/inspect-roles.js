@@ -14,9 +14,9 @@ async function main() {
   console.table(cols);
 
   const [roles] = await conn.query(`
-    SELECT r.id, r.name, COUNT(rp.permission_id) as perms 
-    FROM roles r 
-    LEFT JOIN role_permissions rp ON r.id = rp.role_id 
+    SELECT r.id, r.name, COUNT(rp.permission_id) as perms
+    FROM roles r
+    LEFT JOIN role_permissions rp ON r.id = rp.role_id
     GROUP BY r.id, r.name
     ORDER BY r.id
   `);

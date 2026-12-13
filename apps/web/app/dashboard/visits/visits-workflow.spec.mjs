@@ -36,7 +36,7 @@ test('VisitsPage passes authenticated user roles to VisitsClient', () => {
 test('VisitsClient uses api() client, removes /marketplace/my-visits, and enforces role-specific routing and actions', () => {
   const src = fs.readFileSync(visitsClientPath, 'utf8');
 
-  // Uses shared api() client, never raw fetch('/api/...') or nonexistent /marketplace/my-visits
+  // Uses shared api client, never raw fetch('/api/...') or nonexistent /marketplace/my-visits
   assert.match(src, /import \{ api, ApiError \} from '@\/lib\/api';/);
   assert.doesNotMatch(src, /fetch\(['"]\/api\//);
   assert.doesNotMatch(src, /\/marketplace\/my-visits/);

@@ -23,7 +23,7 @@ function makeContext(req: Record<string, any>, resHeaders: Record<string, any>) 
   } as any;
 }
 
-describe('AppThrottlerGuard & Throttle/TRUST_PROXY Configuration (Phase 8G.3A.1)', () => {
+describe('AppThrottlerGuard & Throttle/TRUST_PROXY Configuration', () => {
   describe('resolveTrustProxy & resolvePositiveIntEnv', () => {
     it('rejects TRUST_PROXY=true in production and invalid hop counts', () => {
       expect(() => resolveTrustProxy('true', 'production')).toThrow(/unsafe in production/i);

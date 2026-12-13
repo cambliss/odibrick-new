@@ -1378,7 +1378,7 @@ export function PropertyEditForm({
                   <span className="text-seal font-semibold">✓ 4-photo requirement met</span>
                 ) : (
                   <span className="text-ochre font-semibold">
-                    ⚠ Add {4 - images.length} more photo{4 - images.length > 1 ? 's' : ''} to meet publication threshold
+                    Add {4 - images.length} more photo{4 - images.length > 1 ? 's' : ''} to meet publication threshold
                   </span>
                 )}
               </div>

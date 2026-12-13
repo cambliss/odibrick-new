@@ -235,7 +235,7 @@ export function AdminAutomationClient() {
         <div>
           <div className="flex items-center gap-2">
             <span className="font-mono text-xs uppercase tracking-wider text-seal-deep font-semibold bg-seal-soft px-2.5 py-0.5 rounded-full border border-seal/20">
-              Phase 14 Engine
+              Workflow Engine
             </span>
             <span className="text-xs text-muted">Orchestration & Governance</span>
           </div>
@@ -365,7 +365,7 @@ export function AdminAutomationClient() {
               <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
                 <div>
                   <h3 className="font-display text-base font-bold text-rose-900 flex items-center gap-2">
-                    <span>⚠️</span> {failures.length} Workflow Action Failure(s) Requiring Attention
+                     {failures.length} Workflow Action Failure(s) Requiring Attention
                   </h3>
                   <p className="text-xs text-rose-700 mt-1">
                     Failed automated actions have exceeded initial retries. Review error payloads or execute a manual retry below.

@@ -1,11 +1,11 @@
 /**
- * Provider-independent verification contract.
- *
- * A provider adapter translates its own vocabulary into CheckOutcome using
- * THAT provider's documentation. Unknown or unrecognised provider statuses must
- * map to INCONCLUSIVE - never PASS. Adapters must not put personal data
- * (names, document numbers, OCR text, MRZ) into `checks` or `failureCode`.
- */
+  * Provider-independent verification contract.
+  *
+  * A provider adapter translates its own vocabulary into CheckOutcome using
+  * THAT provider's documentation. Unknown or unrecognised provider statuses must
+  * map to INCONCLUSIVE - never PASS. Adapters must not put personal data
+  * (names, document numbers, OCR text, MRZ) into `checks` or `failureCode`.
+  */
 export type CheckOutcome = 'PASS' | 'FAIL' | 'INCONCLUSIVE' | 'NOT_PERFORMED' | 'ERROR';
 
 export type CheckName =
@@ -53,9 +53,9 @@ export interface ProviderResult {
 export interface KycVerificationProvider {
   readonly key: string;
   /**
-   * True only for a real, approved provider whose PASS results may be relied on.
-   * The decision engine in Phase 3A ignores this flag: automatic approval does not exist yet.
-   */
+    * True only for a real, approved provider whose PASS results may be relied on.
+    * The decision engine in ignores this flag: automatic approval does not exist yet.
+    */
   readonly authoritative: boolean;
   capabilities(): ProviderCapabilities;
   start(request: VerificationRequest): Promise<ProviderResult>;

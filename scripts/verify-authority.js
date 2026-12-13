@@ -45,7 +45,7 @@ async function run() {
     if (!overview || !Array.isArray(overview.pendingKyc) || !Array.isArray(overview.unassignedLegalCases)) {
       throw new Error('Operational overview structure is invalid.');
     }
-    console.log(`✓ Governance overview loaded: ${overview.pendingKyc.length} pending KYC, ${overview.unassignedLegalCases.length} unassigned legal cases, ${overview.openDisputes.length} open disputes.`);
+    console.log(` Governance overview loaded: ${overview.pendingKyc.length} pending KYC, ${overview.unassignedLegalCases.length} unassigned legal cases, ${overview.openDisputes.length} open disputes.`);
 
     console.log('\n2. Testing Application Administrative Governance...');
     // Clean up any stale test application
@@ -66,7 +66,7 @@ async function run() {
       });
       throw new Error('Tenant was able to execute adminDecideApplication!');
     } catch (e) {
-      console.log(`✓ Expected error for unauthorized application decide: ${e.message}`);
+      console.log(` Expected error for unauthorized application decide: ${e.message}`);
     }
 
     // Positive Test: Super Admin cancels application
@@ -74,11 +74,11 @@ async function run() {
       action: 'CANCEL',
       reason: 'Application flagged for audit verification review by management.',
     });
-    console.log(`✓ Management decided application: status = ${adminAppResult.status}, reason = "${adminAppResult.reason}"`);
+    console.log(` Management decided application: status = ${adminAppResult.status}, reason = "${adminAppResult.reason}"`);
 
     const appRecord = await db.one('SELECT status, decision_note FROM applications WHERE id = ?', [testAppId]);
     if (appRecord.status !== 'WITHDRAWN') throw new Error('Application status was not updated to WITHDRAWN.');
-    console.log(`✓ Verified application status in DB: ${appRecord.status}, decision_note: "${appRecord.decision_note}"`);
+    console.log(` Verified application status in DB: ${appRecord.status}, decision_note: "${appRecord.decision_note}"`);
 
     console.log('\n3. Testing Tenancy Administrative Governance & Override Safety...');
     // Setup dedicated test tenancy for governance tests
@@ -101,7 +101,7 @@ async function run() {
       });
       throw new Error('Owner was able to execute adminOverrideTenancy!');
     } catch (e) {
-      console.log(`✓ Expected error for unauthorized tenancy override: ${e.message}`);
+      console.log(` Expected error for unauthorized tenancy override: ${e.message}`);
     }
 
     // Negative Test: Tenant cannot execute admin override
@@ -112,7 +112,7 @@ async function run() {
       });
       throw new Error('Tenant was able to execute adminOverrideTenancy!');
     } catch (e) {
-      console.log(`✓ Expected error for tenant tenancy override: ${e.message}`);
+      console.log(` Expected error for tenant tenancy override: ${e.message}`);
     }
 
     // Positive Test 1: Management places tenancy on administrative hold
@@ -121,7 +121,7 @@ async function run() {
       reason: 'Administrative inquiry into property ownership compliance.',
       notes: 'Internal ticket REF-9901',
     });
-    console.log(`✓ Tenancy placed on administrative hold by management: ${JSON.stringify(holdResult)}`);
+    console.log(` Tenancy placed on administrative hold by management: ${JSON.stringify(holdResult)}`);
 
     // Verify timeline record
     const holdTimeline = await db.one(
@@ -129,25 +129,25 @@ async function run() {
       [testTenancyId],
     );
     if (!holdTimeline) throw new Error('Timeline event for tenancy hold was not created.');
-    console.log(`✓ Verified timeline event: ${holdTimeline.title}`);
+    console.log(` Verified timeline event: ${holdTimeline.title}`);
 
     // Positive Test 2: Management resumes tenancy
     const resumeResult = await rentalService.adminOverrideTenancy(superAdminAuth, testTenancyId, {
       action: 'RESUME',
       reason: 'Compliance documentation verified and approved.',
     });
-    console.log(`✓ Tenancy resumed by management: ${JSON.stringify(resumeResult)}`);
+    console.log(` Tenancy resumed by management: ${JSON.stringify(resumeResult)}`);
 
     // Positive Test 3: Management executes emergency cancellation
     const cancelResult = await rentalService.adminOverrideTenancy(superAdminAuth, testTenancyId, {
       action: 'CANCEL',
       reason: 'Court order / severe contract violation enforcement.',
     });
-    console.log(`✓ Tenancy cancelled by management override: ${JSON.stringify(cancelResult)}`);
+    console.log(` Tenancy cancelled by management override: ${JSON.stringify(cancelResult)}`);
 
     const cancelledTenancy = await db.one('SELECT stage, closed_at FROM tenancies WHERE id = ?', [testTenancyId]);
     if (cancelledTenancy.stage !== 'CANCELLED') throw new Error('Tenancy stage was not set to CANCELLED.');
-    console.log(`✓ Verified tenancy DB record: stage = ${cancelledTenancy.stage}, closed_at = ${cancelledTenancy.closed_at}`);
+    console.log(` Verified tenancy DB record: stage = ${cancelledTenancy.stage}, closed_at = ${cancelledTenancy.closed_at}`);
 
     // Negative Test: Cannot put a cancelled/closed tenancy on hold
     try {
@@ -157,7 +157,7 @@ async function run() {
       });
       throw new Error('Allowed holding a cancelled tenancy!');
     } catch (e) {
-      console.log(`✓ Expected error for invalid lifecycle transition: ${e.message}`);
+      console.log(` Expected error for invalid lifecycle transition: ${e.message}`);
     }
 
     console.log('\n4. Verifying Audit Log Records for Management Actions...');
@@ -167,20 +167,20 @@ async function run() {
         ORDER BY id ASC`,
       [testAppId, testTenancyId],
     );
-    console.log(`✓ Captured ${auditLogs.length} management audit trail entries:`);
+    console.log(` Captured ${auditLogs.length} management audit trail entries:`);
     auditLogs.forEach((log) => console.log(`   - [${log.action}] on ${log.object_type} #${log.object_id}`));
 
     // Clean up test records
     await db.execute('DELETE FROM applications WHERE id = ?', [testAppId]);
     await db.execute('DELETE FROM property_timeline WHERE tenancy_id = ?', [testTenancyId]);
     await db.execute('DELETE FROM tenancies WHERE id = ?', [testTenancyId]);
-    console.log('✓ Cleaned up test records safely.');
+    console.log(' Cleaned up test records safely.');
 
     console.log('\n=============================================================');
-    console.log('🎉 ALL MANAGEMENT AUTHORITY & GOVERNANCE TESTS PASSED! 🎉');
+    console.log(' ALL MANAGEMENT AUTHORITY & GOVERNANCE TESTS PASSED! ');
     console.log('=============================================================');
   } catch (err) {
-    console.error('❌ Authority verification failed:', err);
+    console.error(' Authority verification failed:', err);
     process.exit(1);
   } finally {
     await app.close();

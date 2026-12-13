@@ -1,10 +1,8 @@
 #!/usr/bin/env node
 /**
- * ============================================================================
- * ODIBRICK PHASE 17 VERIFICATION SUITE
- * PLATFORM SECURITY, TRUST, FRAUD & RISK MANAGEMENT ENGINE
- * ============================================================================
- */
+  * ODIBRICK VERIFICATION SUITE
+  * PLATFORM SECURITY, TRUST, FRAUD & RISK MANAGEMENT ENGINE
+  */
 
 const mysql = require('mysql2/promise');
 
@@ -24,7 +22,7 @@ function assert(condition, message) {
   totalTests++;
   if (condition) {
     passedTests++;
-    console.log(`  ✓ [TEST ${String(totalTests).padStart(3, '0')}] ${message}`);
+    console.log(`   [TEST ${String(totalTests).padStart(3, '0')}] ${message}`);
   } else {
     console.error(`  ✗ [FAIL ${String(totalTests).padStart(3, '0')}] ${message}`);
     throw new Error(`Assertion failed: ${message}`);
@@ -33,15 +31,15 @@ function assert(condition, message) {
 
 async function run() {
   console.log('======================================================================');
-  console.log('  ODIBRICK PHASE 17 SECURITY, TRUST & RISK ENGINE VERIFICATION SUITE');
+  console.log('ODIBRICK SECURITY, TRUST & RISK ENGINE VERIFICATION SUITE');
   console.log('======================================================================\n');
 
   const conn = await mysql.createConnection(DB_CONFIG);
 
   try {
-    // ------------------------------------------------------------------ SECTION 1: SCHEMA & RBAC
+    // SECTION 1: SCHEMA & RBAC
     console.log('--- SECTION 1: DATABASE SCHEMA & RBAC PERMISSIONS ---');
-    
+
     // Check tables exist
     const [tables] = await conn.query(
       `SELECT TABLE_NAME FROM information_schema.TABLES WHERE TABLE_SCHEMA = ? AND TABLE_NAME IN ('security_events', 'risk_signals', 'risk_cases', 'risk_case_events')`,
@@ -63,7 +61,7 @@ async function run() {
     );
     assert(Number(rolePerms[0].cnt) >= 6, 'Risk permissions assigned to SUPER_ADMIN and ADMIN roles');
 
-    // ------------------------------------------------------------------ SECTION 2: SECURITY EVENT LOGGING
+    // SECTION 2: SECURITY EVENT LOGGING
     console.log('\n--- SECTION 2: SECURITY EVENT TELEMETRY ---');
 
     const testEventPubId = `SEV-TEST-${Date.now()}`;
@@ -80,7 +78,7 @@ async function run() {
     assert(eventRow[0].severity === 'HIGH', 'Severity stored accurately');
     assert(eventRow[0].actor_ip === '192.168.1.50', 'Actor IP captured accurately in telemetry');
 
-    // ------------------------------------------------------------------ SECTION 3: DETERMINISTIC RISK SIGNAL ENGINE
+    // SECTION 3: DETERMINISTIC RISK SIGNAL ENGINE
     console.log('\n--- SECTION 3: DETERMINISTIC RISK SIGNAL ENGINE ---');
 
     const testSignalPubId = `SIG-TEST-${Date.now()}`;
@@ -99,7 +97,7 @@ async function run() {
     assert(signalRow[0].threshold_value === '3 attempts threshold', 'Configured threshold recorded');
     assert(signalRow[0].status === 'ACTIVE', 'Initial signal status is ACTIVE');
 
-    // ------------------------------------------------------------------ SECTION 4: RISK CASE MODEL & IDEMPOTENCY
+    // SECTION 4: RISK CASE MODEL & IDEMPOTENCY
     console.log('\n--- SECTION 4: RISK CASE MODEL & IDEMPOTENCY ---');
 
     const [seqRow] = await conn.query('SELECT IFNULL(MAX(id), 0) + 1 as nextId FROM risk_cases');
@@ -138,7 +136,7 @@ async function run() {
     }
     assert(duplicateCaught, 'Unique constraint on idempotency_key prevents duplicate risk cases');
 
-    // ------------------------------------------------------------------ SECTION 5: TIMELINE & AUDIT TRAIL
+    // SECTION 5: TIMELINE & AUDIT TRAIL
     console.log('\n--- SECTION 5: RISK CASE TIMELINE & AUDIT TRAIL ---');
 
     await conn.execute(
@@ -151,7 +149,7 @@ async function run() {
     assert(timelineRows.length >= 1, 'Timeline event recorded for case creation');
     assert(timelineRows[0].event_type === 'CASE_CREATED', 'Timeline event type is CASE_CREATED');
 
-    // ------------------------------------------------------------------ SECTION 6: MANAGEMENT CASE ACTIONS & STATUS TRANSITIONS
+    // SECTION 6: MANAGEMENT CASE ACTIONS & STATUS TRANSITIONS
     console.log('\n--- SECTION 6: MANAGEMENT WORKFLOWS & STATUS TRANSITIONS ---');
 
     // 1. Assign staff
@@ -223,8 +221,8 @@ async function run() {
     assert(reopenCase[0].status === 'UNDER_REVIEW', 'Case reopened to UNDER_REVIEW');
     assert(reopenCase[0].resolved_at === null, 'resolved_at cleared upon reopen');
 
-    // ------------------------------------------------------------------ SECTION 7: PHASE 15 OPERATIONS TOWER INTEGRATION
-    console.log('\n--- SECTION 7: PHASE 15 OPERATIONS CONTROL TOWER INTEGRATION ---');
+    // SECTION 7: OPERATIONS TOWER INTEGRATION
+    console.log('\n--- SECTION 7: OPERATIONS CONTROL TOWER INTEGRATION ---');
 
     // Check linking operational task for risk domain
     const testTaskPubId = `TSK-RSK-${Date.now()}`;
@@ -240,11 +238,11 @@ async function run() {
       `SELECT * FROM operational_tasks WHERE source_domain = 'RISK' AND source_entity_id = ?`,
       [String(createdCaseId)]
     );
-    assert(opTaskRows.length >= 1, 'Operational task linked to risk case in Phase 15 Operations Tower');
+    assert(opTaskRows.length >= 1, 'Operational task linked to risk case in Operations Tower');
     assert(opTaskRows[0].priority === 'CRITICAL', 'Operational task priority set to CRITICAL for critical risk');
     assert(opTaskRows[0].assigned_team === 'SECURITY', 'Assigned team routed to SECURITY');
 
-    // ------------------------------------------------------------------ SECTION 8: SUSPICIOUS ACTIVITY AGGREGATIONS
+    // SECTION 8: SUSPICIOUS ACTIVITY AGGREGATIONS
     console.log('\n--- SECTION 8: SUSPICIOUS ACTIVITY QUERIES ---');
 
     // Suspicious payments
@@ -265,7 +263,7 @@ async function run() {
     );
     assert(Number(susListings[0].cnt) >= 0, 'Suspicious listings query aggregates suspended/duplicate listings');
 
-    // ------------------------------------------------------------------ SECTION 9: PRIVACY & SAFETY INVARIANTS
+    // SECTION 9: PRIVACY & SAFETY INVARIANTS
     console.log('\n--- SECTION 9: PRIVACY & NON-MUTATION SAFETY INVARIANTS ---');
 
     // Password safety
@@ -284,7 +282,7 @@ async function run() {
     await conn.execute(`DELETE FROM security_events WHERE public_id = ?`, [testEventPubId]);
 
     console.log('\n======================================================================');
-    console.log(`  PHASE 17 VERIFICATION SUCCESS: ${passedTests}/${totalTests} ASSERTIONS PASSED (100%)`);
+    console.log(`VERIFICATION SUCCESS: ${passedTests}/${totalTests} ASSERTIONS PASSED (100%)`);
     console.log('======================================================================\n');
   } catch (err) {
     console.error('\nVerification failed with error:', err);

@@ -17,7 +17,7 @@ export type EmailProviderDeliveryState =
   | 'SKIPPED_DISABLED';
 
 export interface EmailSendResult {
-  /** 'SENT' strictly means provider ACCEPTED the message for dispatch (not mailbox delivery). */
+  /** 'SENT' means provider ACCEPTED the message for dispatch (not mailbox delivery). */
   status: 'SENT' | 'FAILED';
   /** Granular provider acceptance/failure state. */
   providerStatus?: EmailProviderDeliveryState;

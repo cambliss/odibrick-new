@@ -168,7 +168,7 @@ export default function InvoiceDetailPage({ params }: { params: Promise<{ id: st
       {invoice.status === 'VOID' && (
         <div className="rounded-card border border-rose-300 bg-rose-50/80 p-4 text-xs text-rose-900 shadow-subtle">
           <div className="flex items-center gap-2 font-semibold">
-            <span className="text-base">⚠</span> INVOICE CANCELLED / VOIDED
+            <span className="text-base"></span> INVOICE CANCELLED / VOIDED
           </div>
           <p className="mt-1">
             <strong>Cancelled on:</strong> {shortDate(invoice.cancelled_at)}

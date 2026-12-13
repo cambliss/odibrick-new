@@ -13,7 +13,7 @@ async function main() {
   console.log('Total Properties in DB:', props[0].total);
 
   const [counts] = await conn.query(`
-    SELECT 
+    SELECT
       p.status,
       COUNT(p.id) as property_count,
       SUM(CASE WHEN img_count = 0 THEN 1 ELSE 0 END) as zero_photos,

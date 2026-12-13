@@ -63,7 +63,7 @@ function recordTest({
     errorDetails,
   };
   results.push(entry);
-  const mark = status === 'PASS' ? '✓' : status === 'FAIL' ? '✗' : status === 'PARTIAL' ? '!' : '-';
+  const mark = status === 'PASS' ? '' : status === 'FAIL' ? '✗' : status === 'PARTIAL' ? '!' : '-';
   console.log(`[${mark}] ${id} | ${role.padEnd(16)} | ${module.padEnd(16)} | ${feature.padEnd(34)} -> ${status} (${httpStatus || 'N/A'})`);
   if (status === 'FAIL' || status === 'PARTIAL') {
     console.error(`    FAILURE: ${actual}`);
@@ -134,9 +134,8 @@ async function main() {
 
   const tokens = {};
 
-  // =========================================================================
   // SECTION 1: AUTHENTICATION MATRIX (12 ROLES + NEGATIVE TESTS)
-  // =========================================================================
+
   console.log('\n--- SECTION 1: AUTHENTICATION MATRIX ---');
   for (const [roleName, email] of Object.entries(ROLES_TEST_ACCOUNTS)) {
     const loginRes = await login(email);
@@ -229,9 +228,8 @@ async function main() {
     });
   }
 
-  // =========================================================================
   // SECTION 2: PUBLIC & MARKETPLACE DISCOVERY
-  // =========================================================================
+
   console.log('\n--- SECTION 2: PUBLIC & MARKETPLACE DISCOVERY ---');
 
   // Health check
@@ -317,9 +315,8 @@ async function main() {
     status: propDetailRes.ok ? 'PASS' : 'FAIL',
   });
 
-  // =========================================================================
   // SECTION 3: CUSTOMER / TENANT JOURNEY & PERSONALIZATION
-  // =========================================================================
+
   console.log('\n--- SECTION 3: CUSTOMER & PERSONALIZATION JOURNEY ---');
   const tenantToken = tokens.TENANT;
 
@@ -730,9 +727,8 @@ async function main() {
     status: notifRes.ok ? 'PASS' : 'FAIL',
   });
 
-  // =========================================================================
   // SECTION 4: OWNER & PROVIDER JOURNEY
-  // =========================================================================
+
   console.log('\n--- SECTION 4: OWNER & PROVIDER JOURNEY ---');
   const ownerToken = tokens.OWNER;
 
@@ -746,8 +742,8 @@ async function main() {
     page: '/dashboard/provider',
     action: 'Load aggregate landlord queue (enquiries, visits, applications)',
     expected: 'HTTP 200 with summary counts and action items',
-    actual: provActionRes.ok 
-      ? `Listings: ${provActionRes.data?.summary?.totalListings || 0}, PendingEnq: ${provActionRes.data?.summary?.pendingEnquiries || 0}` 
+    actual: provActionRes.ok
+      ? `Listings: ${provActionRes.data?.summary?.totalListings || 0}, PendingEnq: ${provActionRes.data?.summary?.pendingEnquiries || 0}`
       : `HTTP ${provActionRes.status} (Internal Server Error: Unknown column 'u.name' in field list)`,
     api: 'GET /api/provider/action-centre',
     httpStatus: provActionRes.status,
@@ -844,9 +840,8 @@ async function main() {
     status: recAppsRes.ok ? 'PASS' : 'FAIL',
   });
 
-  // =========================================================================
   // SECTION 5: LEGAL TEAM WORKFLOW & CONTRACTS
-  // =========================================================================
+
   console.log('\n--- SECTION 5: LEGAL TEAM WORKFLOW ---');
   const legalToken = tokens.LEGAL_TEAM;
 
@@ -898,9 +893,8 @@ async function main() {
     status: legalMeetingsRes.ok ? 'PASS' : 'FAIL',
   });
 
-  // =========================================================================
   // SECTION 6: KYC & COMPLIANCE VERIFICATION DESK
-  // =========================================================================
+
   console.log('\n--- SECTION 6: KYC & COMPLIANCE DESK ---');
   const kycToken = tokens.KYC_TEAM;
 
@@ -952,9 +946,8 @@ async function main() {
     status: compExceptionsRes.ok ? 'PASS' : 'FAIL',
   });
 
-  // =========================================================================
   // SECTION 7: MARKETING TEAM
-  // =========================================================================
+
   console.log('\n--- SECTION 7: MARKETING TEAM ---');
   const mktToken = tokens.MARKETING_TEAM;
 
@@ -988,9 +981,8 @@ async function main() {
     status: mktCampaignsRes.ok ? 'PASS' : 'FAIL',
   });
 
-  // =========================================================================
   // SECTION 8: SUPPORT TEAM
-  // =========================================================================
+
   console.log('\n--- SECTION 8: SUPPORT TEAM ---');
   const supToken = tokens.SUPPORT_TEAM;
 
@@ -1009,9 +1001,8 @@ async function main() {
     status: ticketsRes.ok ? 'PASS' : 'FAIL',
   });
 
-  // =========================================================================
   // SECTION 9: INSURANCE PARTNER
-  // =========================================================================
+
   console.log('\n--- SECTION 9: INSURANCE PARTNER ---');
   const insToken = tokens.INSURANCE_PARTNER;
 
@@ -1045,9 +1036,8 @@ async function main() {
     status: insPoliciesRes.ok ? 'PASS' : 'FAIL',
   });
 
-  // =========================================================================
   // SECTION 10: ADMIN & SUPER ADMIN MANAGEMENT CONTROL TOWER
-  // =========================================================================
+
   console.log('\n--- SECTION 10: ADMIN & MANAGEMENT CONTROL TOWER ---');
   const adminToken = tokens.ADMIN;
 
@@ -1303,9 +1293,8 @@ async function main() {
     status: webhooksRes.ok ? 'PASS' : 'FAIL',
   });
 
-  // =========================================================================
   // SECTION 11: NEGATIVE / UNAUTHORIZED ACCESS TESTS (RBAC MATRIX)
-  // =========================================================================
+
   console.log('\n--- SECTION 11: NEGATIVE RBAC & AUTHORIZATION CHECKS ---');
 
   // Tenant trying to access admin KPIs
@@ -1411,9 +1400,8 @@ async function main() {
     severity: negPublicNotif.status === 401 ? 'INFO' : 'P0',
   });
 
-  // =========================================================================
   // SECTION 12: FORM VALIDATION & DEFENSIVE INPUT HANDLING
-  // =========================================================================
+
   console.log('\n--- SECTION 12: FORM VALIDATION CHECKS ---');
 
   // Negative rent amount rejection
@@ -1468,9 +1456,8 @@ async function main() {
     status: badAppVal.status === 400 ? 'PASS' : 'FAIL',
   });
 
-  // =========================================================================
   // SECTION 13: WEB FRONTEND SSR & CLIENT ROUTE MATRIX (52 ROUTES)
-  // =========================================================================
+
   console.log('\n--- SECTION 13: WEB FRONTEND ROUTE MATRIX ---');
   const inventory = JSON.parse(fs.readFileSync(path.join(__dirname, 'feature-inventory.json'), 'utf8'));
 

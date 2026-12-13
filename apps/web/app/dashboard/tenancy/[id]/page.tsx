@@ -146,12 +146,12 @@ export default async function TenancyPage({ params }: { params: Promise<{ id: st
 
       <div className="grid gap-6 lg:grid-cols-[1fr_340px] lg:items-start">
         <div className="space-y-6">
-          {/* ---------------------------------------------------- financial position */}
+          {/* financial position */}
           {financials ? (
             <FinancialPositionCard financials={financials} />
           ) : null}
 
-          {/* -------------------------------------------------------- record */}
+          {/* record */}
           <Card>
             <CardHeader
               title="Tenancy record"
@@ -162,7 +162,7 @@ export default async function TenancyPage({ params }: { params: Promise<{ id: st
             </div>
           </Card>
 
-          {/* ---------------------------------------------------- inspections */}
+          {/* inspections */}
           <Card>
             <CardHeader
               title="Condition reports"
@@ -204,7 +204,7 @@ export default async function TenancyPage({ params }: { params: Promise<{ id: st
             </div>
           </Card>
 
-          {/* ---------------------------------------------------- maintenance */}
+          {/* maintenance */}
           <Card>
             <CardHeader
               title="Maintenance"
@@ -236,7 +236,7 @@ export default async function TenancyPage({ params }: { params: Promise<{ id: st
           </Card>
         </div>
 
-        {/* ------------------------------------------------------------ rail */}
+        {/* rail */}
         <aside className="space-y-4 lg:sticky lg:top-6">
           <Card className="p-5">
             <p className="eyebrow">Terms</p>
@@ -285,7 +285,6 @@ export default async function TenancyPage({ params }: { params: Promise<{ id: st
 
           {/* Central Governance & Management Authority Card */}
           <AdminOverrideCard tenancyId={tenancy.id} stage={tenancy.stage} />
-
 
           <Card className="p-5">
             <p className="eyebrow">Agreements</p>

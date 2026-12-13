@@ -4,7 +4,7 @@ import { ContactVerifiedGuard } from './contact-verified.guard';
 import { DatabaseService } from '../database/database.service';
 import { AuthUser } from './auth.types';
 
-describe('ContactVerifiedGuard — Protected Action Enforcement', () => {
+describe('ContactVerifiedGuard - Protected Action Enforcement', () => {
   let guard: ContactVerifiedGuard;
   let reflector: jest.Mocked<Partial<Reflector>>;
   let db: jest.Mocked<Partial<DatabaseService>>;

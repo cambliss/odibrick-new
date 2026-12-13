@@ -1,11 +1,11 @@
 #!/usr/bin/env node
 /**
- * Reproducible local Phase 8F.3C live MySQL + HTTP integration test suite:
- * - SEC-8F2-06: Concurrent archive vs update, archive vs image attach, archive vs complete-private
- * - SEC-8F2-08: Upload lifecycle (PENDING -> ATTACHED -> DETACHED, expired refusal, dry-run & apply cleanup)
- * - SEC-8F2-10: Missing private photograph returns 404 (no SVG fallback) and fails 4-photo completion
- * - SEC-8F2-11: EXPECTED_APP_ACCESS_MODE mismatch fails closed at API startup
- */
+  * Reproducible local live MySQL + HTTP integration test suite:
+  * Concurrent archive vs update, archive vs image attach, archive vs complete-private
+  * Upload lifecycle (PENDING -> ATTACHED -> DETACHED, expired refusal, dry-run & apply cleanup)
+  * Missing private photograph returns 404 (no SVG fallback) and fails 4-photo completion
+  * EXPECTED_APP_ACCESS_MODE mismatch fails closed at API startup
+  */
 import fs from 'fs';
 import path from 'path';
 import { spawn, spawnSync } from 'child_process';
@@ -99,7 +99,7 @@ async function main() {
   const pngBuf = fs.readFileSync(pngFile);
   const base = 'http://127.0.0.1:4101/api';
 
-  // 1. SEC-8F2-11: Verify mismatched EXPECTED_APP_ACCESS_MODE fails closed at API startup
+  // 1. Verify mismatched EXPECTED_APP_ACCESS_MODE fails closed at API startup
   const mismatchRun = spawnSync(process.execPath, ['apps/api/dist/main.js'], {
     cwd: repoRoot,
     env: {
@@ -113,7 +113,7 @@ async function main() {
     timeout: 15000,
   });
   assert(mismatchRun.status !== 0, 'API MUST fail closed when APP_ACCESS_MODE=FULL disagrees with EXPECTED_APP_ACCESS_MODE=PARTNER_ONBOARDING');
-  console.log('1. SEC-8F2-11 (API startup fails closed on EXPECTED_APP_ACCESS_MODE mismatch): PASS');
+  console.log('1. (API startup fails closed on EXPECTED_APP_ACCESS_MODE mismatch): PASS');
 
   const apiProc = spawn(process.execPath, ['apps/api/dist/main.js'], {
     cwd: repoRoot,
@@ -151,7 +151,7 @@ async function main() {
     assert(login.status === 200, `Login failed: ${login.status}`);
     const jar = login.cookies;
 
-    // 2. SEC-8F2-08 & SEC-8F2-10: Upload lifecycle (PENDING -> readable -> ATTACHED -> DETACHED -> blocked 403 -> cleanup dry-run vs apply)
+    // 2. & Upload lifecycle (PENDING -> readable -> ATTACHED -> DETACHED -> blocked 403 -> cleanup dry-run vs apply)
     const up = await uploadPhoto(base, jar, pngBuf, 'lifecycle.png');
     assert(up.status === 201, `Upload failed: ${up.status}`);
     createdKeys.push(up.json.storageKey);
@@ -227,9 +227,9 @@ async function main() {
     } finally {
       await pool.end();
     }
-    console.log('2. SEC-8F2-08 & SEC-8F2-10 (PENDING=200, DETACHED/EXPIRED=403, missing=404 no SVG, dry-run & apply cleanup): PASS');
+    console.log('2. & (PENDING=200, DETACHED/EXPIRED=403, missing=404 no SVG, dry-run & apply cleanup): PASS');
 
-    // 3. SEC-8F2-06: Concurrent archive vs update AND archive vs attachImage
+    // 3. Concurrent archive vs update AND archive vs attachImage
     const upRace = await uploadPhoto(base, jar, pngBuf, 'arch-race.png');
     createdKeys.push(upRace.json.storageKey);
 
@@ -246,9 +246,9 @@ async function main() {
     assert(afterArchUpd.status === 400 || afterArchUpd.status === 403, `Post-archive mutation MUST fail, got ${afterArchUpd.status}`);
     const [[finalProp]] = await conn.query('SELECT status FROM properties WHERE id = ?', [draft.json.id]);
     assert(finalProp.status === 'ARCHIVED', `Final status MUST be ARCHIVED, got ${finalProp.status}`);
-    console.log(`3. SEC-8F2-06 (concurrent archive=${archRes.status}/update=${updRes.status}/attach=${attRes.status}, post-archive=${afterArchUpd.status}, final=ARCHIVED): PASS`);
+    console.log(`3. (concurrent archive=${archRes.status}/update=${updRes.status}/attach=${attRes.status}, post-archive=${afterArchUpd.status}, final=ARCHIVED): PASS`);
 
-    console.log('\nALL LIVE PHASE 8F.3C LIFECYCLE, CONCURRENCY, STORAGE & MODE TESTS PASSED!');
+    console.log('\nALL LIVE LIFECYCLE, CONCURRENCY, STORAGE & MODE TESTS PASSED!');
   } finally {
     for (const pid of createdProps) {
       await conn.execute('DELETE FROM property_images WHERE property_id = ?', [pid]);

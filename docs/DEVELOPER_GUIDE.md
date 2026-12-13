@@ -9,7 +9,7 @@ this codebase before.
 **Contents**
 
 1. [Local development setup](#1-local-development-setup)
-2. [The first build — clearing compiler errors](#2-the-first-build--clearing-compiler-errors)
+2. [The first build - clearing compiler errors](#2-the-first-build--clearing-compiler-errors)
 3. [Finding your way around](#3-finding-your-way-around)
 4. [Modification recipes](#4-modification-recipes)
 5. [Testing your changes](#5-testing-your-changes)
@@ -49,7 +49,7 @@ sudo apt-get install -y nodejs mysql-server
 sudo systemctl start mysql
 ```
 
-On Windows, use WSL2 with Ubuntu. Do not try to run this natively on Windows — the
+On Windows, use WSL2 with Ubuntu. Do not try to run this natively on Windows - the
 deploy scripts and file paths assume a POSIX shell.
 
 ### 1.2 Get the code and install
@@ -87,7 +87,7 @@ FLUSH PRIVILEGES;
 EXIT;
 ```
 
-`ALL PRIVILEGES` is fine locally. On the server you will use a narrower grant — see
+`ALL PRIVILEGES` is fine locally. On the server you will use a narrower grant - see
 §7.3.
 
 ### 1.4 Configure
@@ -98,7 +98,7 @@ cp apps/web/.env.example apps/web/.env
 ```
 
 Edit `apps/api/.env`. For local work you can use throwaway secrets, but generate them
-rather than typing `secret123` — you will forget to change them later:
+rather than typing `secret123` - you will forget to change them later:
 
 ```bash
 # Run this four times and paste the results in
@@ -151,9 +151,9 @@ NEXT_PUBLIC_SITE_URL=http://localhost:3000
 ### 1.5 Schema and demo data
 
 ```bash
-npm run db:migrate     # applies the six migrations
-npm run db:status      # confirm all six say "applied"
-npm run db:seed        # load the demo dataset
+npm run db:migrate # applies the six migrations
+npm run db:status # confirm all six say "applied"
+npm run db:seed # load the demo dataset
 ```
 
 The seeder prints the login table when it finishes. Every account uses
@@ -165,10 +165,10 @@ Two terminals is clearer than the combined `npm run dev`:
 
 ```bash
 # Terminal 1
-npm run dev --workspace=@odibrick/api    # http://localhost:4000/api
+npm run dev --workspace=@odibrick/api # http://localhost:4000/api
 
 # Terminal 2
-npm run dev --workspace=@odibrick/web    # http://localhost:3000
+npm run dev --workspace=@odibrick/web # http://localhost:3000
 ```
 
 Check the API is alive before opening the browser:
@@ -182,7 +182,7 @@ If `database` says `down`, your `.env` credentials are wrong or MySQL is not run
 
 ---
 
-## 2. The first build — clearing compiler errors
+## 2. The first build - clearing compiler errors
 
 **Read this section before you do anything else.** This codebase was written without
 a compiler in the loop. Nothing has ever been built. Your first `npm run build` will
@@ -191,7 +191,7 @@ produce errors, and that is expected rather than a sign something is badly wrong
 ### 2.1 Get the full error list
 
 ```bash
-# API — type-check without emitting
+# API - type-check without emitting
 npx tsc --noEmit -p apps/api/tsconfig.json
 
 # Web
@@ -204,7 +204,7 @@ half of the others.
 ### 2.2 The categories you will hit, and how to fix them
 
 **Missing or wrong imports.** By far the most common. A service uses `randomToken`
-but the import line lists only `sha256`. The fix is mechanical — add the name to the
+but the import line lists only `sha256`. The fix is mechanical - add the name to the
 existing import. Your editor's "add missing import" action handles most of these in
 bulk.
 
@@ -214,7 +214,7 @@ bulk.
 ```ts
 // Before
 const row = await this.db.one<{ c: number }>('SELECT COUNT(*) AS c FROM users');
-const next = row.c + 1;                    // error
+const next = row.c + 1; // error
 
 // After
 const row = await this.db.one<{ c: number }>('SELECT COUNT(*) AS c FROM users');
@@ -270,7 +270,7 @@ Both workspaces compiling clean is the bar. Then run the tests:
 npm test
 ```
 
-The unit tests are the only executable specification of the security rules —
+The unit tests are the only executable specification of the security rules -
 address privacy, ownership checks, unapproved-draft signing, stale-version approval,
 staff self-registration, refresh-token replay. If one of those fails, do not
 "fix" it by changing the test. The test is describing a property the system is
@@ -281,16 +281,16 @@ supposed to have.
 Compiling is not working. Walk the full path once in the browser before you trust
 anything:
 
-1. Register a tenant → submit KYC → sign in as `kyc_team@demo.odibrick.test` → approve it
-2. Sign in as an owner → add a property through the ten-step wizard → submit it
-3. As `kyc_team` → approve the listing and record verifications
-4. As the tenant → find the listing in search → apply
-5. As the owner → accept the application (this creates the tenancy and the legal case)
-6. As `legal_team@demo.odibrick.test` → draft the agreement → approve it
-7. As owner and tenant → sign
-8. As `super_admin` → record the deposit payment with a bank reference
-9. As the tenant → file the Day-1 condition report
-10. As the owner → acknowledge it
+1. Register a tenant -> submit KYC -> sign in as `kyc_team@demo.odibrick.test` -> approve it
+2. Sign in as an owner -> add a property through the ten-step wizard -> submit it
+3. As `kyc_team` -> approve the listing and record verifications
+4. As the tenant -> find the listing in search -> apply
+5. As the owner -> accept the application (this creates the tenancy and the legal case)
+6. As `legal_team@demo.odibrick.test` -> draft the agreement -> approve it
+7. As owner and tenant -> sign
+8. As `super_admin` -> record the deposit payment with a bank reference
+9. As the tenant -> file the Day-1 condition report
+10. As the owner -> acknowledge it
 
 That sequence touches every module and every state transition in the system. If it
 completes, the platform works.
@@ -303,15 +303,15 @@ completes, the platform works.
 
 ```
 apps/api/src/
-├── main.ts                  bootstrap: helmet, cookies, CORS, validation pipe
-├── app.module.ts            module registration and global guard order
-├── config/configuration.ts  every env var, read once
+├── main.ts bootstrap: helmet, cookies, CORS, validation pipe
+├── app.module.ts module registration and global guard order
+├── config/configuration.ts every env var, read once
 ├── common/
-│   ├── auth/                guards and decorators
-│   ├── audit/               AuditService.record()
-│   ├── database/            the mysql2 pool and query helpers
-│   ├── http/                the exception filter
-│   └── util/                ULIDs, crypto, pagination
+│ ├── auth/ guards and decorators
+│ ├── audit/ AuditService.record()
+│ ├── database/ the mysql2 pool and query helpers
+│ ├── http/ the exception filter
+│ └── util/ ULIDs, crypto, pagination
 └── modules/<name>/
     ├── <name>.controller.ts HTTP surface only
     ├── <name>.dto.ts        validation
@@ -319,9 +319,9 @@ apps/api/src/
     └── <name>.module.ts     wiring
 
 apps/web/
-├── app/                     routes (App Router)
-├── components/              shared UI
-└── lib/api.ts               the only place that talks to the API
+├── app/ routes (App Router)
+├── components/ shared UI
+└── lib/api.ts the only place that talks to the API
 ```
 
 ### 3.2 The one rule worth internalising
@@ -341,13 +341,13 @@ it again.
 
 Take `POST /api/applications/:id/decision`. Follow it:
 
-1. `rental.controller.ts` — the route, `@CurrentUser()`, the DTO
-2. `rental.dto.ts` — `DecideApplicationDto` validates `decision` is one of three values
-3. `rental.service.ts` → `decide()` — loads the application, checks the caller lists
+1. `rental.controller.ts` - the route, `@CurrentUser()`, the DTO
+2. `rental.dto.ts` - `DecideApplicationDto` validates `decision` is one of three values
+3. `rental.service.ts` -> `decide()` - loads the application, checks the caller lists
    the property, and on `ACCEPT` opens a transaction that creates the tenancy, opens
    the legal case and pauses the listing
-4. `AuditService.record()` — writes who did what
-5. `NotificationsService.send()` — tells the tenant
+4. `AuditService.record()` - writes who did what
+5. `NotificationsService.send()` - tells the tenant
 
 Read a service top to bottom before changing it. The comments explain *why* a rule
 exists, which is the part you cannot recover from the code alone.
@@ -370,7 +370,7 @@ ALTER TABLE properties
 SQL
 
 npm run db:migrate
-npm run db:status     # 007 should now say applied
+npm run db:status # 007 should now say applied
 ```
 
 Then thread it through:
@@ -384,8 +384,8 @@ Then thread it through:
 | Web UI | same file | Render it in the details `<dl>` |
 | Wizard | `listing-wizard.tsx` | Add a checkbox on the amenities step |
 
-Migrations are forward-only by design. Write them additively — add a column, backfill,
-switch reads, drop the old column in a much later migration — so you never need a
+Migrations are forward-only by design. Write them additively - add a column, backfill,
+switch reads, drop the old column in a much later migration - so you never need a
 down-migration in production.
 
 ### 4.2 Add a new endpoint
@@ -419,7 +419,7 @@ async similar(propertyId: number, limit = 6) {
 }
 ```
 
-**Then the controller.** Route order matters in Nest — a literal segment must be
+**Then the controller.** Route order matters in Nest - a literal segment must be
 declared before a parameter that would also match it. `@Get('sitemap')` sits above
 `@Get(':identifier')` for exactly this reason.
 
@@ -487,7 +487,7 @@ export default async function ReportsPage() {
 ```
 
 Add `'use client'` only when you need `useState` or an event handler. Keep the client
-boundary as small as you can — a form is a client component; the page that contains
+boundary as small as you can - a form is a client component; the page that contains
 it usually is not.
 
 Then add it to `SECTIONS` in `app/dashboard/dashboard-nav.tsx`, with a `requires`
@@ -509,7 +509,7 @@ UPDATE commission_rules SET effective_to = '2026-12-31' WHERE code = 'STD_ANNUAL
 
 `PaymentsService.scheduleAnnualCommission()` picks the rule whose date range covers
 today and whose city matches (city-specific rules win over the null-city default).
-Existing tenancies keep the commission row generated when they started — changing a
+Existing tenancies keep the commission row generated when they started - changing a
 rule does not retroactively reprice anyone, which is the correct behaviour.
 
 ### 4.6 Wire up a real payment gateway
@@ -517,7 +517,7 @@ rule does not retroactively reprice anyone, which is the correct behaviour.
 1. Get a merchant account with a licensed aggregator.
 2. Implement `createOrder()` and `refund()` in
    `apps/api/src/modules/payments/providers/gateway.provider.ts`. The signature
-   verification in `verifyCallback()` is already real — do not weaken it.
+   verification in `verifyCallback()` is already real - do not weaken it.
 3. Set in `.env`:
    ```ini
    PAYMENT_PROVIDER=gateway
@@ -563,7 +563,7 @@ await this.notify.send(userId, 'RENEWAL_REMINDER', {
 ```
 
 In-app notifications are delivered for real. Email and SMS are recorded as `SKIPPED`
-until you write those adapters — the system will not claim it sent something it
+until you write those adapters - the system will not claim it sent something it
 did not.
 
 ---
@@ -571,9 +571,9 @@ did not.
 ## 5. Testing your changes
 
 ```bash
-npm test                                    # all API tests
-npm test -- properties.service.spec         # one file
-npm test -- --coverage                      # coverage report
+npm test # all API tests
+npm test -- properties.service.spec # one file
+npm test -- --coverage # coverage report
 ```
 
 Tests live beside the code as `*.spec.ts`. The pattern mocks `DatabaseService` so
@@ -591,7 +591,7 @@ const db = {
 ```
 
 **Write a test for anything that enforces a rule.** Not for getters, not for mapping
-functions — for the places where the answer to "can this person do this?" is decided.
+functions - for the places where the answer to "can this person do this?" is decided.
 Those are the tests that will still be earning their keep in two years.
 
 Before every commit:
@@ -615,7 +615,7 @@ build on the VPS means downtime while you debug it.
 npm run build
 ```
 
-This produces `apps/api/dist/` and `apps/web/.next/`. Both are gitignored — the
+This produces `apps/api/dist/` and `apps/web/.next/`. Both are gitignored - the
 server builds its own copies from source.
 
 ### 6.2 Pre-flight checklist
@@ -623,9 +623,9 @@ server builds its own copies from source.
 - [ ] `npm run build` succeeds on both workspaces
 - [ ] `npm test` passes
 - [ ] `npm run lint` is clean
-- [ ] `npm audit` reviewed — fix anything high or critical
+- [ ] `npm audit` reviewed - fix anything high or critical
 - [ ] New migrations tested against a *copy* of production data, not just an empty database
-- [ ] No secrets committed — `git log -p` your `.env` files if you are unsure
+- [ ] No secrets committed - `git log -p` your `.env` files if you are unsure
 - [ ] `docs/` updated for any API or schema change
 - [ ] Tagged: `git tag -a v1.0.1 -m "..." && git push --tags`
 
@@ -636,7 +636,7 @@ The tag matters. It is what you check out when you need to roll back at 2am.
 ## 7. Provisioning the VPS
 
 Target: Ubuntu 22.04 or 24.04. Minimum 2 vCPU / 4 GB RAM / 40 GB SSD. Below 4 GB the
-Next.js build will be killed by the OOM reaper — add swap if you are on a small box.
+Next.js build will be killed by the OOM reaper - add swap if you are on a small box.
 
 ### 7.1 First contact
 
@@ -650,7 +650,7 @@ usermod -aG sudo deploy
 rsync --archive --chown=deploy:deploy ~/.ssh /home/deploy/
 ```
 
-Harden SSH — `/etc/ssh/sshd_config`:
+Harden SSH - `/etc/ssh/sshd_config`:
 
 ```
 PermitRootLogin no
@@ -675,7 +675,7 @@ system account; creates `/var/www/odibrick`, `/var/log/odibrick` and the storage
 directory; enables UFW for SSH and HTTP/HTTPS; and runs
 `mysql_secure_installation`.
 
-If you prefer to do it by hand, the script is short and readable — every step is a
+If you prefer to do it by hand, the script is short and readable - every step is a
 plain `apt-get` or `mkdir`.
 
 ### 7.3 Database
@@ -698,13 +698,13 @@ application never needs them, so a compromised application account cannot use th
 Confirm MySQL is not listening publicly:
 
 ```bash
-sudo ss -tlnp | grep 3306      # should show 127.0.0.1:3306, never 0.0.0.0:3306
+sudo ss -tlnp | grep 3306 # should show 127.0.0.1:3306, never 0.0.0.0:3306
 ```
 
 If it shows `0.0.0.0`, set `bind-address = 127.0.0.1` in
 `/etc/mysql/mysql.conf.d/mysqld.cnf` and restart.
 
-Add a little tuning for a 4 GB box — `/etc/mysql/mysql.conf.d/odibrick.cnf`:
+Add a little tuning for a 4 GB box - `/etc/mysql/mysql.conf.d/odibrick.cnf`:
 
 ```ini
 [mysqld]
@@ -811,7 +811,7 @@ echo '/swapfile none swap sw 0 0' | sudo tee -a /etc/fstab
 
 ### 8.1 Supervise the processes
 
-**PM2** — simpler, better logs:
+**PM2** - simpler, better logs:
 
 ```bash
 sudo npm install -g pm2
@@ -825,11 +825,11 @@ Day to day:
 ```bash
 sudo -u odibrick pm2 status
 sudo -u odibrick pm2 logs odibrick-api --lines 100
-sudo -u odibrick pm2 reload odibrick-api      # zero-downtime
+sudo -u odibrick pm2 reload odibrick-api # zero-downtime
 sudo -u odibrick pm2 monit
 ```
 
-**systemd** — fewer moving parts, tighter sandboxing:
+**systemd** - fewer moving parts, tighter sandboxing:
 
 ```bash
 sudo cp deploy/odibrick-api.service deploy/odibrick-web.service /etc/systemd/system/
@@ -861,7 +861,7 @@ Both must answer before Nginx is worth configuring.
 ### 9.1 DNS first
 
 Point an `A` record for `yourdomain.com` and `www.yourdomain.com` at the server IP.
-Wait for it to resolve — Certbot validates over HTTP and will fail otherwise:
+Wait for it to resolve - Certbot validates over HTTP and will fail otherwise:
 
 ```bash
 dig +short yourdomain.com
@@ -879,7 +879,7 @@ sudo mkdir -p /var/www/certbot
 sudo nginx -t
 ```
 
-`nginx -t` will complain that the certificate files are missing — expected, since
+`nginx -t` will complain that the certificate files are missing - expected, since
 Certbot has not run yet. Comment out the two `ssl_certificate` lines and the `443`
 blocks temporarily, reload, then get the certificate:
 
@@ -901,7 +901,7 @@ when you are not thinking about it.
 
 ### 9.3 What the config gives you
 
-- HTTP → HTTPS redirect, and `www` → apex
+- HTTP -> HTTPS redirect, and `www` -> apex
 - TLS 1.2/1.3 only, with OCSP stapling
 - HSTS with preload, `X-Frame-Options: DENY`, `nosniff`, a `Permissions-Policy`, and a
   CSP with `frame-ancestors 'none'`
@@ -928,24 +928,24 @@ Ports 3000, 4000 and 3306 must **not** appear. They are loopback-only by design.
 ```bash
 # Certificate and headers
 curl -sI https://yourdomain.com | grep -i strict-transport
-curl -s  https://yourdomain.com/api/health
+curl -s https://yourdomain.com/api/health
 
 # The API is reachable through Nginx
 curl -s https://yourdomain.com/api/properties | head -c 200
 
 # Nothing is exposed that should not be
-curl -s --max-time 3 http://<server-ip>:4000/api/health   # must fail
-curl -s --max-time 3 http://<server-ip>:3000              # must fail
+curl -s --max-time 3 http://<server-ip>:4000/api/health # must fail
+curl -s --max-time 3 http://<server-ip>:3000 # must fail
 ```
 
-Then check your TLS grade at `ssllabs.com/ssltest` — the supplied config should score
+Then check your TLS grade at `ssllabs.com/ssltest` - the supplied config should score
 an A.
 
 Finally, walk the full tenancy flow in the browser (§2.4) against production, using
 the demo seed on a staging domain first if you can. Then:
 
 ```bash
-npm run db:seed:purge      # remove demo data before real users arrive
+npm run db:seed:purge # remove demo data before real users arrive
 ```
 
 ### Post-launch tasks
@@ -1012,7 +1012,7 @@ sudo -u odibrick pm2 logs odibrick-api --lines 50
 ```
 
 Usually a missing env var (the config module names it), a MySQL connection failure, or
-port 4000 already held by an old process — `sudo lsof -i :4000`.
+port 4000 already held by an old process - `sudo lsof -i :4000`.
 
 **502 from Nginx.** The upstream is down. Check the process first, then that it is
 listening on the port Nginx expects:
@@ -1050,11 +1050,11 @@ rsync `.next/` across.
 EXPLAIN SELECT ... FROM properties WHERE city = 'Hyderabad' AND status = 'ACTIVE';
 ```
 
-If `type` shows `ALL`, the composite index is not being hit — usually because a
+If `type` shows `ALL`, the composite index is not being hit - usually because a
 `WHERE` clause wraps a column in a function, which makes the index unusable.
 
 **High memory over time.** Check `pm2 monit`. `max_memory_restart` in the ecosystem
-file is a safety net, not a fix — if it is firing regularly, profile it.
+file is a safety net, not a fix - if it is firing regularly, profile it.
 
 ---
 

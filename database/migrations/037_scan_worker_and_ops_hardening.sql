@@ -1,13 +1,10 @@
--- =====================================================================
--- ODIBRICK · 037 · Private Outbound Scan Worker & Lease Hardening (9D.4)
--- =====================================================================
+-- Private Outbound Scan Worker & Lease Hardening (9D.4)
 -- Additive migration adding:
---   1. partner_scan_workers (unique revocable worker credentials,
---      heartbeat & loaded antivirus engine/signature telemetry)
---   2. partner_document_scan_jobs.lease_token_hash (job-specific
---      cryptographic lease binding for document download & result commit)
+-- 1. partner_scan_workers (unique revocable worker credentials,
+-- heartbeat & loaded antivirus engine/signature telemetry)
+-- 2. partner_document_scan_jobs.lease_token_hash (job-specific
+-- cryptographic lease binding for document download & result commit)
 -- Preserves migrations 001-036 untouched.
--- =====================================================================
 SET NAMES utf8mb4;
 
 CREATE TABLE IF NOT EXISTS partner_scan_workers (

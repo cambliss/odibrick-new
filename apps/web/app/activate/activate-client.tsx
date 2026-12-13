@@ -25,7 +25,7 @@ export function ActivateAccountClient() {
   const [submitting, setSubmitting] = useState(false);
   const [activated, setActivated] = useState(false);
 
-  // Extract token strictly from URL hash fragment (#token=...) so it never leaks in server logs or Referer headers.
+  // Extract token from URL hash fragment (#token=...) so it never leaks in server logs or Referer headers.
   // Opening /activate via GET NEVER consumes the token or activates the account.
   useEffect(() => {
     const hash = typeof window !== 'undefined' ? window.location.hash : '';

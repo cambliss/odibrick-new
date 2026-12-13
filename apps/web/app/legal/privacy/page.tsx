@@ -18,7 +18,7 @@ export default function PrivacyPolicyPage() {
       </div>
 
       <div className="rounded-lg border-2 border-amber-300 bg-amber-50 p-4 text-xs text-amber-900" role="alert">
-        <p className="font-semibold">⚠️ Legal Review Notice</p>
+        <p className="font-semibold">Legal Review Notice</p>
         <p className="mt-1">
           This document represents the operational draft privacy policy under the Digital Personal Data Protection (DPDP) Act, 2023.
           Mandatory consent frameworks, data fiduciary appointments, and data retention schedules remain subject to formal review

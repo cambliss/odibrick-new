@@ -9,12 +9,12 @@ export type SpineEvent = {
 };
 
 /**
- * The record spine — Odibrick's signature element.
- *
- * Every property and every tenancy has one. It is the visible form of the
- * product's claim: that the whole tenancy is on the record, in order, with
- * timestamps.
- */
+  * The record spine - Odibrick's signature element.
+  *
+  * Every property and every tenancy has one. It is the visible form of the
+  * product's claim: that the whole tenancy is on the record, in order, with
+  * timestamps.
+  */
 export function RecordSpine({ events, dense }: { events: SpineEvent[]; dense?: boolean }) {
   if (!events?.length) {
     return <p className="text-sm text-muted">Nothing recorded yet. Events appear here as they happen.</p>;

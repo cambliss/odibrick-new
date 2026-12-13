@@ -1,10 +1,10 @@
-# ODIBRICK — ADMIN/SUPER_ADMIN PROPERTY LISTING KYC GATE REVIEW & RESOLUTION
+# ODIBRICK - ADMIN/SUPER_ADMIN PROPERTY LISTING KYC GATE REVIEW & RESOLUTION
 
-**Document Version**: 1.0.0 (Authoritative Analysis & Resolution)  
-**Date**: 2026-10-06  
-**Component**: Property Listing Engine & KYC Gateway  
-**Target Roles**: `SUPER_ADMIN`, `ADMIN`, `OWNER`, `AGENT`, `BUILDER`, `KYC_TEAM`, `TENANT`  
-**Status**: **RESOLVED / FIXED & VERIFIED**  
+**Document Version**: 1.0.0 (Authoritative Analysis & Resolution)
+**Date**: 2026-10-06
+**Component**: Property Listing Engine & KYC Gateway
+**Target Roles**: `SUPER_ADMIN`, `ADMIN`, `OWNER`, `AGENT`, `BUILDER`, `KYC_TEAM`, `TENANT`
+**Status**: **RESOLVED / FIXED & VERIFIED**
 
 ---
 
@@ -25,13 +25,13 @@ This occurred because the frontend route `/dashboard/properties/new` uncondition
 2. Frontend Route Guard (`apps/web/app/dashboard/properties/new/page.tsx`)
    ├── Fetches `/me/profile`
    └── [BEFORE]: Checked `if (profile.kyc?.status !== 'VERIFIED') redirect('/dashboard/kyc?reason=listing')`
-       └── Admin account (User ID 1 / 2) has no personal KYC submission → Redirected to KYC!
+       └── Admin account (User ID 1 / 2) has no personal KYC submission -> Redirected to KYC!
 3. Backend API Gateway (`apps/api/src/modules/properties/properties.controller.ts`)
    ├── `POST /api/properties` decorated with `@RequirePermissions('property.create')`
    └── [BEFORE]: `resolveListerRole(user)` threw `ForbiddenException` for users with only `ADMIN`/`SUPER_ADMIN` roles.
 4. Property Service Layer (`apps/api/src/modules/properties/properties.service.ts`)
    ├── Inserts into `properties` with `listed_by_user_id = user.id`
-   └── Moderation state machine (`DRAFT` → `PENDING_VERIFICATION` → `ACTIVE`)
+   └── Moderation state machine (`DRAFT` -> `PENDING_VERIFICATION` -> `ACTIVE`)
 ```
 
 ---

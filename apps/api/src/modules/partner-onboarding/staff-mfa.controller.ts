@@ -19,10 +19,10 @@ import { OPS_MFA_CHALLENGE_COOKIE, StaffMfaService } from './staff-mfa.service';
 import { assertOpsCsrfProtection, StaffMfaGuard } from './staff-mfa.guard';
 
 /**
- * Dedicated internal Partner Operations staff authentication & MFA controller (`/api/ops/auth/*`).
- * Deliberately NOT decorated with @PartnerPortalPublic() or @PartnerPortalSession(), so
- * PartnerPortalGuard blocks all access on the public partner portal.
- */
+  * Dedicated internal Partner Operations staff authentication & MFA controller (`/api/ops/auth/*`).
+  * NOT decorated with @PartnerPortalPublic or @PartnerPortalSession, so
+  * PartnerPortalGuard blocks all access on the public partner portal.
+  */
 @Controller('ops/auth')
 @PartnerOpsSurface()
 export class StaffMfaController {
@@ -39,7 +39,7 @@ export class StaffMfaController {
     const secure = this.isProd();
     const accessTtlMs = Number(this.config.get<number>('auth.accessTtl') ?? 900) * 1000;
     const refreshTtlMs = Number(this.config.get<number>('auth.refreshTtlDays') ?? 30) * 86400 * 1000;
-    // Phase 9D.4: Isolated host-only staff cookies (separate from partner odb_at / odb_rt)
+    // Isolated host-only staff cookies (separate from partner odb_at / odb_rt)
     res.cookie('odb_ops_at', accessToken, {
       httpOnly: true,
       sameSite: 'strict',

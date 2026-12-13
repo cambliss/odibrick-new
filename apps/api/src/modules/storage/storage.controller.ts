@@ -60,10 +60,10 @@ const PRIVATE_STORAGE_SEGMENTS = new Set([
 const LEGACY_PUBLIC_IMAGE_KEY = /^img_[a-zA-Z0-9_-]+$/;
 
 /**
- * Validates and classifies a storage key requested via the public storage route.
- * Rejects traversal, double-encoding, null bytes, private namespaces, and any
- * key outside the conservative public allowlist.
- */
+  * Validates and classifies a storage key requested via the public storage route.
+  * Rejects traversal, double-encoding, null bytes, private namespaces, and any
+  * key outside the conservative public allowlist.
+  */
 export function resolvePublicStorageKey(rawKey: string):
   | { ok: true; key: string; isPrivateNamespace?: boolean }
   | { ok: false; status: 400 | 403; message: string } {
@@ -149,8 +149,8 @@ export class StorageController {
       );
     }
 
-    // Contact-unverified partners using the Phase 8B onboarding exception, and every account
-    // inside the restricted partner portal (Phase 8C), may ONLY upload property photographs.
+    // Contact-unverified partners using the onboarding exception, and every account
+    // inside the restricted partner portal , may ONLY upload property photographs.
     const isStaff = user.roles?.some((r) => STAFF_ROLES.includes(r));
     const inPartnerPortal = user.partnerOnboarding?.accessMode === 'PARTNER_ONBOARDING';
     if (!isStaff && (inPartnerPortal || user.contactVerified === false) && cleanFolder !== 'properties') {
@@ -159,7 +159,7 @@ export class StorageController {
       );
     }
 
-    // Phase 8G.3A.1 (FINDING-2): Enforce 4 MiB partner-mode photograph upload limit
+    // Enforce 4 MiB partner-mode photograph upload limit
     // (compatible with Netlify Functions) while preserving FULL-mode 10 MB uploads.
     if (inPartnerPortal && cleanFolder === 'properties') {
       const actualBytes = file.buffer?.length ?? file.size ?? 0;
@@ -170,7 +170,7 @@ export class StorageController {
       }
     }
 
-    // SEC-8F2-01: Store private partner onboarding uploads in an explicitly private
+    // Store private partner onboarding uploads in an explicitly private
     // namespace (`private-properties/<publicId>/...`) that can NEVER be served anonymously
     // even if APP_ACCESS_MODE=FULL or a mismatched database is accidentally configured.
     const targetPrefix =
@@ -185,7 +185,7 @@ export class StorageController {
       try {
         await this.storage.registerPartnerUpload(user.id, stored.storageKey, stored.sizeBytes, stored.checksum);
       } catch {
-        // SEC-8F3D-01: Inspect whether the DB write actually committed before compensating.
+        // Inspect whether the DB write actually committed before compensating.
         // Only remove the physical object if DB positively confirms it is absent (never delete
         // an object whose DB commit succeeded despite a transport error). Even if compensation
         // fails, unregistered `private-properties/` keys remain inaccessible (fail-closed).
@@ -377,10 +377,10 @@ export class StorageController {
   }
 
   /**
-   * Secure document download / stream endpoint.
-   * If query parameters u, exp, sig are present, validates signed token.
-   * Otherwise checks caller's authenticated session.
-   */
+    * Secure document download / stream endpoint.
+    * If query parameters u, exp, sig are present, validates signed token.
+    * Otherwise checks caller's authenticated session.
+    */
   @Public()
   @Get('documents/:id/download')
   async download(
@@ -412,12 +412,12 @@ export class StorageController {
   }
 
   /**
-   * Media/storage file serving endpoint for property photos.
-   * - In FULL mode: serves public property/profile/demo assets with public caching.
-   * - In PARTNER_ONBOARDING mode (Phase 8D.2): requires a live, re-validated partner session
-   *   (@PartnerPortalSession) AND enforces authoritative per-object ownership BEFORE touching R2.
-   *   Served strictly with `Cache-Control: private, no-store`, `Vary: Cookie`, `X-Content-Type-Options: nosniff`.
-   */
+    * Media/storage file serving endpoint for property photos.
+    * In FULL mode: serves public property/profile/demo assets with public caching.
+    * In PARTNER_ONBOARDING mode : requires a live, re-validated partner session
+    * (@PartnerPortalSession) AND enforces per-object ownership BEFORE touching R2.
+    * Served with `Cache-Control: private, no-store`, `Vary: Cookie`, `X-Content-Type-Options: nosniff`.
+    */
   @Public()
   @PartnerPortalSession()
   @Get('storage/:key(*)')
@@ -467,7 +467,7 @@ export class StorageController {
       normalizedKey.startsWith('properties/') &&
       typeof this.storage.assertFullModePropertyMediaAccess === 'function'
     ) {
-      // SEC-8F2-01: Defense-in-depth in FULL mode — never serve DRAFT, LISTED_PRIVATELY,
+      // Defense-in-depth in FULL mode - never serve DRAFT, LISTED_PRIVATELY,
       // ARCHIVED, or unattached `properties/*` uploads anonymously.
       try {
         const access = await this.storage.assertFullModePropertyMediaAccess(
@@ -581,5 +581,4 @@ export class StorageController {
     }
   }
 }
-
 

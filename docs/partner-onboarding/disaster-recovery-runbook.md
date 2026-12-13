@@ -1,4 +1,4 @@
-# Odibrick — Disaster Recovery Runbook (Phase 9D.5)
+# Odibrick - Disaster Recovery Runbook
 
 > [!CAUTION]
 > **NEVER restore directly into a live production or staging database without formal incident authorization.** `tools/backup/restore-dr.mjs` defaults strictly to disposable recovery targets and refuses protected targets unless `--allow-protected-target` and `--confirm-destructive=<db_name>` are explicitly supplied.
@@ -16,7 +16,7 @@
    - Automatically runs **Post-Restore Security Reconciliation**:
      - Increments `users.session_version` and revokes all `refresh_tokens`.
      - Revokes all open `staff_mfa_challenges`, unused `partner_activation_tokens`, and unused `partner_correction_tokens`.
-     - Revokes all `partner_scan_workers` (`status='REVOKED'`) — operators must provision fresh worker keys before resuming scanning.
+     - Revokes all `partner_scan_workers` (`status='REVOKED'`) - operators must provision fresh worker keys before resuming scanning.
      - Marks `PENDING` / `RETRY_SCHEDULED` `partner_notification_deliveries` as `SUPERSEDED` so zero historical emails/SMS/invites fire automatically.
      - Resets `CLAIMED` `partner_document_scan_jobs` to `PENDING`.
 5. **Re-apply Privacy Deletions**: Apply any recorded post-backup applicant deletion/erasure requests before re-enabling access.

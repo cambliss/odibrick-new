@@ -1,7 +1,5 @@
--- ============================================================================
 -- ODIBRICK MIGRATION 017: UNIFIED MANAGEMENT OPERATIONS CONTROL TOWER
 -- WORK QUEUE, OPERATIONAL TASKS, ESCALATIONS & SLA MANAGEMENT
--- ============================================================================
 SET NAMES utf8mb4;
 
 -- 1. Insert Operations RBAC permissions

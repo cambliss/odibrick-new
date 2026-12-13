@@ -139,7 +139,7 @@ export class RentalService {
     }
   }
 
-  // ------------------------------------------------------------- enquiries
+  // enquiries
   async createEnquiry(user: AuthUser, dto: CreateEnquiryDto, req?: Request) {
     this.assertContactVerifiedUser(user);
     const property = await this.activeProperty(dto.propertyId);
@@ -252,7 +252,7 @@ export class RentalService {
     return { id, status };
   }
 
-  // -------------------------------------------------------------- viewings
+  // viewings
   async requestViewing(user: AuthUser, dto: CreateViewingDto) {
     this.assertContactVerifiedUser(user);
     const property = await this.activeProperty(dto.propertyId);
@@ -308,7 +308,7 @@ export class RentalService {
     return { id, status };
   }
 
-  // ----------------------------------------------------------- applications
+  // applications
   async apply(user: AuthUser, dto: CreateApplicationDto, req?: Request) {
     this.assertContactVerifiedUser(user);
     const property = await this.activeProperty(dto.propertyId);
@@ -596,9 +596,9 @@ export class RentalService {
   }
 
   /**
-   * Accepting an application opens the transaction: it creates the tenancy,
-   * opens a legal case, and moves the property out of the search index.
-   */
+    * Accepting an application opens the transaction: it creates the tenancy,
+    * opens a legal case, and moves the property out of the search index.
+    */
   async decide(user: AuthUser, applicationId: number, dto: ApplicationDecisionDto, req?: Request) {
     const application = await this.db.one<any>(
       `SELECT a.*, p.listed_by_user_id, p.listed_by_role, p.status AS property_status,
@@ -692,7 +692,7 @@ export class RentalService {
       return { status: 'SHORTLISTED' };
     }
 
-    // ---- ACCEPT safeguards ----
+    // ACCEPT safeguards ----
     // 1. Validate move-in date in business timezone (must not be missing or in the past)
     const validatedMoveInDate = this.assertFutureOrTodayMoveInDate(application.move_in_date, true);
 
@@ -844,7 +844,7 @@ export class RentalService {
     return { status: 'ACCEPTED', ...result };
   }
 
-  // --------------------------------------------------------------- tenancy
+  // tenancy
   async myTenancies(user: AuthUser) {
     return this.db.query(
       `SELECT t.id, t.public_id, t.stage, t.service_plan, t.rent_amount, t.deposit_amount,
@@ -991,9 +991,9 @@ export class RentalService {
   }
 
   /**
-   * Dynamic Tenancy Financial Position & Balance Sheet
-   * Calculates real-time financial standing from payments, transactions, agreements, maintenance, and disputes.
-   */
+    * Dynamic Tenancy Financial Position & Balance Sheet
+    * Calculates real-time financial standing from payments, transactions, agreements, maintenance, and disputes.
+    */
   async tenancyFinancialSummary(user: AuthUser, id: number) {
     const tenancy = await this.db.one<any>(
       `SELECT t.*, p.title AS property_title, p.slug AS property_slug, p.locality, p.city, p.state, p.address_line1,
@@ -1551,7 +1551,7 @@ export class RentalService {
     }
   }
 
-  // --------------------------------------------------------------- renewals
+  // renewals
   async proposeRenewal(user: AuthUser, tenancyId: number, dto: ProposeRenewalDto, req?: Request) {
     const tenancy = await this.db.one<any>('SELECT * FROM tenancies WHERE id = ?', [tenancyId]);
     if (!tenancy) throw new NotFoundException('Tenancy not found.');
@@ -1564,7 +1564,7 @@ export class RentalService {
     }
 
     const activeRenewalCase = await this.db.one<any>(
-      `SELECT id, case_number, status FROM legal_cases 
+      `SELECT id, case_number, status FROM legal_cases
         WHERE tenancy_id = ? AND case_type = 'RENEWAL' AND status NOT IN ('EXECUTED', 'CLOSED', 'REJECTED')
         LIMIT 1`,
       [tenancyId],
@@ -1582,7 +1582,7 @@ export class RentalService {
     }
 
     const proposedRent = dto.proposedRent ?? Number(tenancy.rent_amount);
-    
+
     const baseStartDate = originalAgreement.effective_to ? new Date(originalAgreement.effective_to) : (tenancy.end_date ? new Date(tenancy.end_date) : new Date());
     baseStartDate.setDate(baseStartDate.getDate() + 1);
     const defaultStartStr = baseStartDate.toISOString().slice(0, 10);
@@ -1649,7 +1649,7 @@ export class RentalService {
     }
 
     const activeRenewalCase = await this.db.one<any>(
-      `SELECT id, case_number, status FROM legal_cases 
+      `SELECT id, case_number, status FROM legal_cases
         WHERE tenancy_id = ? AND case_type = 'RENEWAL' AND status NOT IN ('EXECUTED', 'CLOSED', 'REJECTED')
         LIMIT 1`,
       [tenancyId],
@@ -1659,7 +1659,7 @@ export class RentalService {
     }
 
     const latestProposalEvent = await this.db.one<any>(
-      `SELECT * FROM property_timeline 
+      `SELECT * FROM property_timeline
         WHERE tenancy_id = ? AND event_code = 'RENEWAL' AND title = 'Lease renewal proposed'
         ORDER BY id DESC LIMIT 1`,
       [tenancyId],
@@ -1736,7 +1736,7 @@ export class RentalService {
     return { status: 'CONFIRMED', caseNumber: result.caseNumber, caseId: result.caseId };
   }
 
-  // -------------------------------------------------------------- move out
+  // move out
   async requestMoveOut(user: AuthUser, tenancyId: number, dto: RequestMoveOutDto, req?: Request) {
     const tenancy = await this.db.one<any>('SELECT * FROM tenancies WHERE id = ?', [tenancyId]);
     if (!tenancy) throw new NotFoundException('Tenancy not found.');
@@ -1749,7 +1749,7 @@ export class RentalService {
     }
 
     const activeRenewalCase = await this.db.one<any>(
-      `SELECT id, case_number, status FROM legal_cases 
+      `SELECT id, case_number, status FROM legal_cases
         WHERE tenancy_id = ? AND case_type = 'RENEWAL' AND status NOT IN ('EXECUTED', 'CLOSED', 'REJECTED')
         LIMIT 1`,
       [tenancyId],
@@ -1855,7 +1855,7 @@ export class RentalService {
     }
 
     const noticeEvent = await this.db.one<any>(
-      `SELECT * FROM property_timeline 
+      `SELECT * FROM property_timeline
         WHERE tenancy_id = ? AND event_code = 'MOVE_OUT_REPORT' AND title = 'Move-out notice requested'
         ORDER BY id DESC LIMIT 1`,
       [tenancyId],
@@ -1910,7 +1910,7 @@ export class RentalService {
     return { status: 'CONFIRMED', moveOutDate: notice.requestedDate };
   }
 
-  // ------------------------------------------------------- deposit settlement
+  // deposit settlement
   async proposeSettlement(user: AuthUser, tenancyId: number, dto: ProposeSettlementDto, req?: Request) {
     const tenancy = await this.db.one<any>('SELECT * FROM tenancies WHERE id = ?', [tenancyId]);
     if (!tenancy) throw new NotFoundException('Tenancy not found.');
@@ -2002,7 +2002,7 @@ export class RentalService {
     }
 
     const settlementEvent = await this.db.one<any>(
-      `SELECT * FROM property_timeline 
+      `SELECT * FROM property_timeline
         WHERE tenancy_id = ? AND event_code = 'MOVE_OUT_REPORT' AND title = 'Security deposit settlement proposed'
         ORDER BY id DESC LIMIT 1`,
       [tenancyId],
@@ -2019,7 +2019,7 @@ export class RentalService {
     }
 
     const alreadyAccepted = await this.db.one<any>(
-      `SELECT * FROM property_timeline 
+      `SELECT * FROM property_timeline
         WHERE tenancy_id = ? AND event_code = 'MOVE_OUT_REPORT' AND title = 'Security deposit settlement accepted'
         ORDER BY id DESC LIMIT 1`,
       [tenancyId],

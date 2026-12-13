@@ -18,7 +18,7 @@ import { DatabaseService } from '../../common/database/database.service';
 // eslint-disable-next-line @typescript-eslint/no-var-requires
 const { assertSafeSeedEnvironment } = require('../../../../../database/seed/seed-guard.js');
 
-describe('Phase 8E / 8F.1B — Partner Provisioning, Bootstrap, CLI Auth, Session Version & Seed Guard', () => {
+describe('8F.1B - Partner Provisioning, Bootstrap, CLI Auth, Session Version & Seed Guard', () => {
   let db: jest.Mocked<ProvisioningDb>;
   let conn: jest.Mocked<ProvisioningConn>;
   let service: PartnerProvisioningService;
@@ -357,7 +357,7 @@ describe('Phase 8E / 8F.1B — Partner Provisioning, Bootstrap, CLI Auth, Sessio
     expect(allSql).toContain('UPDATE refresh_tokens SET revoked_at = NOW() WHERE user_id = ?');
     expect(JSON.stringify(conn.execute.mock.calls.map((c) => c[1]))).not.toContain(res.generatedPassword);
 
-    // Verify monotonic session_version invalidates same-second tokens AND fails closed when sv is missing
+    // Verify session_version invalidates same-second tokens AND fails closed when sv is missing
     const sameSec = Math.floor(new Date('2026-12-01T12:00:00Z').getTime() / 1000);
     const mockApiDb = {
       one: jest.fn().mockResolvedValue({

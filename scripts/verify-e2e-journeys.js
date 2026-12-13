@@ -1,7 +1,7 @@
 /**
- * ODIBRICK E2E BUSINESS JOURNEYS VERIFICATION SUITE
- * Validates the 10 core domain lifecycles across Odibrick.
- */
+  * ODIBRICK E2E BUSINESS JOURNEYS VERIFICATION SUITE
+  * Validates the 10 core domain lifecycles across Odibrick.
+  */
 
 const mysql = require('mysql2/promise');
 
@@ -26,7 +26,7 @@ async function runJourneys() {
     total++;
     if (condition) {
       passed++;
-      console.log(`  ✓ [SCENARIO ${String(total).padStart(2, '0')}] ${message}`);
+      console.log(`   [SCENARIO ${String(total).padStart(2, '0')}] ${message}`);
     } else {
       console.error(`  ✗ [SCENARIO ${String(total).padStart(2, '0')}] FAILED: ${message}`);
       process.exitCode = 1;

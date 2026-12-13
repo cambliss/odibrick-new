@@ -98,7 +98,7 @@ export function renderPartnerEmailOtpTemplate(params: {
     params,
   );
   const textContent = [
-    `Odibrick ${track} Partner Onboarding — Email Verification`,
+    `Odibrick ${track} Partner Onboarding - Email Verification`,
     '',
     `Your 6-digit single-use verification code is: ${params.otpCode}`,
     `This code expires in ${params.expiresMinutes} minutes and can only be used once.`,

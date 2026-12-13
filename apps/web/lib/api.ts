@@ -1,10 +1,10 @@
 /**
- * One place that knows how to talk to the Odibrick API.
- *
- * On the server we call the API directly over the loopback address and forward
- * the caller's cookies. In the browser we use a relative path so the session
- * cookie travels normally and no token is ever put in JavaScript-readable storage.
- */
+  * One place that knows how to talk to the Odibrick API.
+  *
+  * On the server we call the API directly over the loopback address and forward
+  * the caller's cookies. In the browser we use a relative path so the session
+  * cookie travels normally and no token is ever put in JavaScript-readable storage.
+  */
 const INTERNAL = process.env.API_INTERNAL_URL ?? 'http://127.0.0.1:4000';
 
 export class ApiError extends Error {

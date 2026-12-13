@@ -266,7 +266,7 @@ export function ProfileForm({ initialData }: { initialData: ProfileApiPayload })
 
   return (
     <div className="space-y-6">
-      {/* -------------------------------------- Profile Completion Summary */}
+      {/* Profile Completion Summary */}
       <Card className={liveCompletion.isComplete ? 'border-seal/35' : 'border-ochre/40'}>
         <CardHeader
           title="Profile completion status"
@@ -322,7 +322,7 @@ export function ProfileForm({ initialData }: { initialData: ProfileApiPayload })
       ) : null}
 
       <form onSubmit={handleSubmit} className="space-y-6" noValidate>
-        {/* ----------------------------------------- 1. Personal Information */}
+        {/* 1. Personal Information */}
         <Card>
           <CardHeader
             title="1. Personal information"
@@ -432,7 +432,7 @@ export function ProfileForm({ initialData }: { initialData: ProfileApiPayload })
           </div>
         </Card>
 
-        {/* ----------------------------- 2. City & Preferred Localities */}
+        {/* 2. City & Preferred Localities */}
         <Card>
           <CardHeader
             title="2. City & preferred localities"
@@ -544,7 +544,7 @@ export function ProfileForm({ initialData }: { initialData: ProfileApiPayload })
           </div>
         </Card>
 
-        {/* ----------------------------- 3A. Tenant Rental Preferences */}
+        {/* 3A. Tenant Rental Preferences */}
         {isTenant ? (
           <Card>
             <CardHeader
@@ -701,7 +701,7 @@ export function ProfileForm({ initialData }: { initialData: ProfileApiPayload })
           </Card>
         ) : null}
 
-        {/* ----------------------------- 3B. Owner Portfolio Details */}
+        {/* 3B. Owner Portfolio Details */}
         {isOwner ? (
           <Card>
             <CardHeader
@@ -749,7 +749,7 @@ export function ProfileForm({ initialData }: { initialData: ProfileApiPayload })
           </Card>
         ) : null}
 
-        {/* ----------------------------- 3C. Agent / Builder Optional Details */}
+        {/* 3C. Agent / Builder Optional Details */}
         {isAgent || isBuilder ? (
           <Card>
             <CardHeader
@@ -838,7 +838,7 @@ export function ProfileForm({ initialData }: { initialData: ProfileApiPayload })
         </div>
       </form>
 
-      {/* ------------------------- Separate Step 5 Identity & KYC Notice */}
+      {/* Separate Step 5 Identity & KYC Notice */}
       <Card>
         <CardHeader
           title="Identity & KYC verification (Separate step)"

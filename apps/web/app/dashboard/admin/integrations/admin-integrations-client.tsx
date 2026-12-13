@@ -113,7 +113,7 @@ export function AdminIntegrationsClient({
         <div>
           <div className="flex items-center gap-2">
             <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-blue-500/10 text-blue-400 border border-blue-500/20">
-              PHASE 18 PLATFORM
+              Integrations
             </span>
             <span className="text-xs text-slate-500">External Provider Adapters</span>
           </div>

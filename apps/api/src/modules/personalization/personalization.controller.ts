@@ -26,9 +26,7 @@ import {
   UpsertPreferencesDto,
 } from './personalization.dto';
 
-// =========================================================================
 // CUSTOMER PERSONALIZATION & DISCOVERY CONTROLLER
-// =========================================================================
 
 @Controller('customer')
 @UseGuards(JwtAuthGuard, RolesGuard)
@@ -148,9 +146,7 @@ export class CustomerPersonalizationController {
   }
 }
 
-// =========================================================================
 // PROVIDER EXPERIENCE & WORKSPACE CONTROLLER
-// =========================================================================
 
 @Controller('provider')
 @UseGuards(JwtAuthGuard, RolesGuard)
@@ -180,9 +176,7 @@ export class ProviderExperienceController {
   }
 }
 
-// =========================================================================
 // PUBLIC PROPERTY VIEW TRACKER CONTROLLER
-// =========================================================================
 
 @Controller('properties')
 export class PublicPropertyViewController {

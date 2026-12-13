@@ -29,7 +29,7 @@ for (const file of controllerFiles) {
 
   // Match method decorators like @Get, @Post, @Patch, @Delete, @Put
   const methodRegex = /@(Get|Post|Patch|Put|Delete)\s*\(\s*(['"`])?(.*?)\2?\s*\)[\s\S]*?(?:@Roles\s*\((.*?)\))?[\s\S]*?(?:@RequirePermissions\s*\((.*?)\))?[\s\S]*?(?:async\s+)?([a-zA-Z0-9_]+)\s*\(/g;
-  
+
   let match;
   while ((match = methodRegex.exec(content)) !== null) {
     const httpMethod = match[1].toUpperCase();
@@ -38,7 +38,7 @@ for (const file of controllerFiles) {
     const roles = match[4] ? match[4].replace(/['"`\s]/g, '') : 'AUTHENTICATED';
     const permissions = match[5] ? match[5].replace(/['"`\s]/g, '') : 'NONE';
     const methodName = match[6];
-    
+
     apiEndpoints.push({
       module: moduleName,
       file: path.relative(path.join(__dirname, '..'), file),

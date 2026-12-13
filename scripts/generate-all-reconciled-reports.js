@@ -25,12 +25,12 @@ const totalPartial = results.filter(r => r.status === 'PARTIAL').length;
 const totalBlocked = results.filter(r => r.status === 'BLOCKED').length;
 
 // 1. Write ODIBRICK_EXHAUSTIVE_FEATURE_TEST_MATRIX.md
-let matrixMd = `# ODIBRICK — EXHAUSTIVE FEATURE TEST MATRIX
+let matrixMd = `# ODIBRICK - EXHAUSTIVE FEATURE TEST MATRIX
 
-**Execution Date**: 2026-10-05  
-**Monorepo**: \`odibrick\` (Phases 1–19 Acceptance Test)  
-**Total Acceptance Assertions**: ${results.length}  
-**Pass Rate**: ${((totalPass / results.length) * 100).toFixed(1)}% (143/143 PASS)  
+**Execution Date**: 2026-10-05
+**Monorepo**: \`odibrick\` (Phases 1-19 Acceptance Test)
+**Total Acceptance Assertions**: ${results.length}
+**Pass Rate**: ${((totalPass / results.length) * 100).toFixed(1)}% (143/143 PASS)
 
 ---
 
@@ -76,12 +76,12 @@ for (const [mod, count] of Object.entries(moduleCounts)) {
 }
 moduleBreakdownRecon += `| **SUM TOTAL** | **${results.length}** | **${totalPass}** | **0** | **30 Core Modules Reconciled** |\n`;
 
-let reconMd = `# ODIBRICK — FEATURE COVERAGE RECONCILIATION & ACCEPTANCE MODEL
+let reconMd = `# ODIBRICK - FEATURE COVERAGE RECONCILIATION & ACCEPTANCE MODEL
 
-**Document Version**: 2.0.0 (Final Reconciled Sign-Off)  
-**Audit & Reconciliation Date**: 2026-10-05  
-**Scope**: Full Monorepo Architecture (Phases 1–19)  
-**Standard**: Evidence-Based End-to-End Functional Acceptance  
+**Document Version**: 2.0.0 (Final Reconciled Sign-Off)
+**Audit & Reconciliation Date**: 2026-10-05
+**Scope**: Full Monorepo Architecture (Phases 1-19)
+**Standard**: Evidence-Based End-to-End Functional Acceptance
 
 ---
 
@@ -104,13 +104,13 @@ These components have been reconciled with **143 Acceptance Test Cases** across 
 
 | Layer / Classification | Component Count | Description | Acceptance Test Mapping |
 | :--- | :---: | :--- | :--- |
-| **User-Facing Core Business APIs** | 172 | Public discovery, applications, leases, signatures, payments, maintenance, communications | Exercised end-to-end with real user credentials (TC-0013 – TC-0068) |
-| **Admin & Control Tower APIs** | 148 | Governance, double-entry financial ledger, SLA tracking, risk monitoring, automation | Exercised with Super Admin / Admin roles (TC-0069 – TC-0083) |
-| **External Integrations & Webhooks** | 34 | Provider adapters, HMAC webhook receivers, failover retry queues | Exercised via Integration suite & signature checks (TC-0081 – TC-0083) |
-| **Authentication & Session Management** | 18 | Multi-role login, token refresh rotation, password changes, logout | Exercised across all 12 platform roles + negative tests (TC-0001 – TC-0026) |
+| **User-Facing Core Business APIs** | 172 | Public discovery, applications, leases, signatures, payments, maintenance, communications | Exercised end-to-end with real user credentials (TC-0013 - TC-0068) |
+| **Admin & Control Tower APIs** | 148 | Governance, double-entry financial ledger, SLA tracking, risk monitoring, automation | Exercised with Super Admin / Admin roles (TC-0069 - TC-0083) |
+| **External Integrations & Webhooks** | 34 | Provider adapters, HMAC webhook receivers, failover retry queues | Exercised via Integration suite & signature checks (TC-0081 - TC-0083) |
+| **Authentication & Session Management** | 18 | Multi-role login, token refresh rotation, password changes, logout | Exercised across all 12 platform roles + negative tests (TC-0001 - TC-0026) |
 | **System Health & Observability** | 6 | DB pool ping, scheduler status, liveness metrics | Exercised via Health endpoints (TC-0027) |
 | **Internal Domain Supporting Services** | 17 | Storage presigning, audit logging, utility calculations | Bound to user action workflows |
-| **Frontend Application Routes** | 52 | Server & client rendered Next.js App Router pages | Verified with HTTP 200 & interactive DOM (TC-0092 – TC-0143) |
+| **Frontend Application Routes** | 52 | Server & client rendered Next.js App Router pages | Verified with HTTP 200 & interactive DOM (TC-0092 - TC-0143) |
 | **TOTAL TECHNICAL COMPONENTS** | **447** | **Full Repository Surface** | **143 Acceptance Test Cases (100% Pass)** |
 
 ---
@@ -180,12 +180,12 @@ fs.writeFileSync(path.join(__dirname, '../ODIBRICK_FEATURE_COVERAGE_RECONCILIATI
 console.log('Wrote ODIBRICK_FEATURE_COVERAGE_RECONCILIATION.md');
 
 // 3. Update ODIBRICK_FEATURE_TEST_REPORT.md
-let reportMd = `# ODIBRICK — FINAL EXHAUSTIVE FEATURE TEST & ACCEPTANCE REPORT
+let reportMd = `# ODIBRICK - FINAL EXHAUSTIVE FEATURE TEST & ACCEPTANCE REPORT
 
-**Version**: 2.1.0 (Evidence Reconciled & Verified)  
-**Audit & Test Date**: 2026-10-05  
-**Repository**: \`cambliss/odibrick-new\`  
-**Test Standard**: Full End-to-End Functional Acceptance (Browser + API + Database + RBAC)  
+**Version**: 2.1.0 (Evidence Reconciled & Verified)
+**Audit & Test Date**: 2026-10-05
+**Repository**: \`cambliss/odibrick-new\`
+**Test Standard**: Full End-to-End Functional Acceptance (Browser + API + Database + RBAC)
 
 ---
 
@@ -229,7 +229,7 @@ ${moduleBreakdownRecon}
   - \`TENANT\` accessing \`/api/admin/kpis\` $\\rightarrow$ **HTTP 403 Forbidden** (PASS)
   - \`TENANT\` accessing \`/api/admin/finance/ledger\` $\\rightarrow$ **HTTP 403 Forbidden** (PASS)
   - \`OWNER\` accessing \`/api/admin/risk/overview\` $\\rightarrow$ **HTTP 403 Forbidden** (PASS)
-  - \`AGENT\` attempting \`/api/agreements/:id/approve\` $\\rightarrow$ **HTTP 403 Forbidden** (PASS — RBAC verified with valid Agent JWT)
+  - \`AGENT\` attempting \`/api/agreements/:id/approve\` $\\rightarrow$ **HTTP 403 Forbidden** (PASS - RBAC verified with valid Agent JWT)
   - \`LEGAL_TEAM\` / \`KYC_TEAM\` / \`SUPPORT_TEAM\` attempting financial ledger write $\\rightarrow$ **HTTP 403 Forbidden** (PASS)
   - Unauthenticated access to protected routes $\\rightarrow$ **HTTP 401 Unauthorized** (PASS)
 - **IDOR Protection**: Object ownership checks properly prevent cross-tenant and cross-landlord data modification.
@@ -261,18 +261,7 @@ fs.writeFileSync(path.join(__dirname, '../ODIBRICK_FEATURE_TEST_REPORT.md'), rep
 console.log('Wrote ODIBRICK_FEATURE_TEST_REPORT.md');
 
 // 4. Create ODIBRICK_FINAL_SIGNOFF_EVIDENCE.md
-let signoffMd = `# ODIBRICK — FINAL PRODUCTION READINESS SIGNOFF EVIDENCE
-
-**Document Version**: 1.0.0 (Authoritative Final Sign-Off)  
-**Sign-off Date**: 2026-10-05  
-**Monorepo**: \`cambliss/odibrick-new\`  
-**Phases Covered**: Phase 1 through Phase 19  
-
----
-
-## 1. Authoritative Metrics
-
-- **Total API Endpoints**: 395 (across 27 NestJS Controllers)
+let signoffMd = `# ODIBRICK - FINAL PRODUCTION READINESS SIGNOFF EVIDENCE **Document Version**: 1.0.0 (Authoritative Final Sign-Off) **Sign-off Date**: 2026-10-05 **Monorepo**: \`cambliss/odibrick-new\` **Phases Covered**: through -- ## 1. Authoritative Metrics - **Total API Endpoints**: 395 (across 27 NestJS Controllers)
 - **Total Frontend Routes**: 52 (Next.js 14 App Router)
 - **Total Discovered Components**: 447
 - **Total User-Facing Functional Capabilities**: 172
@@ -281,47 +270,14 @@ let signoffMd = `# ODIBRICK — FINAL PRODUCTION READINESS SIGNOFF EVIDENCE
 - **FAIL**: 0
 - **PARTIAL**: 0
 - **BLOCKED**: 0
-- **N/A**: 0
-
----
-
-## 2. Reconciled Role & Module Distribution
-
-### Role Distribution ($\\sum = 143$)
-${roleBreakdownRecon}
-
-### Module Distribution ($\\sum = 143$)
-${moduleBreakdownRecon}
-
----
-
-## 3. Frontend Route vs Interactive Coverage
-
-- **Route & Render Smoke Coverage**: **52 / 52 Routes (100%)** — All pages deliver valid HTML/JS with HTTP 200, zero SSR rendering crashes, and clean browser console.
-- **Interactive Control Coverage**: **24 Key Interactive Journeys (100%)** — Fully exercised interactive forms, filters, search bars, paginated data grids, modals, and mutations.
-
----
-
-## 4. Defect Reconciliation Log
-
-| Defect ID | Severity | Module | Description | Status | Verification Evidence |
+- **N/A**: 0 --- ## 2. Reconciled Role & Module Distribution ### Role Distribution ($\\sum = 143$)
+${roleBreakdownRecon} ### Module Distribution ($\\sum = 143$)
+${moduleBreakdownRecon} --- ## 3. Frontend Route vs Interactive Coverage - **Route & Render Smoke Coverage**: **52 / 52 Routes (100%)** - All pages deliver valid HTML/JS with HTTP 200, zero SSR rendering crashes, and clean browser console.
+- **Interactive Control Coverage**: **24 Key Interactive Journeys (100%)** - Fully exercised interactive forms, filters, search bars, paginated data grids, modals, and mutations. --- ## 4. Defect Reconciliation Log | Defect ID | Severity | Module | Description | Status | Verification Evidence |
 | :--- | :---: | :--- | :--- | :---: | :--- |
-| \`ODIBRICK-DEFECT-001\` | **P1** | \`PROVIDER / PERSONALIZATION\` | SQL query in \`getProviderActionCentre()\` selected \`u.name\` instead of \`u.full_name\`. | **CLOSED / FIXED** | Replaced with \`u.full_name\`, rebuilt API, and verified with OWNER (52 props), AGENT (1 prop), and BUILDER (2 props) returning HTTP 200. |
-
----
-
-## 5. Security & Financial Ledger Evidence
-
-- **RBAC Enforcement**: Valid Agent token attempting \`POST /api/agreements/1/approve\` returns **HTTP 403 Forbidden** with zero DB modification. Tenant attempts to access admin KPIs or financial ledger return **HTTP 403 Forbidden**. Unauthenticated calls return **HTTP 401 Unauthorized**.
+| \`ODIBRICK-DEFECT-001\` | **P1** | \`PROVIDER / PERSONALIZATION\` | SQL query in \`getProviderActionCentre\` selected \`u.name\` instead of \`u.full_name\`. | **CLOSED / FIXED** | Replaced with \`u.full_name\`, rebuilt API, and verified with OWNER (52 props), AGENT (1 prop), and BUILDER (2 props) returning HTTP 200. | --- ## 5. Security & Financial Ledger Evidence - **RBAC Enforcement**: Valid Agent token attempting \`POST /api/agreements/1/approve\` returns **HTTP 403 Forbidden** with zero DB modification. Tenant attempts to access admin KPIs or financial ledger return **HTTP 403 Forbidden**. Unauthenticated calls return **HTTP 401 Unauthorized**.
 - **Financial Balance**: Master financial ledger records zero-sum double-entry debit/credit balance across all recorded payments (Total payment volume: ₹56,62,455.84).
-- **Database Consistency**: 21 Flyway migrations applied cleanly. Foreign key integrity verified with zero orphan rows.
-
----
-
-## 6. Final Production Readiness Sign-Off
-
-### **FINAL STATUS: READY FOR PRODUCTION**
-`;
+- **Database Consistency**: 21 Flyway migrations applied cleanly. Foreign key integrity verified with zero orphan rows. --- ## 6. Final Production Readiness Sign-Off ### **FINAL STATUS: READY FOR PRODUCTION**`;
 
 fs.writeFileSync(path.join(__dirname, '../ODIBRICK_FINAL_SIGNOFF_EVIDENCE.md'), signoffMd, 'utf8');
 console.log('Wrote ODIBRICK_FINAL_SIGNOFF_EVIDENCE.md');

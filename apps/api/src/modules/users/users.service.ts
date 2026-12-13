@@ -129,11 +129,11 @@ export class UsersService {
   }
 
   /**
-   * Resolves an optional string column:
-   * - `undefined` (omitted from request) -> preserves `existing`
-   * - `null` or `""` (explicitly cleared) -> returns `null`
-   * - non-empty string -> returns trimmed string
-   */
+    * Resolves an optional string column:
+    * - `undefined` (omitted from request) -> preserves `existing`
+    * - `null` or `""` (explicitly cleared) -> returns `null`
+    * non-empty string -> returns trimmed string
+    */
   private resolveOptionalString(
     incoming: string | null | undefined,
     existing: string | null | undefined,
@@ -149,11 +149,11 @@ export class UsersService {
   }
 
   /**
-   * Resolves an optional numeric column:
-   * - `undefined` (omitted from request) -> preserves `existing`
-   * - `null` or `""` (explicitly cleared) -> returns `null`
-   * - finite number -> returns `Number(incoming)`
-   */
+    * Resolves an optional numeric column:
+    * - `undefined` (omitted from request) -> preserves `existing`
+    * - `null` or `""` (explicitly cleared) -> returns `null`
+    * finite number -> returns `Number(incoming)`
+    */
   private resolveOptionalNumber(
     incoming: number | string | null | undefined,
     existing: number | string | null | undefined,
@@ -253,12 +253,12 @@ export class UsersService {
   }
 
   /**
-   * Step 4 ("Complete profile") completion evaluation per Odibrick_Business_Flow.pdf:
-   * - All client roles (TENANT, OWNER, AGENT, BUILDER): Full name, City, Preferred localities (multiple)
-   * - TENANT: Minimum and maximum rental budget, Preferred BHK configurations, Expected move-in date
-   * - OWNER: Number of properties (>= 1)
-   * - AGENT / BUILDER: No extra mandatory fields beyond base client fields
-   */
+    * Step 4 ("Complete profile") completion evaluation per Odibrick_Business_Flow.pdf:
+    * All client roles (TENANT, OWNER, AGENT, BUILDER): Full name, City, Preferred localities (multiple)
+    * TENANT: Minimum and maximum rental budget, Preferred BHK configurations, Expected move-in date
+    * OWNER: Number of properties (>= 1)
+    * AGENT / BUILDER: No extra mandatory fields beyond base client fields
+    */
   calculateProfileCompletion(roles: string[], data: NormalizedProfileData): ProfileCompletionStatus {
     const fields: ProfileCompletionField[] = [
       {
@@ -1009,7 +1009,7 @@ export class UsersService {
       [publicId],
     );
     if (!user) throw new NotFoundException('Profile not found.');
-    // Contact details are never in a public profile — enquiries route through the platform.
+    // Contact details are never in a public profile - enquiries route through the platform.
     return {
       publicId: user.public_id,
       name: user.agency_name ?? user.company_name ?? user.full_name,
@@ -1126,7 +1126,7 @@ export class UsersService {
     }
     if (!profileCompletion.isComplete) {
       tasks.push({
-        label: `Complete your profile (${profileCompletion.percentage}% complete — missing: ${profileCompletion.missingFields.join(', ')})`,
+        label: `Complete your profile (${profileCompletion.percentage}% complete - missing: ${profileCompletion.missingFields.join(', ')})`,
         href: '/dashboard/profile',
         severity: 'ACTION',
       });
@@ -1148,7 +1148,7 @@ export class UsersService {
     );
     duePayments.forEach((p) =>
       tasks.push({
-        label: `Pay ${p.purpose.toLowerCase().replace('_', ' ')} — INR ${p.total_amount}`,
+        label: `Pay ${p.purpose.toLowerCase().replace('_', ' ')} - INR ${p.total_amount}`,
         href: '/dashboard/payments',
         severity: 'ACTION',
       }),

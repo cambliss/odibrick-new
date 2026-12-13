@@ -1,12 +1,12 @@
 /**
- * ICAO Doc 9303 machine-readable zone parser (TD1, TD2, TD3).
- *
- * IMPORTANT LIMITS
- *  - A valid MRZ (correct format + check digits) only proves the text is
- *    internally consistent. It is NOT proof that a passport is genuine.
- *  - The raw MRZ lines are never returned or stored: callers get parsed fields
- *    and per-check booleans only.
- */
+  * ICAO Doc 9303 machine-readable zone parser (TD1, TD2, TD3).
+  *
+  * IMPORTANT LIMITS
+  * A valid MRZ (correct format + check digits) only proves the text is
+  * internally consistent. It is NOT proof that a passport is genuine.
+  * The raw MRZ lines are never returned or stored: callers get parsed fields
+  * and per-check booleans only.
+  */
 
 export type MrzFormat = 'TD1' | 'TD2' | 'TD3';
 
@@ -114,10 +114,10 @@ function sexOf(ch: string): 'M' | 'F' | 'X' {
 }
 
 /**
- * Resolves the document number including the overflow rule: when the check
- * character after the 9-character number field is '<', the number continues in
- * the optional-data field, terminated by its own check digit.
- */
+  * Resolves the document number including the overflow rule: when the check
+  * character after the 9-character number field is '<', the number continues in
+  * the optional-data field, terminated by its own check digit.
+  */
 function resolveNumber(
   field9: string,
   checkChar: string,

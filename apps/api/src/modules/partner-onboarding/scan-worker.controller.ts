@@ -15,12 +15,12 @@ import { PartnerWorkerSurface, Public } from '../../common/auth/decorators';
 import { ScanWorkerService } from './scan-worker.service';
 
 /**
- * Private Outbound-Only KYC Scan Worker API (`/api/ops/scan-worker/*`).
- * - Completely separate from applicant, partner, and staff JWT authentication.
- * - Authenticated strictly via revocable worker credentials (`X-Odibrick-Worker-Id` + `X-Odibrick-Worker-Key`)
- *   and short-lived per-job lease tokens (`X-Odibrick-Lease-Token`).
- * - Blocked by PartnerPortalGuard unless PARTNER_SCAN_WORKER_ENABLED=true, and blocked from browser proxy.
- */
+  * Private Outbound-Only KYC Scan Worker API (`/api/ops/scan-worker/*`).
+  * Completely separate from applicant, partner, and staff JWT authentication.
+  * Authenticated via revocable worker credentials (`X-Odibrick-Worker-Id` + `X-Odibrick-Worker-Key`)
+  * and short-lived per-job lease tokens (`X-Odibrick-Lease-Token`).
+  * Blocked by PartnerPortalGuard unless PARTNER_SCAN_WORKER_ENABLED=true, and blocked from browser proxy.
+  */
 @Controller('ops/scan-worker')
 @PartnerWorkerSurface()
 @Public()

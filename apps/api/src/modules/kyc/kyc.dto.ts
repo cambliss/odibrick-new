@@ -19,10 +19,10 @@ import {
 } from 'class-validator';
 
 /**
- * Document types that may be supplied alongside the mandatory passport.
- * AADHAAR is deliberately absent: it stays disabled until a separate legal and
- * privacy review authorises collecting it.
- */
+  * Document types that may be supplied alongside the mandatory passport.
+  * AADHAAR is absent: it stays disabled until a separate legal and
+  * privacy review authorises collecting it.
+  */
 export const OPTIONAL_IDENTITY_TYPES = ['PAN', 'VOTER_ID', 'DRIVING_LICENCE', 'OTHER'] as const;
 export type OptionalIdentityType = (typeof OPTIONAL_IDENTITY_TYPES)[number];
 

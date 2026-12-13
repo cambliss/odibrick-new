@@ -29,7 +29,7 @@ describe('RiskService', () => {
     service = moduleRef.get(RiskService);
   });
 
-  describe('D-10 schema verification', () => {
+  describe('schema verification', () => {
     it('getSuspiciousListings queries p.public_id AS propertyCode and p.rent_amount AS monthlyRent without p.property_code', async () => {
       (db.query as jest.Mock).mockResolvedValueOnce([
         {

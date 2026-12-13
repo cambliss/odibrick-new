@@ -1,8 +1,6 @@
 #!/usr/bin/env bash
-#
 # Nightly backup of the database and the document vault.
-# Add to cron:  0 2 * * * /var/www/odibrick/scripts/backup.sh
-#
+# Add to cron: 0 2 * * * /var/www/odibrick/scripts/backup.sh
 set -euo pipefail
 
 APP_DIR="${APP_DIR:-/var/www/odibrick}"
@@ -32,4 +30,4 @@ echo "==> Pruning backups older than ${RETAIN_DAYS} days"
 find "${BACKUP_DIR}" -type f -name '*.gz' -mtime "+${RETAIN_DAYS}" -delete
 
 echo "==> Backup complete: ${BACKUP_DIR}"
-echo "    Copy these off the box — a backup on the same disk is not a backup."
+echo "    Copy these off the box - a backup on the same disk is not a backup."

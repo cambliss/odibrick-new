@@ -4,8 +4,8 @@
 
 ```
                     ┌──────────────────────────────────┐
-   Browser  ──TLS──▶│  Nginx  (the only public port)   │
-                    │  /api/* → :4000   /* → :3000     │
+   Browser  ──TLS──│  Nginx  (the only public port)   │
+                    │  /api/* -> :4000   /* -> :3000     │
                     └───────┬─────────────────┬────────┘
                             │                 │
                   ┌─────────▼──────┐   ┌──────▼─────────┐
@@ -30,7 +30,7 @@ container runtime on a single box, and it makes the deploy script legible.
 
 **No ORM.** Data access goes through a thin `DatabaseService` wrapping
 `mysql2/promise` with parameterised queries and a `transaction()` helper. The SQL
-migrations are therefore the single authoritative description of the schema — there
+migrations are therefore the single authoritative description of the schema - there
 is no second model definition in TypeScript that can drift from it. The cost is that
 you write your own SQL; the benefit is that what you read in `database/migrations/`
 is exactly what exists in the database.
@@ -43,14 +43,14 @@ user input.
 ## Layering inside the API
 
 ```
-Controller   HTTP shape only. Route, guard decorators, DTO binding.
+Controller HTTP shape only. Route, guard decorators, DTO binding.
     ↓
-DTO          class-validator. Whitelisted, forbidNonWhitelisted — an unknown
+DTO class-validator. Whitelisted, forbidNonWhitelisted - an unknown
              field is a 400, not a silently ignored value.
     ↓
-Service      All business rules and invariants. Owns transactions.
+Service All business rules and invariants. Owns transactions.
     ↓
-DatabaseService  Parameterised SQL. No business logic.
+DatabaseService Parameterised SQL. No business logic.
 ```
 
 Cross-cutting concerns live in `src/common/`:
@@ -58,7 +58,7 @@ Cross-cutting concerns live in `src/common/`:
 | Path | Responsibility |
 | --- | --- |
 | `common/auth/` | `JwtAuthGuard`, `RolesGuard`, `@Public`, `@Roles`, `@RequirePermissions`, `@CurrentUser` |
-| `common/audit/` | `AuditService.record()` — actor, action, object, IP, metadata |
+| `common/audit/` | `AuditService.record()` - actor, action, object, IP, metadata |
 | `common/database/` | Pool, query helpers, transactions |
 | `common/http/` | Exception filter that attaches a `traceId` and never leaks internals |
 | `common/util/` | ULIDs, reference formatting, AES-256-GCM field encryption, pagination |
@@ -66,7 +66,7 @@ Cross-cutting concerns live in `src/common/`:
 Guards run in a fixed order, declared in `app.module.ts`:
 
 ```
-JwtAuthGuard  →  RolesGuard  →  ThrottlerGuard
+JwtAuthGuard -> RolesGuard -> ThrottlerGuard
 ```
 
 Authenticate first, then authorise, then rate-limit. Reversing the first two would
@@ -92,9 +92,9 @@ leak whether a protected resource exists.
 | `admin` | KPIs, user and role management, settings, audit, fraud signals |
 
 Modules depend on each other explicitly through Nest's DI. The notable edges:
-`legal → payments` (executing an agreement raises the move-in dues),
-`insurance → payments` (a policy request raises a premium payment),
-`marketing → payments` (a package order raises an invoice). Everything else talks to
+`legal -> payments` (executing an agreement raises the move-in dues),
+`insurance -> payments` (a policy request raises a premium payment),
+`marketing -> payments` (a package order raises an invoice). Everything else talks to
 `DatabaseService` and `NotificationsService` only.
 
 ## Provider abstractions
@@ -121,7 +121,7 @@ merchant account.
 service that owns the step, never by the client.
 
 ```
-LEGAL_REVIEW ──▶ CONSULTATION ──▶ AGREEMENT_DRAFT ──▶ AWAITING_SIGNATURES
+LEGAL_REVIEW ── CONSULTATION ── AGREEMENT_DRAFT ── AWAITING_SIGNATURES
                                                              │
                                                     all parties signed
                                                              ▼
@@ -133,9 +133,9 @@ CLOSED ◀── MOVE_OUT ◀── RENEWAL_DUE ◀── ACTIVE ◀── CHECK
 Who moves what:
 
 - `rental.decide(ACCEPT)` creates the tenancy at `LEGAL_REVIEW`, opens a legal case
-  and pauses the listing — in one transaction.
-- `legal.scheduleMeeting` → `CONSULTATION`. `legal.draft` → `AGREEMENT_DRAFT`.
-  `legal.approve` → `AWAITING_SIGNATURES`.
+  and pauses the listing - in one transaction.
+- `legal.scheduleMeeting` -> `CONSULTATION`. `legal.draft` -> `AGREEMENT_DRAFT`.
+  `legal.approve` -> `AWAITING_SIGNATURES`.
 - `legal.sign`, on the last signature, sets `AWAITING_PAYMENT` and calls
   `payments.raiseMoveInDues()`.
 - `payments.markPaid`, once deposit and advance rent are both settled, sets
@@ -145,14 +145,14 @@ Who moves what:
 ## Frontend architecture
 
 App Router with Server Components as the default. A component becomes a Client
-Component (`'use client'`) only when it needs state or an event handler — the
+Component (`'use client'`) only when it needs state or an event handler - the
 wizards, the filter panel, the decision buttons.
 
 Data fetching goes through `lib/api.ts`, which has two entry points:
 
-- `serverApi()` — used in Server Components. Calls the API over loopback and forwards
+- `serverApi()` - used in Server Components. Calls the API over loopback and forwards
   the incoming `cookie` header, so SSR sees exactly what the user is allowed to see.
-- `api()` — used in Client Components. Calls a relative `/api/...` path with
+- `api()` - used in Client Components. Calls a relative `/api/...` path with
   `credentials: 'include'`.
 
 `serverApiOrNull()` swallows 401/403 and returns `null`, which is what the header and
@@ -167,11 +167,11 @@ The visual system is grounded in a specific subject: Indian stamp paper and the
 registrar's office. Deep ledger green (`#1F5D4C`) as the primary, a single ochre
 (`#B8862B`) reserved *exclusively* for verification seals, cool paper white for
 surfaces. Fraunces for display, IBM Plex Sans for body, IBM Plex Mono for anything
-that is data — references, timestamps, statuses.
+that is data - references, timestamps, statuses.
 
 The signature element is **the record spine**: a vertical timestamped timeline that
 appears on the homepage hero, every property page, every tenancy, and as the step
-rail inside both wizards. It is the product's central claim made visible — that the
+rail inside both wizards. It is the product's central claim made visible - that the
 whole tenancy is written down, in order, and both parties see the same thing.
 
 Ochre is load-bearing. If it appears on screen, something has actually been verified.

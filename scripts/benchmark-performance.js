@@ -1,10 +1,10 @@
 /**
- * Odibrick Phase 4 Batch C: Performance Baseline & Latency Benchmarks
- *
- * Reproducible baseline measuring key database queries and domain service methods:
- * - Test conditions: Local MySQL 8.4 on 127.0.0.1:3307, Node.js 20, NestJS context
- * - Metrics: Sample size (N), Min, p50 (median), p90, p95, p99, Max, Mean (avg), StdDev
- */
+  * Odibrick Batch C: Performance Baseline & Latency Benchmarks
+  *
+  * Reproducible baseline measuring key database queries and domain service methods:
+  * Test conditions: Local MySQL 8.4 on 127.0.0.1:3307, Node.js 20, NestJS context
+  * Metrics: Sample size (N), Min, p50 (median), p90, p95, p99, Max, Mean (avg), StdDev
+  */
 require('dotenv').config({ path: require('path').resolve(__dirname, '../apps/api/.env') });
 const { NestFactory } = require('@nestjs/core');
 const { AppModule } = require('../apps/api/dist/app.module');
@@ -43,7 +43,7 @@ function computeStats(samples) {
 
 async function run() {
   console.log('================================================================');
-  console.log('ODIBRICK — PHASE 4 BATCH C: PERFORMANCE & LATENCY BENCHMARKS');
+  console.log('ODIBRICK - BATCH C: PERFORMANCE & LATENCY BENCHMARKS');
   console.log('Test Target: 127.0.0.1:3307/odibrick | Node ' + process.version);
   console.log('================================================================\n');
 
@@ -64,9 +64,9 @@ async function run() {
   const results = {};
 
   try {
-    // -------------------------------------------------------------------------
+
     // Benchmark 1: Filtered Property Search
-    // -------------------------------------------------------------------------
+
     console.log('1. Benchmarking Filtered Property Query (N=100)...');
     const b1Samples = [];
     for (let i = 0; i < 100; i++) {
@@ -83,9 +83,8 @@ async function run() {
     }
     results['DB-1: Property Search with Filters'] = computeStats(b1Samples);
 
-    // -------------------------------------------------------------------------
     // Benchmark 2: Full Tenancy Detail Assembly (8 parallel sub-queries)
-    // -------------------------------------------------------------------------
+
     console.log('2. Benchmarking Multi-Table Tenancy Assembly (N=50)...');
     const b2Samples = [];
     for (let i = 0; i < 50; i++) {
@@ -106,9 +105,8 @@ async function run() {
     }
     results['DB-2: Multi-Table Tenancy Assembly'] = computeStats(b2Samples);
 
-    // -------------------------------------------------------------------------
     // Benchmark 3: Atomic Reference Sequence Generation (Concurrency Stress)
-    // -------------------------------------------------------------------------
+
     console.log('3. Benchmarking Atomic Sequence Generator (20 concurrent requests x 25 batches, N=500 ops)...');
     const b3Samples = [];
     for (let batch = 0; batch < 25; batch++) {
@@ -121,9 +119,8 @@ async function run() {
     }
     results['DB-3: Atomic Sequence 20-Concurrent Batch'] = computeStats(b3Samples);
 
-    // -------------------------------------------------------------------------
     // Benchmark 4: Financial Ledger & Transaction Aggregation
-    // -------------------------------------------------------------------------
+
     console.log('4. Benchmarking Financial Ledger Aggregation (N=100)...');
     const b4Samples = [];
     for (let i = 0; i < 100; i++) {
@@ -143,9 +140,8 @@ async function run() {
     }
     results['DB-4: Financial Ledger & Settlement Aggregation'] = computeStats(b4Samples);
 
-    // -------------------------------------------------------------------------
     // Benchmark 5: Audit Log Retrieval by Entity
-    // -------------------------------------------------------------------------
+
     console.log('5. Benchmarking Audit Log Retrieval (N=100)...');
     const b5Samples = [];
     for (let i = 0; i < 100; i++) {
@@ -161,9 +157,8 @@ async function run() {
     }
     results['DB-5: Audit Log Retrieval'] = computeStats(b5Samples);
 
-    // -------------------------------------------------------------------------
-    // Benchmark 6: Service Layer — RentalService.tenancyDetail
-    // -------------------------------------------------------------------------
+    // Benchmark 6: Service Layer - RentalService.tenancyDetail
+
     console.log('6. Benchmarking RentalService.tenancyDetail (N=50)...');
     const b6Samples = [];
     for (let i = 0; i < 50; i++) {
@@ -174,9 +169,8 @@ async function run() {
     }
     results['SVC-1: RentalService.tenancyDetail'] = computeStats(b6Samples);
 
-    // -------------------------------------------------------------------------
     // Print Formatted Report
-    // -------------------------------------------------------------------------
+
     console.log('\n================================================================');
     console.log('BENCHMARK RESULTS SUMMARY (LATENCY IN MILLISECONDS)');
     console.log('================================================================');

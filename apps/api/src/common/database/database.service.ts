@@ -6,9 +6,9 @@ import { ConfigService } from '@nestjs/config';
 import mysql, { Pool, PoolConnection, RowDataPacket, ResultSetHeader } from 'mysql2/promise';
 
 /**
- * Thin data-access layer over a mysql2 pool.
- * Every query is parameterised — string interpolation of user input is never allowed.
- */
+  * Thin data-access layer over a mysql2 pool.
+  * Every query is parameterised - string interpolation of user input is never allowed.
+  */
 @Injectable()
 export class DatabaseService implements OnModuleInit, OnModuleDestroy {
   private readonly logger = new Logger(DatabaseService.name);
@@ -72,9 +72,9 @@ export class DatabaseService implements OnModuleInit, OnModuleDestroy {
   }
 
   /**
-   * Returns true ONLY when AUTO_RUN_MIGRATIONS has the exact string value 'true'.
-   * By default, startup never executes DDL automatically.
-   */
+    * Returns true ONLY when AUTO_RUN_MIGRATIONS has the exact string value 'true'.
+    * By default, startup never executes DDL automatically.
+    */
   isAutoMigrationEnabled(db?: any): boolean {
     if (db?.autoRunMigrations !== undefined) {
       return db.autoRunMigrations === 'true';
@@ -87,9 +87,9 @@ export class DatabaseService implements OnModuleInit, OnModuleDestroy {
   }
 
   /**
-   * Fail-closed startup guard: if a DR restore sentinel table exists and its status is not
-   * RECONCILED_COMPLETE, refuse to boot the API so an interrupted restore can never serve traffic.
-   */
+    * Fail-closed startup guard: if a DR restore sentinel table exists and its status is not
+    * RECONCILED_COMPLETE, refuse to boot the API so an interrupted restore can never serve traffic.
+    */
   private async verifyDrRestoreSentinel(conn: any, databaseName: string): Promise<void> {
     if (!conn || typeof conn.query !== 'function' || !databaseName) return;
     try {
@@ -325,9 +325,9 @@ export class DatabaseService implements OnModuleInit, OnModuleDestroy {
   }
 
   /**
-   * Generates the next atomic sequence number for a named sequence.
-   * Concurrency-safe across all threads and connections using MySQL row-level locking.
-   */
+    * Generates the next atomic sequence number for a named sequence.
+    * Concurrency-safe across all threads and connections using MySQL row-level locking.
+    */
   async nextSequence(sequenceName: string, conn?: PoolConnection): Promise<number> {
     const runner = conn || this.pool;
     await runner.execute(

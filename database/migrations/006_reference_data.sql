@@ -1,6 +1,4 @@
--- =====================================================================
--- ODIBRICK · 006 · Reference data (not demo data — required to run)
--- =====================================================================
+-- Reference data (not demo data - required to run)
 SET NAMES utf8mb4;
 
 INSERT INTO roles (code, name, description, is_staff) VALUES
@@ -103,7 +101,6 @@ SELECT r.id, p.id FROM roles r JOIN permissions p
   ON p.code IN ('agreement.sign','inspection.create','inspection.acknowledge','payment.read')
 WHERE r.code = 'TENANT';
 
--- ---------------------------------------------------------------------
 INSERT INTO amenities (code, name, category, icon) VALUES
  ('LIFT','Lift','BUILDING','lift'),
  ('POWER_BACKUP','Power backup','UTILITY','power'),
@@ -131,9 +128,7 @@ INSERT INTO amenities (code, name, category, icon) VALUES
  ('WASTE_DISPOSAL','Waste disposal','UTILITY','waste')
 ON DUPLICATE KEY UPDATE name = VALUES(name);
 
--- ---------------------------------------------------------------------
 -- clause library: drafting aids for the legal team, never auto-binding
--- ---------------------------------------------------------------------
 INSERT INTO clause_library (code, title, category, body_template, is_mandatory, version) VALUES
  ('RENT_AMOUNT','Rent and payment date','RENT',
   'The Licensee shall pay a monthly licence fee of INR {{rent_amount}} on or before the {{rent_due_day}} day of each calendar month to the Licensor.',1,1),
@@ -159,7 +154,6 @@ INSERT INTO clause_library (code, title, category, body_template, is_mandatory, 
   'Disputes shall first be referred to the Odibrick dispute process. Nothing herein limits either party''s statutory remedies under applicable law.',0,1)
 ON DUPLICATE KEY UPDATE title = VALUES(title);
 
--- ---------------------------------------------------------------------
 INSERT INTO commission_rules
  (code, name, applies_to, basis, percent_value, flat_value, min_amount, payer, tax_rate, effective_from) VALUES
  ('STD_ANNUAL','Standard annual service fee','STANDARD','PERCENT_OF_MONTHLY_RENT',50.00,NULL,2500.00,'OWNER',18.00,'2026-01-01'),
@@ -193,7 +187,6 @@ INSERT INTO insurance_products
   'A platform service: structured evidence pack and dispute handling. Not an insurance product and not a guarantee of refund.',0.00,12,1)
 ON DUPLICATE KEY UPDATE name = VALUES(name);
 
--- ---------------------------------------------------------------------
 INSERT INTO platform_settings (setting_key, value_json, group_name, description) VALUES
  ('brand.name','"Odibrick"','brand','Public brand name'),
  ('brand.promise','"Property, protected."','brand','Positioning line'),

@@ -28,7 +28,7 @@ export class HealthController {
     const storageHealth = await this.storage.checkHealth();
     const status = database === 'up' && storageHealth.status === 'up' ? 'ok' : 'degraded';
 
-    // The restricted partner portal exposes only an overall status — no driver or dependency detail.
+    // The restricted partner portal exposes only an overall status - no driver or dependency detail.
     if (this.partnerAuth.isPartnerOnboardingMode()) {
       return { status, timestamp: new Date().toISOString() };
     }

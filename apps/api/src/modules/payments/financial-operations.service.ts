@@ -66,9 +66,7 @@ export class FinancialOperationsService {
     return `ODB-EXC-${year}-${String(nextSeq).padStart(6, '0')}`;
   }
 
-  /**
-   * 1. Central Financial Operations & Accounting Control Overview
-   */
+  // 1. Central Financial Operations & Accounting Control Overview
   async getControlOverview(user: AuthUser, periodStart?: string, periodEnd?: string) {
     if (!this.isManagement(user)) {
       throw new ForbiddenException('Only Odibrick Management can access the Financial Control Overview.');
@@ -252,9 +250,7 @@ export class FinancialOperationsService {
     };
   }
 
-  /**
-   * 2. Execute Financial Reconciliation Run
-   */
+  // 2. Execute Financial Reconciliation Run
   async runReconciliation(user: AuthUser, dto: StartReconciliationRunDto, req?: Request) {
     if (!this.isManagement(user)) {
       throw new ForbiddenException('Only Odibrick Management can execute reconciliation runs.');
@@ -304,7 +300,7 @@ export class FinancialOperationsService {
     let recordsScanned = 0;
     let matchedRecords = 0;
 
-    // Rule 1: Payments marked PAID but missing payment_transactions or settlement
+    // Payments marked PAID but missing payment_transactions or settlement
     const paidPayments = await this.db.query<any>(
       `SELECT p.*, pt.id AS txn_id, pt.status AS txn_status
          FROM payments p
@@ -333,7 +329,7 @@ export class FinancialOperationsService {
       }
     }
 
-    // Rule 2: Platform revenue payment is PAID but invoice is missing
+    // Platform revenue payment is PAID but invoice is missing
     const uninvoicedRev = await this.db.query<any>(
       `SELECT p.*, inv.id AS existing_invoice_id, inv.status AS inv_status
          FROM payments p
@@ -364,7 +360,7 @@ export class FinancialOperationsService {
       }
     }
 
-    // Rule 3: Invoice exists with amount mismatch against underlying payment
+    // Invoice exists with amount mismatch against underlying payment
     const invoices = await this.db.query<any>(
       `SELECT inv.*, p.total_amount AS payment_total, p.status AS payment_status
          FROM invoices inv
@@ -392,7 +388,7 @@ export class FinancialOperationsService {
       }
     }
 
-    // Rule 4: Payout marked PAID but missing external reference or reconciliation mismatch
+    // Payout marked PAID but missing external reference or reconciliation mismatch
     const payouts = await this.db.query<any>(
       `SELECT op.*,
               (SELECT COALESCE(SUM(CASE WHEN item_type = 'RECEIVABLE' THEN amount ELSE -amount END), 0)
@@ -431,7 +427,7 @@ export class FinancialOperationsService {
       }
     }
 
-    // Rule 5: Duplicate active payouts containing the same source payment
+    // Duplicate active payouts containing the same source payment
     const duplicatePayoutItems = await this.db.query<any>(
       `SELECT opi.payment_id, GROUP_CONCAT(op.payout_number) AS payout_numbers, COUNT(*) as c
          FROM owner_payout_items opi
@@ -454,7 +450,7 @@ export class FinancialOperationsService {
       });
     }
 
-    // Rule 6: Maintenance records with completed cost but no corresponding payment
+    // Maintenance records with completed cost but no corresponding payment
     const unbilledMaint = await this.db.query<any>(
       `SELECT mr.*, p.id AS payment_id
          FROM maintenance_requests mr
@@ -484,7 +480,7 @@ export class FinancialOperationsService {
       }
     }
 
-    // Rule 7: Active disputes on tenancies where payouts or settlements are proceeding unchecked
+    // Active disputes on tenancies where payouts or settlements are proceeding unchecked
     const disputedTenancies = await this.db.query<any>(
       `SELECT d.id AS dispute_id, d.case_number, d.amount_claimed, d.tenancy_id,
               op.id AS payout_id, op.payout_number
@@ -511,7 +507,7 @@ export class FinancialOperationsService {
       });
     }
 
-    // Rule 8: Commercial Obligations consistency checks
+    // Commercial Obligations consistency checks
     const commercialInconsistencies = await this.db.query<any>(
       `SELECT co.*, p.status AS actual_payment_status, p.total_amount AS actual_payment_amount
          FROM commercial_obligations co
@@ -552,7 +548,7 @@ export class FinancialOperationsService {
       }
     }
 
-    // Rule 9: Marketplace & Promotion consistency checks
+    // Marketplace & Promotion consistency checks
     const marketplacePromotions = await this.db.query<any>(
       `SELECT lp.*,
               p.status AS actual_payment_status,
@@ -683,9 +679,7 @@ export class FinancialOperationsService {
     return this.getReconciliationRun(user, runId);
   }
 
-  /**
-   * 3. Reconciliation Runs Queries
-   */
+  // 3. Reconciliation Runs Queries
   async listReconciliationRuns(user: AuthUser, dto: QueryReconciliationRunsDto) {
     if (!this.isManagement(user)) {
       throw new ForbiddenException('Only Odibrick Management can access reconciliation runs.');
@@ -763,9 +757,7 @@ export class FinancialOperationsService {
     };
   }
 
-  /**
-   * 4. Financial Exceptions Management
-   */
+  // 4. Financial Exceptions Management
   async listExceptions(user: AuthUser, dto: QueryExceptionsDto) {
     if (!this.isManagement(user)) {
       throw new ForbiddenException('Only Odibrick Management can access financial exceptions.');
@@ -1000,9 +992,7 @@ export class FinancialOperationsService {
     return this.getException(user, id);
   }
 
-  /**
-   * 5. Financial Periods & Accounting Close
-   */
+  // 5. Financial Periods & Accounting Close
   async listPeriods(user: AuthUser, dto: QueryPeriodsDto) {
     if (!this.isManagement(user)) {
       throw new ForbiddenException('Only Odibrick Management can access financial periods.');
@@ -1201,9 +1191,7 @@ export class FinancialOperationsService {
     return this.getPeriod(user, id);
   }
 
-  /**
-   * 6. Source Coverage Classification
-   */
+  // 6. Source Coverage Classification
   async getSourceCoverage(user: AuthUser, dto: QuerySourceCoverageDto) {
     if (!this.isManagement(user)) {
       throw new ForbiddenException('Only Odibrick Management can access financial source coverage.');
@@ -1312,9 +1300,7 @@ export class FinancialOperationsService {
     };
   }
 
-  /**
-   * 7. Detailed Platform Revenue Breakdown
-   */
+  // 7. Detailed Platform Revenue Breakdown
   async getPlatformRevenueBreakdown(user: AuthUser, periodStart?: string, periodEnd?: string) {
     if (!this.isManagement(user)) {
       throw new ForbiddenException('Only Odibrick Management can inspect platform revenue breakdown.');

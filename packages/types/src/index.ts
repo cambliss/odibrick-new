@@ -1,9 +1,9 @@
 /**
- * Shared vocabulary between the API and the web app.
- *
- * These mirror the ENUM definitions in database/migrations. When you change one
- * there, change it here — nothing enforces the correspondence automatically.
- */
+  * Shared vocabulary between the API and the web app.
+  *
+  * These mirror the ENUM definitions in database/migrations. When you change one
+  * there, change it here - nothing enforces the correspondence automatically.
+  */
 
 export type RoleCode =
   | 'SUPER_ADMIN' | 'ADMIN' | 'LEGAL_TEAM' | 'KYC_TEAM' | 'MARKETING_TEAM'
@@ -49,9 +49,9 @@ export type InspectionKind = 'CHECK_IN' | 'PERIODIC' | 'MAINTENANCE' | 'MOVE_OUT
 export type ConditionRating = 'NEW' | 'GOOD' | 'FAIR' | 'DAMAGED' | 'MISSING';
 
 /**
- * The distinction the protection module depends on: a contract issued by a
- * licensed insurer, versus something Odibrick itself does. Never collapse these.
- */
+  * The distinction the protection module depends on: a contract issued by a
+  * licensed insurer, versus something Odibrick itself does. Never collapse these.
+  */
 export type OfferingType = 'INSURANCE_POLICY' | 'ODIBRICK_SERVICE';
 
 export interface Paginated<T> {

@@ -7,7 +7,7 @@ const { DatabaseService } = require('../apps/api/dist/common/database/database.s
 
 async function main() {
   console.log('========================================================================');
-  console.log('ODIBRICK — ADMIN PROPERTY MANAGEMENT WORKSPACE VERIFICATION SUITE');
+  console.log('ODIBRICK - ADMIN PROPERTY MANAGEMENT WORKSPACE VERIFICATION SUITE');
   console.log('========================================================================\n');
 
   const app = await NestFactory.createApplicationContext(AppModule, { logger: false });
@@ -20,7 +20,7 @@ async function main() {
 
   function assert(condition, message) {
     if (condition) {
-      console.log(`  ✓ PASS: ${message}`);
+      console.log(`   PASS: ${message}`);
       passed++;
     } else {
       console.error(`  ✗ FAIL: ${message}`);
@@ -108,9 +108,9 @@ async function main() {
   };
 
   try {
-    // -------------------------------------------------------------------------
+
     // Setup isolated test properties
-    // -------------------------------------------------------------------------
+
     console.log('--- 1. Setting up test properties inventory ---');
     const propOwner = await propertiesService.create(ownerA, {
       title: 'Admin Mgmt Test Unit Koramangala 3 BHK',
@@ -166,9 +166,8 @@ async function main() {
     assert(propAgent && propAgent.id, `Created Agent property #${propAgent.id}`);
     assert(propBuilder && propBuilder.id, `Created Builder property #${propBuilder.id}`);
 
-    // -------------------------------------------------------------------------
     // Test 1 & 2: Admin & Super Admin open Property Management & list all inventory
-    // -------------------------------------------------------------------------
+
     console.log('\n--- 2. Admin & Super Admin Global Inventory Access ---');
     const adminInventory = await marketplaceService.listMarketplaceListings(admin, { page: 1, perPage: 50 });
     assert(adminInventory && adminInventory.data && adminInventory.data.length > 0, `Admin listed ${adminInventory.data.length} properties across platform`);
@@ -186,9 +185,8 @@ async function main() {
     assert(foundAgentProp !== undefined, 'Admin sees Agent listed property');
     assert(foundBuilderProp !== undefined, 'Admin sees Builder inventory property');
 
-    // -------------------------------------------------------------------------
     // Test 3: KPI Overview Data
-    // -------------------------------------------------------------------------
+
     console.log('\n--- 3. Property Management KPIs & Overview ---');
     const overview = await marketplaceService.getMarketplaceOverview(admin);
     assert(overview && overview.totals, 'Overview totals retrieved');
@@ -196,9 +194,8 @@ async function main() {
     assert(typeof overview.totals.activeListings === 'number', 'Active listings metric calculated');
     assert(typeof overview.totals.draftListings === 'number', 'Draft listings metric calculated');
 
-    // -------------------------------------------------------------------------
     // Test 4: Search functionality
-    // -------------------------------------------------------------------------
+
     console.log('\n--- 4. Search Functionality ---');
     const searchResultTitle = await marketplaceService.listMarketplaceListings(admin, { q: 'Golfshire' });
     assert(searchResultTitle.data.some((p) => p.id === propBuilder.id), 'Search by keyword (Golfshire) returned target property');
@@ -209,9 +206,8 @@ async function main() {
     const searchResultLocality = await marketplaceService.listMarketplaceListings(admin, { q: 'Koramangala' });
     assert(searchResultLocality.data.some((p) => p.id === propOwner.id), 'Search by locality (Koramangala) returned target property');
 
-    // -------------------------------------------------------------------------
     // Test 5, 6, 7, 8: Filtering functionality
-    // -------------------------------------------------------------------------
+
     console.log('\n--- 5. Filtering Functionality ---');
     const filterDraft = await marketplaceService.listMarketplaceListings(admin, { status: 'DRAFT' });
     assert(filterDraft.data.every((p) => p.status === 'DRAFT'), 'Status filter DRAFT returned only draft properties');
@@ -225,9 +221,8 @@ async function main() {
     const filterDeficientPhotos = await marketplaceService.listMarketplaceListings(admin, { photoFilter: 'DEFICIENT' });
     assert(filterDeficientPhotos.data.some((p) => p.id === propOwner.id), 'Photo filter DEFICIENT (<4 photos) returned target property');
 
-    // -------------------------------------------------------------------------
     // Test 9 & 10: Admin Inspect & Edit Property
-    // -------------------------------------------------------------------------
+
     console.log('\n--- 6. Admin Property Detail & Edit Integration ---');
     const propDetail = await marketplaceService.getListingDetail(admin, propOwner.id);
     const detailId = propDetail?.id || propDetail?.property?.id;
@@ -243,9 +238,8 @@ async function main() {
     assert(editRes.title === 'Admin Mgmt Verified & Updated Unit in Koramangala', 'Admin successfully updated property title');
     assert(Number(editRes.rentAmount) === 58000, 'Admin successfully updated property rent to ₹58,000');
 
-    // -------------------------------------------------------------------------
     // Test 11: Media Management Integration
-    // -------------------------------------------------------------------------
+
     console.log('\n--- 7. Media Management by Admin ---');
     const img1 = await propertiesService.attachImage(admin, propOwner.id, 'properties/test_admin_living.jpg', 'Living Room', 'LIVING_ROOM');
     const img2 = await propertiesService.attachImage(admin, propOwner.id, 'properties/test_admin_bed.jpg', 'Master Bed', 'BEDROOM');
@@ -260,9 +254,8 @@ async function main() {
     const imagesList = await propertiesService.getImages(admin, propOwner.id);
     assert(imagesList.length >= 4, `Admin retrieved ${imagesList.length} photos for property`);
 
-    // -------------------------------------------------------------------------
     // Test 12: Moderation Governance Actions (Approve, Suspend, Restore)
-    // -------------------------------------------------------------------------
+
     console.log('\n--- 8. Moderation & Governance Workflows ---');
     const modApprove = await marketplaceService.moderateListing(admin, propOwner.id, {
       decision: 'APPROVE',
@@ -282,9 +275,8 @@ async function main() {
     });
     assert(modRestore.status === 'ACTIVE', 'Admin restored listing -> Status returned to ACTIVE');
 
-    // -------------------------------------------------------------------------
     // Test 13: Promotion & Visibility Override
-    // -------------------------------------------------------------------------
+
     console.log('\n--- 9. Promotion Override Actions ---');
     const overrideRes = await marketplaceService.managementOverridePromotion(admin, propOwner.id, {
       action: 'FEATURE',
@@ -296,9 +288,8 @@ async function main() {
     const propAfterOverride = await db.one('SELECT visibility_tier, is_featured FROM properties WHERE id = ?', [propOwner.id]);
     assert(propAfterOverride.visibility_tier === 'FEATURED' && propAfterOverride.is_featured === 1, 'Property visibility tier updated to FEATURED in database');
 
-    // -------------------------------------------------------------------------
     // Test 14: Non-Management Scoping & IDOR Isolation
-    // -------------------------------------------------------------------------
+
     console.log('\n--- 10. Provider Scope & IDOR Security ---');
     const ownerListings = await marketplaceService.listMarketplaceListings(ownerA, { page: 1, perPage: 50 });
     assert(ownerListings.data.every((p) => p.lister.id === ownerA.id), 'Owner A only sees their own listings in marketplace query');
@@ -313,9 +304,8 @@ async function main() {
     }
     assert(ownerIDORBlocked, 'Owner A blocked from modifying Agent property (IDOR protected)');
 
-    // -------------------------------------------------------------------------
     // Test 15: Unauthorized Roles Negative Testing
-    // -------------------------------------------------------------------------
+
     console.log('\n--- 11. Unauthorized Roles Negative Tests ---');
     let tenantBlocked = false;
     try {
@@ -347,17 +337,15 @@ async function main() {
     }
     assert(kycBlocked, 'KYC_TEAM blocked from general property editing (403 Forbidden)');
 
-    // -------------------------------------------------------------------------
     // Test 16: Public Listing Access
-    // -------------------------------------------------------------------------
+
     console.log('\n--- 12. Public Listing Verification ---');
     const lookupIdentifier = propOwner.publicId || propOwner.slug || String(propOwner.id);
     const publicProp = await propertiesService.findBySlugOrPublicId(lookupIdentifier);
     assert(publicProp && publicProp.title.includes('Verified & Updated'), 'Public property reflects admin update');
 
-    // -------------------------------------------------------------------------
     // Cleanup test records
-    // -------------------------------------------------------------------------
+
     console.log('\n--- Cleaning up temporary test records ---');
     await db.execute('DELETE FROM property_images WHERE property_id IN (?, ?, ?)', [propOwner.id, propAgent.id, propBuilder.id]);
     await db.execute('DELETE FROM property_amenities WHERE property_id IN (?, ?, ?)', [propOwner.id, propAgent.id, propBuilder.id]);

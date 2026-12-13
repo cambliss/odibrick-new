@@ -6,7 +6,7 @@ const mysql = require('mysql2/promise');
 
 async function main() {
   console.log('========================================================================');
-  console.log('ODIBRICK — PROPERTY IMAGE BROWSER DELIVERY VERIFICATION SUITE');
+  console.log('ODIBRICK - PROPERTY IMAGE BROWSER DELIVERY VERIFICATION SUITE');
   console.log('========================================================================\n');
 
   const app = await NestFactory.create(AppModule, { logger: false });
@@ -19,7 +19,7 @@ async function main() {
 
   function assert(condition, message) {
     if (condition) {
-      console.log(`  ✓ PASS: ${message}`);
+      console.log(`   PASS: ${message}`);
       passed++;
     } else {
       console.error(`  ✗ FAIL: ${message}`);
@@ -116,7 +116,7 @@ async function main() {
   const loginRes = await request(server)
     .post('/api/auth/login')
     .send({ email: 'super_admin@demo.odibrick.test', password: 'Password@123' });
-  
+
   if (loginRes.status === 200 && loginRes.body.accessToken) {
     const token = loginRes.body.accessToken;
     const uploadRes = await request(server)

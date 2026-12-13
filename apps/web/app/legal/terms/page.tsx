@@ -18,7 +18,7 @@ export default function TermsOfServicePage() {
       </div>
 
       <div className="rounded-lg border-2 border-amber-300 bg-amber-50 p-4 text-xs text-amber-900" role="alert">
-        <p className="font-semibold">⚠️ Legal Review Notice</p>
+        <p className="font-semibold">Legal Review Notice</p>
         <p className="mt-1">
           This document represents the operational draft terms for Odibrick. Specific statutory representations,
           state-specific stamp duty workflows, and arbitration clauses remain subject to formal review and ratification

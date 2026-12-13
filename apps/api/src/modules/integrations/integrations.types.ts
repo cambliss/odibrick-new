@@ -96,7 +96,7 @@ export interface ConfigValidationResult {
   maskedConfig?: Record<string, any>;
 }
 
-// ------------------------------------------------------------------ CAPABILITY INTERFACES
+// CAPABILITY INTERFACES
 export interface EmailSendInput {
   to: string;
   subject: string;

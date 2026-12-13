@@ -1,7 +1,7 @@
 /**
- * Professional deterministic PDF 1.4 document generator for Tax & GST Invoices.
- * Produces standards-compliant PDF binary streams with vector typography and tables.
- */
+  * Professional deterministic PDF 1.4 document generator for Tax & GST Invoices.
+  * Produces standards-compliant PDF binary streams with vector typography and tables.
+  */
 
 export interface InvoicePdfData {
   invoiceNumber: string;

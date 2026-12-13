@@ -334,7 +334,7 @@ export function AdminLeadsClient() {
               staleOnly ? 'bg-red-600 text-white font-semibold' : 'bg-red-50 text-red-700 hover:bg-red-100'
             }`}
           >
-            ⚠ Stale SLAs
+            Stale SLAs
           </button>
           <button
             onClick={() => { setDuplicateOnly(!duplicateOnly); setSelectedStatus('ALL'); setStaleOnly(false); setSpamOnly(false); }}
@@ -436,7 +436,7 @@ export function AdminLeadsClient() {
                         </span>
                         {lead.isStale && (
                           <span className="text-[10px] font-bold text-red-700 bg-red-100 px-1.5 py-0.2 rounded">
-                            ⚠ Stale SLA
+                            Stale SLA
                           </span>
                         )}
                         {lead.isDuplicate && (

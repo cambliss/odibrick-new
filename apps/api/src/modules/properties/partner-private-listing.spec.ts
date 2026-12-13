@@ -54,7 +54,7 @@ const completeDraftRow = {
   published_at: null,
 };
 
-describe('Phase 8B — Direct Private Listing Lifecycle & Archive-Only Enforcement', () => {
+describe('Direct Private Listing Lifecycle & Archive-Only Enforcement', () => {
   let db: jest.Mocked<Partial<DatabaseService>>;
   let audit: { record: jest.Mock };
   let notifications: { send: jest.Mock; sendMany: jest.Mock };
@@ -200,7 +200,7 @@ describe('Phase 8B — Direct Private Listing Lifecycle & Archive-Only Enforceme
   it('keeps LISTED_PRIVATELY excluded from public search, detail, sitemap, and facets', async () => {
     const service = await buildService('PARTNER_ONBOARDING');
 
-    // Public search strictly filters p.status = 'ACTIVE'
+    // Public search filters p.status = 'ACTIVE'
     (db.query as jest.Mock).mockResolvedValueOnce([]);
     (db.one as jest.Mock).mockResolvedValueOnce({ total: 0 });
     await service.search({} as any);
@@ -221,7 +221,7 @@ describe('Phase 8B — Direct Private Listing Lifecycle & Archive-Only Enforceme
     expect(owned.status).toBe('LISTED_PRIVATELY');
     expect(owned.addressLine1).toBe(completeDraftRow.address_line1);
 
-    // Sitemap & facets strictly filter status = 'ACTIVE' AND deleted_at IS NULL
+    // Sitemap & facets filter status = 'ACTIVE' AND deleted_at IS NULL
     (db.query as jest.Mock).mockClear();
     (db.query as jest.Mock).mockResolvedValueOnce([]);
     await service.sitemapEntries();

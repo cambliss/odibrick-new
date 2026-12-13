@@ -1,29 +1,29 @@
 /**
- * ODIBRICK — PROPERTY IMAGE FORMAT SUPPORT & SECURITY VERIFICATION SUITE
- * ======================================================================
- * Tests explicit support for:
- *   - JPG / JPEG
- *   - JFIF
- *   - Typo extension normalization (e.g. .jifi with valid JPEG magic bytes)
- *   - PNG
- *   - WebP
- *   - HEIC
- *   - HEIF
- *   - AVIF
- *   - GIF
- *
- * Tests rejection for:
- *   - SVG (active/vector document format)
- *   - EXE / Binary scripts
- *   - PDF / Documents
- *   - Spoofed MIME types (.jpg extension with binary garbage)
- *   - Oversized images (>10 MB)
- *
- * Tests workflow integration:
- *   - New property wizard upload
- *   - Property media uploader & cover selection
- *   - Public image delivery via /api/storage/
- */
+  * ODIBRICK - PROPERTY IMAGE FORMAT SUPPORT & SECURITY VERIFICATION SUITE
+  *
+  * Tests explicit support for:
+  * JPG / JPEG
+  * JFIF
+  * Typo extension normalization (e.g. .jifi with valid JPEG magic bytes)
+  * PNG
+  * WebP
+  * HEIC
+  * HEIF
+  * AVIF
+  * GIF
+  *
+  * Tests rejection for:
+  * SVG (active/vector document format)
+  * EXE / Binary scripts
+  * PDF / Documents
+  * Spoofed MIME types (.jpg extension with binary garbage)
+  * Oversized images (>10 MB)
+  *
+  * Tests workflow integration:
+  * New property wizard upload
+  * Property media uploader & cover selection
+  * Public image delivery via /api/storage/
+  */
 
 const { NestFactory } = require('@nestjs/core');
 const { AppModule } = require('../apps/api/dist/app.module');
@@ -40,7 +40,7 @@ let failed = 0;
 
 function assert(condition, message) {
   if (condition) {
-    console.log(`  ✓ PASS: ${message}`);
+    console.log(`   PASS: ${message}`);
     passed++;
   } else {
     console.error(`  ✗ FAIL: ${message}`);
@@ -108,7 +108,7 @@ function createMockMulterFile(filename, buffer, mimetype = 'application/octet-st
 
 async function run() {
   console.log('========================================================================');
-  console.log('ODIBRICK — PROPERTY PHOTO FORMAT SUPPORT & SECURITY VERIFICATION');
+  console.log('ODIBRICK - PROPERTY PHOTO FORMAT SUPPORT & SECURITY VERIFICATION');
   console.log('========================================================================\n');
 
   app = await NestFactory.createApplicationContext(AppModule, { logger: false });
@@ -126,7 +126,7 @@ async function run() {
   const testPropIds = [];
 
   try {
-    // --- SECTION 1: FORMAT ACCEPTANCE MATRIX ---
+    // SECTION 1: FORMAT ACCEPTANCE MATRIX ---
     console.log('--- 1. Testing Supported Image Formats ---');
 
     // 1.1 JPG
@@ -179,7 +179,7 @@ async function run() {
     const gifStored = await storage.store(gifFile, 'properties/usr_owner_008');
     assert(gifStored && gifStored.storageKey.endsWith('.gif'), 'GIF: Accepted and stored with .gif extension');
 
-    // --- SECTION 2: NEGATIVE SECURITY & SPOOFING REJECTION ---
+    // SECTION 2: NEGATIVE SECURITY & SPOOFING REJECTION ---
     console.log('\n--- 2. Testing Rejection of Disallowed & Spoofed Formats ---');
 
     // 2.1 SVG Rejection
@@ -247,7 +247,7 @@ async function run() {
     }
     assert(oversizedRejected, 'Oversized image (11 MB): Rejected exceeding 10 MB limit');
 
-    // --- SECTION 3: END-TO-END PROPERTY ATTACHMENT & MEDIA MANAGEMENT ---
+    // SECTION 3: END-TO-END PROPERTY ATTACHMENT & MEDIA MANAGEMENT ---
     console.log('\n--- 3. Testing Property Attachment with Expanded Formats ---');
 
     const propRes = await properties.create(ownerUser, {
@@ -299,7 +299,7 @@ async function run() {
     assert(publicProp.images.length === 4, `Public listing returns 4 images`);
     assert(publicProp.images[0].storage_key === jifiStored.storageKey, 'Primary public cover reflects updated image');
 
-    // --- SECTION 4: FORMAT REPORT SUMMARY ---
+    // SECTION 4: FORMAT REPORT SUMMARY ---
     console.log('\n--- 4. Summary Format Support Table ---');
     console.log('  --------------------------------------------------');
     console.log('  FORMAT      STATUS                  VERDICT');

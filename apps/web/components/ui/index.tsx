@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 
-/* ------------------------------------------------------------------ button */
+/* button */
 type ButtonProps = {
   children: ReactNode;
   variant?: 'primary' | 'secondary' | 'ghost' | 'danger';
@@ -48,7 +48,7 @@ export function Button({
   );
 }
 
-/* -------------------------------------------------------------------- card */
+/* card */
 export function Card({ children, className = '' }: { children: ReactNode; className?: string }) {
   return <div className={`rounded-card border border-line bg-white shadow-card ${className}`}>{children}</div>;
 }
@@ -65,7 +65,7 @@ export function CardHeader({ title, action, note }: { title: string; action?: Re
   );
 }
 
-/* ------------------------------------------------------------------- badge */
+/* badge */
 export function Badge({
   children, tone = 'neutral', className = '',
 }: { children: ReactNode; tone?: 'neutral' | 'seal' | 'ochre' | 'alert' | 'info'; className?: string }) {
@@ -85,7 +85,7 @@ export function Badge({
   );
 }
 
-/* ------------------------------------------------------------ status chips */
+/* status chips */
 const STATUS_TONES: Record<string, 'neutral' | 'seal' | 'ochre' | 'alert' | 'info'> = {
   ACTIVE: 'seal', LISTED_PRIVATELY: 'seal', VERIFIED: 'seal', PAID: 'seal', EXECUTED: 'seal', ACKNOWLEDGED: 'seal', COMPLETED: 'seal', RESOLVED: 'seal',
   DRAFT: 'neutral', CLOSED: 'neutral', ARCHIVED: 'neutral', WITHDRAWN: 'neutral',
@@ -101,7 +101,7 @@ export function StatusChip({ status, label }: { status?: string | null; label?: 
   return <Badge tone={STATUS_TONES[status] ?? 'info'}>{label ?? status.replace(/_/g, ' ')}</Badge>;
 }
 
-/* --------------------------------------------------------------- empty/err */
+/* empty/err */
 export function EmptyState({ title, body, action }: { title: string; body: string; action?: ReactNode }) {
   return (
     <div className="rounded-card border border-dashed border-line bg-white/60 px-6 py-12 text-center">
@@ -124,7 +124,7 @@ export function Skeleton({ className = '' }: { className?: string }) {
   return <div className={`animate-pulse rounded-card bg-line/60 ${className}`} aria-hidden />;
 }
 
-/* --------------------------------------------------------------- data rows */
+/* data rows */
 export function DataRow({ label, value }: { label: string; value: ReactNode }) {
   return (
     <div className="flex items-baseline justify-between gap-4 border-b border-line/70 py-2.5 last:border-0">

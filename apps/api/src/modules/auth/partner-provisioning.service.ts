@@ -112,10 +112,10 @@ const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 const PHONE_RE = /^[0-9]{10}$|^\+[0-9]{11,14}$/;
 
 /**
- * Validates environment configuration for administrative partner CLI commands.
- * Fails closed on missing DB config, invalid APP_ACCESS_MODE, or missing
- * PASSWORD_PEPPER in production. Never silently falls back to a default dev DB.
- */
+  * Validates environment configuration for administrative partner CLI commands.
+  * Fails closed on missing DB config, invalid APP_ACCESS_MODE, or missing
+  * PASSWORD_PEPPER in production. Never silently falls back to a default dev DB.
+  */
 export function validateProvisioningEnv(env: Record<string, string | undefined>): ProvisioningEnvConfig {
   const dbHost = (env.DB_HOST ?? '').trim();
   const dbName = (env.DB_NAME ?? '').trim();
@@ -196,10 +196,10 @@ export class PartnerProvisioningService {
   }
 
   /**
-   * Authenticates an active internal administrator (SUPER_ADMIN or ADMIN)
-   * by verifying their current password against Argon2id + PASSWORD_PEPPER.
-   * Entering an email alone is never sufficient.
-   */
+    * Authenticates an active internal administrator (SUPER_ADMIN or ADMIN)
+    * by verifying their current password against Argon2id + PASSWORD_PEPPER.
+    * Entering an email alone is never sufficient.
+    */
   async authenticateAdminActor(actorEmail: string, actorPassword: string): Promise<AdminActor> {
     const email = normalizeEmail(actorEmail);
     if (!actorPassword || typeof actorPassword !== 'string') {
@@ -234,9 +234,9 @@ export class PartnerProvisioningService {
   }
 
   /**
-   * Revalidates that an authenticated administrator is still ACTIVE and holds
-   * SUPER_ADMIN/ADMIN inside the mutating transaction before committing changes.
-   */
+    * Revalidates that an authenticated administrator is still ACTIVE and holds
+    * SUPER_ADMIN/ADMIN inside the mutating transaction before committing changes.
+    */
   private async revalidateAdminActorInTx(conn: ProvisioningConn, actorId: number): Promise<void> {
     const [rows]: any = await conn.query(
       `SELECT u.id
@@ -256,11 +256,11 @@ export class PartnerProvisioningService {
   }
 
   /**
-   * Guarded one-time initial SUPER_ADMIN bootstrap for a brand-new database.
-   * Refuses if ALLOW_INITIAL_SUPER_ADMIN_BOOTSTRAP is not explicitly authorized
-   * or if ANY SUPER_ADMIN assignment already exists (including suspended/disabled).
-   * Serializes concurrent attempts by locking the SUPER_ADMIN role row FOR UPDATE.
-   */
+    * Guarded one-time initial SUPER_ADMIN bootstrap for a brand-new database.
+    * Refuses if ALLOW_INITIAL_SUPER_ADMIN_BOOTSTRAP is not explicitly authorized
+    * or if ANY SUPER_ADMIN assignment already exists (including suspended/disabled).
+    * Serializes concurrent attempts by locking the SUPER_ADMIN role row FOR UPDATE.
+    */
   async bootstrapSuperAdmin(input: BootstrapSuperAdminInput): Promise<BootstrapSuperAdminResult> {
     if (input.bootstrapAuthorized !== true) {
       throw new ForbiddenException(
@@ -382,7 +382,7 @@ export class PartnerProvisioningService {
     const email = normalizeEmail(input.email);
     const phone = normalizeOptionalPhone(input.phone);
 
-    // Phase 9C: When PARTNER_KYC_ENFORCEMENT_MODE=ENFORCED, prevent CLI/API provisioning without approved KYC!
+    // When PARTNER_KYC_ENFORCEMENT_MODE=ENFORCED, prevent CLI/API provisioning without approved KYC!
     if (this.env.kycEnforcementMode === 'ENFORCED') {
       if (!input.approvedApplicationId) {
         throw new ForbiddenException(

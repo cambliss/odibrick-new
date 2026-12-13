@@ -6,7 +6,7 @@ const { DatabaseService } = require('../apps/api/dist/common/database/database.s
 
 async function run() {
   console.log('======================================================================');
-  console.log('ODIBRICK TENANCY FINANCIAL POSITION & BALANCE SHEET — VERIFICATION');
+  console.log('ODIBRICK TENANCY FINANCIAL POSITION & BALANCE SHEET - VERIFICATION');
   console.log('======================================================================\n');
 
   const app = await NestFactory.createApplicationContext(AppModule, { logger: false });
@@ -19,11 +19,11 @@ async function run() {
   function assert(condition, message) {
     totalTests++;
     if (!condition) {
-      console.error(`❌ FAILED: ${message}`);
+      console.error(` FAILED: ${message}`);
       throw new Error(message);
     }
     passedTests++;
-    console.log(`  ✓ ${message}`);
+    console.log(`   ${message}`);
   }
 
   try {
@@ -73,9 +73,8 @@ async function run() {
       permissions: ['maintenance.service'],
     };
 
-    // -------------------------------------------------------------------------
     // TEST 1: Access Control & RBAC Boundaries
-    // -------------------------------------------------------------------------
+
     console.log('1. ACCESS CONTROL & TENANCY ISOLATION');
 
     // 1. Management can access
@@ -108,9 +107,8 @@ async function run() {
     }
     assert(vendorBlocked, 'Vendor without tenancy permissions is rejected with HTTP 403 Forbidden');
 
-    // -------------------------------------------------------------------------
     // TEST 2: Rent Position & Schedule Calculations
-    // -------------------------------------------------------------------------
+
     console.log('\n2. RENT POSITION & SCHEDULE VERIFICATION');
 
     assert(adminSummary.rent !== undefined, 'Rent position object exists');
@@ -124,13 +122,13 @@ async function run() {
 
     // Verify DB consistency
     const dbRentPaid = await db.one(
-      `SELECT COALESCE(SUM(total_amount), 0) AS s FROM payments 
+      `SELECT COALESCE(SUM(total_amount), 0) AS s FROM payments
         WHERE tenancy_id = 3 AND purpose = 'MONTHLY_RENT' AND status = 'PAID'`
     );
     assert(adminSummary.rent.totalPaid === Number(dbRentPaid?.s ?? 0), 'totalPaid matches database settled payments');
 
     const dbRentOutstanding = await db.one(
-      `SELECT COALESCE(SUM(total_amount), 0) AS s FROM payments 
+      `SELECT COALESCE(SUM(total_amount), 0) AS s FROM payments
         WHERE tenancy_id = 3 AND purpose = 'MONTHLY_RENT' AND status IN ('DUE', 'INITIATED', 'PROCESSING')`
     );
     assert(adminSummary.rent.outstanding === Number(dbRentOutstanding?.s ?? 0), 'outstanding rent matches database unsettled payments');
@@ -138,7 +136,7 @@ async function run() {
     // Overdue calculation
     const todayStr = new Date().toISOString().slice(0, 10);
     const dbOverdueRent = await db.one(
-      `SELECT COALESCE(SUM(total_amount), 0) AS s FROM payments 
+      `SELECT COALESCE(SUM(total_amount), 0) AS s FROM payments
         WHERE tenancy_id = 3 AND purpose = 'MONTHLY_RENT' AND status IN ('DUE', 'INITIATED', 'PROCESSING') AND due_date < ?`,
       [todayStr]
     );
@@ -152,9 +150,8 @@ async function run() {
       assert(firstRow.status !== undefined, 'Schedule row has status');
     }
 
-    // -------------------------------------------------------------------------
     // TEST 3: Security Deposit Position & Holding
-    // -------------------------------------------------------------------------
+
     console.log('\n3. SECURITY DEPOSIT POSITION');
 
     assert(adminSummary.deposit !== undefined, 'Deposit position object exists');
@@ -163,7 +160,7 @@ async function run() {
     assert(typeof adminSummary.deposit.held === 'number', 'Deposit held is numeric');
 
     const dbDepositPaid = await db.one(
-      `SELECT COALESCE(SUM(total_amount), 0) AS s FROM payments 
+      `SELECT COALESCE(SUM(total_amount), 0) AS s FROM payments
         WHERE tenancy_id = 3 AND purpose = 'SECURITY_DEPOSIT' AND status = 'PAID'`
     );
     assert(adminSummary.deposit.paid === Number(dbDepositPaid?.s ?? 0), 'Deposit paid matches database settled deposit payments');
@@ -173,9 +170,8 @@ async function run() {
       assert(adminSummary.deposit.held === adminSummary.deposit.paid, 'Active tenancy deposit held equals deposit paid');
     }
 
-    // -------------------------------------------------------------------------
     // TEST 4: Maintenance Position (Conservative & Distinguishing Estimates)
-    // -------------------------------------------------------------------------
+
     console.log('\n4. MAINTENANCE POSITION & OBLIGATIONS');
 
     assert(adminSummary.maintenance !== undefined, 'Maintenance position object exists');
@@ -187,7 +183,7 @@ async function run() {
 
     // Maintenance ticket estimates without payments do not inflate obligationsOutstanding
     const dbMaintPaymentsOutstanding = await db.one(
-      `SELECT COALESCE(SUM(total_amount), 0) AS s FROM payments 
+      `SELECT COALESCE(SUM(total_amount), 0) AS s FROM payments
         WHERE tenancy_id = 3 AND purpose = 'MAINTENANCE' AND status IN ('DUE', 'INITIATED', 'PROCESSING')`
     );
     assert(
@@ -195,9 +191,8 @@ async function run() {
       'Maintenance outstanding reflects only actual payment records, not raw ticket estimates'
     );
 
-    // -------------------------------------------------------------------------
     // TEST 5: Other Financial Adjustments & Dispute Linkage
-    // -------------------------------------------------------------------------
+
     console.log('\n5. OTHER FINANCIAL ADJUSTMENTS & DISPUTES');
 
     assert(Array.isArray(adminSummary.adjustments), 'Adjustments is an array');
@@ -208,9 +203,8 @@ async function run() {
       assert(adj.payerName !== undefined, 'Adjustment has payerName');
     }
 
-    // -------------------------------------------------------------------------
     // TEST 6: Net Balance Sheet Summary Calculations
-    // -------------------------------------------------------------------------
+
     console.log('\n6. BALANCE SHEET SUMMARY METRICS');
 
     const expectedTenantLiability = adminSummary.payments
@@ -229,22 +223,20 @@ async function run() {
       `netOwnerReceivable (${adminSummary.summary.netOwnerReceivable}) strictly equals unsettled owner receivables`
     );
 
-    // -------------------------------------------------------------------------
     // TEST 7: Tenancy-Scoped Financial Ledger & Transactions
-    // -------------------------------------------------------------------------
+
     console.log('\n7. TENANCY-SCOPED LEDGER & TRANSACTIONS');
 
     assert(Array.isArray(adminSummary.payments), 'Payments ledger is an array');
     assert(Array.isArray(adminSummary.transactions), 'Transactions ledger is an array');
     assert(Array.isArray(adminSummary.timeline), 'Timeline is an array');
 
-    // Ensure all payments in ledger belong strictly to Tenancy 3
+    // Ensure all payments in ledger belong to Tenancy 3
     const allBelong = adminSummary.payments.every((p) => p.referenceCode !== undefined);
     assert(allBelong, 'All ledger payments are properly populated and scoped');
 
-    // -------------------------------------------------------------------------
     // TEST 8: Move-Out & Closed Tenancy Financial Lifecycle
-    // -------------------------------------------------------------------------
+
     console.log('\n8. MOVE-OUT & CLOSED TENANCY LIFECYCLE');
 
     // Setup an isolated move-out test tenancy
@@ -318,11 +310,10 @@ async function run() {
     await db.execute('DELETE FROM payments WHERE tenancy_id = ?', [testTenancyId]);
     await db.execute('DELETE FROM property_timeline WHERE tenancy_id = ?', [testTenancyId]);
     await db.execute('DELETE FROM tenancies WHERE id = ?', [testTenancyId]);
-    console.log('  ✓ Move-out test tenancy verified and cleaned up');
+    console.log('   Move-out test tenancy verified and cleaned up');
 
-    // -------------------------------------------------------------------------
     // TEST 9: Canonical State Preservation & Regression Invariance
-    // -------------------------------------------------------------------------
+
     console.log('\n9. CANONICAL STATE & REGRESSION PRESERVATION');
 
     const canonicalCase = await db.one(
@@ -343,6 +334,6 @@ async function run() {
 }
 
 run().catch((err) => {
-  console.error('\n❌ Verification Failed:', err);
+  console.error('\n Verification Failed:', err);
   process.exit(1);
 });

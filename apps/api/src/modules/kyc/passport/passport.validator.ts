@@ -1,12 +1,12 @@
 import { MrzParseError, MrzResult, parseMrz } from './mrz.parser';
 
 /**
- * Country-agnostic passport input validation.
- *
- * - No country-specific passport-number pattern is enforced (formats differ
- *   across issuers); only a generic sanity pattern is applied.
- * - Results are for triage only: nothing here proves a passport is authentic.
- */
+  * Country-agnostic passport input validation.
+  *
+  * No country-specific passport-number pattern is enforced (formats differ
+  * across issuers); only a generic sanity pattern is applied.
+  * Results are for triage only: nothing here proves a passport is authentic.
+  */
 
 export type MatchLevel = 'MATCH' | 'PARTIAL' | 'MISMATCH' | 'UNKNOWN';
 
@@ -28,7 +28,7 @@ export interface PassportInput {
 }
 
 export interface PassportContext {
-  /** Account holder's display name (users.full_name) – compared, never trusted. */
+  /** Account holder's display name (users.full_name) - compared, never trusted. */
   accountName?: string | null;
   /** user_profiles.date_of_birth when known (YYYY-MM-DD). */
   profileDob?: string | null;
@@ -108,11 +108,11 @@ export function nameTokens(name: string): string[] {
 }
 
 /**
- * Order-agnostic name comparison (surname/given order is not universal).
- * MATCH: same tokens. PARTIAL: one side's tokens are contained in the other's
- * (mononyms, dropped middle names, MRZ truncation). MISMATCH: otherwise.
- * Anything other than MATCH is sent to a human, never auto-rejected.
- */
+  * Order-agnostic name comparison (surname/given order is not universal).
+  * MATCH: same tokens. PARTIAL: one side's tokens are contained in the other's
+  * (mononyms, dropped middle names, MRZ truncation). MISMATCH: otherwise.
+  * Anything other than MATCH is sent to a human, never auto-rejected.
+  */
 export function compareNames(a: string, b: string, opts: { truncated?: boolean } = {}): MatchLevel {
   const ta = nameTokens(a);
   const tb = nameTokens(b);
@@ -196,7 +196,7 @@ export function validatePassport(input: PassportInput, ctx: PassportContext = {}
     errors.push(issue('NAME_INVALID', 'Enter your full name as printed on the passport.', 'legalName'));
   }
 
-  // ----- MRZ (optional input; local consistency checks only) -----
+  // MRZ (optional input; local consistency checks only) -----
   let mrz: MrzResult | null = null;
   if (input.mrzLines && input.mrzLines.length) {
     try {
@@ -242,7 +242,7 @@ export function validatePassport(input: PassportInput, ctx: PassportContext = {}
 
   if (errors.length) return { ok: false, errors };
 
-  // ----- Soft comparisons: uncertainty goes to manual review, never to rejection -----
+  // Soft comparisons: uncertainty goes to manual review, never to rejection -----
   let nameMatch = compareNames(input.legalName, `${mrz?.givenNames ?? ''} ${mrz?.surname ?? ''}`.trim() || input.legalName, {
     truncated: mrz?.nameTruncated,
   });

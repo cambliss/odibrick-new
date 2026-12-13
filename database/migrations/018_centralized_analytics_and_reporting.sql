@@ -1,5 +1,5 @@
 -- Migration 018: Centralized Analytics, Reporting & Business Intelligence Engine
--- Odibrick Phase 16
+-- Odibrick
 
 -- 1. Register RBAC Permissions for Analytics & Reporting
 INSERT IGNORE INTO `permissions` (`code`, `resource`, `action`, `description`) VALUES

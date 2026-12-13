@@ -298,7 +298,7 @@ export default async function PropertyPage({ params }: { params: Promise<{ slug:
             ) : null}
           </div>
 
-          {/* -------------------------------------------------------------- rail */}
+          {/* rail */}
           <aside className="lg:sticky lg:top-6">
             <Card className="p-5">
               <p className="eyebrow">Listed by</p>

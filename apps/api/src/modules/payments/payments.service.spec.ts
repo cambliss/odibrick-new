@@ -80,7 +80,7 @@ describe('PaymentsService (Security & Settlement Verification)', () => {
     service = moduleRef.get(PaymentsService);
   });
 
-  describe('settleByPayer (D-03 Self-Settlement Prevention)', () => {
+  describe('settleByPayer (Self-Settlement Prevention)', () => {
     it('does NOT mark payment as PAID; sets status to PROCESSING and transaction status to PENDING', async () => {
       (db.one as jest.Mock).mockResolvedValue({
         id: 5,
@@ -253,7 +253,7 @@ describe('PaymentsService (Security & Settlement Verification)', () => {
     });
   });
 
-  describe('D-20 ManualPaymentProvider Callback Handling', () => {
+  describe('ManualPaymentProvider Callback Handling', () => {
     it('throws BadRequestException for manual payment callbacks (not unhandled 500)', async () => {
       const { ManualPaymentProvider } = await import('./providers/manual.provider');
       const manualProvider = new ManualPaymentProvider();

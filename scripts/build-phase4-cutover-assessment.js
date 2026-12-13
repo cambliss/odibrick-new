@@ -4,7 +4,7 @@ const mysql = require('mysql2/promise');
 require('dotenv').config({ path: path.resolve(__dirname, '../apps/api/.env') });
 
 async function buildAssessment() {
-  console.log('=== ODIBRICK PHASE 4 PRE-CUTOVER ASSESSMENT ===');
+  console.log('=== ODIBRICK PRE-CUTOVER ASSESSMENT ===');
 
   // 1. Connect Staging
   const stagingConn = await mysql.createConnection({
@@ -122,7 +122,7 @@ async function buildAssessment() {
     JSON.stringify(assessment, null, 2),
     'utf8'
   );
-  console.log('✓ Wrote ODIBRICK_PRE_CUTOVER_INSPECTION.json');
+  console.log(' Wrote ODIBRICK_PRE_CUTOVER_INSPECTION.json');
 }
 
 buildAssessment().catch(console.error);

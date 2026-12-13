@@ -1,23 +1,23 @@
 #!/usr/bin/env node
 /**
- * ODIBRICK PHASE 11 VERIFICATION SUITE
- * CUSTOMER & PROVIDER ENGAGEMENT, PROPERTY VISIT SCHEDULING & CONVERSION OPERATIONS
- *
- * Comprehensive assertions validating:
- * 1. Authentication & RBAC (visit.read, visit.manage, visit.assign)
- * 2. Customer Visit Request Creation & Conflict Prevention (time validation, in-future check, property, host, customer conflicts)
- * 3. Provider Propose & Host Confirmation Workflow (REQUESTED -> PROPOSED -> CONFIRMED)
- * 4. Rescheduling & Cancellation Lifecycle (Preserving history, reasons captured)
- * 5. Walkthrough Completion & Structured Outcome Capture (INTERESTED, VERY_INTERESTED, etc.)
- * 6. No-Show Reporting (CUSTOMER and PROVIDER no-shows)
- * 7. Visit to Application Conversion (Direct linking, lead advancement to CONVERTED)
- * 8. Management Control Centre Governance (Host Assignment, Reassignment, Overrides, Conflict bypass)
- * 9. Automated SLA Stale Detection & 24h / 2h Reminders Engine
- * 10. Multi-Tenant Privacy Isolation & Security (403 Forbidden on unauthorized data access)
- * 11. Visit Analytics & Conversion Funnel (Completion rate, no-show rate, visit -> application rate)
- * 12. Audit Trail & Notification Dispatches
- * 13. System Integrity & Non-Regression Invariants with Phases 1-10
- */
+  * ODIBRICK VERIFICATION SUITE
+  * CUSTOMER & PROVIDER ENGAGEMENT, PROPERTY VISIT SCHEDULING & CONVERSION OPERATIONS
+  *
+  * Comprehensive assertions validating:
+  * 1. Authentication & RBAC (visit.read, visit.manage, visit.assign)
+  * 2. Customer Visit Request Creation & Conflict Prevention (time validation, in-future check, property, host, customer conflicts)
+  * 3. Provider Propose & Host Confirmation Workflow (REQUESTED -> PROPOSED -> CONFIRMED)
+  * 4. Rescheduling & Cancellation Lifecycle (Preserving history, reasons captured)
+  * 5. Walkthrough Completion & Structured Outcome Capture (INTERESTED, VERY_INTERESTED, etc.)
+  * 6. No-Show Reporting (CUSTOMER and PROVIDER no-shows)
+  * 7. Visit to Application Conversion (Direct linking, lead advancement to CONVERTED)
+  * 8. Management Control Centre Governance (Host Assignment, Reassignment, Overrides, Conflict bypass)
+  * 9. Automated SLA Stale Detection & 24h / 2h Reminders Engine
+  * 10. Multi-Tenant Privacy Isolation & Security (403 Forbidden on unauthorized data access)
+  * 11. Visit Analytics & Conversion Funnel (Completion rate, no-show rate, visit -> application rate)
+  * 12. Audit Trail & Notification Dispatches
+  * 13. Core module regression checks
+  */
 
 const assert = require('assert');
 const path = require('path');
@@ -33,7 +33,7 @@ function it(name, fn) {
   try {
     fn();
     passed++;
-    console.log(`  ✓ [TEST ${total.toString().padStart(3, '0')}] ${name}`);
+    console.log(`   [TEST ${total.toString().padStart(3, '0')}] ${name}`);
   } catch (err) {
     console.error(`  ✗ [FAIL ${total.toString().padStart(3, '0')}] ${name}`);
     console.error(`    -> ${err.message}`);
@@ -46,7 +46,7 @@ async function itAsync(name, fn) {
   try {
     await fn();
     passed++;
-    console.log(`  ✓ [TEST ${total.toString().padStart(3, '0')}] ${name}`);
+    console.log(`   [TEST ${total.toString().padStart(3, '0')}] ${name}`);
   } catch (err) {
     console.error(`  ✗ [FAIL ${total.toString().padStart(3, '0')}] ${name}`);
     console.error(`    -> ${err.message}`);
@@ -73,7 +73,7 @@ function loadEnv() {
 
 async function main() {
   console.log('======================================================================');
-  console.log('ODIBRICK PROPERTY VISITS & WALKTHROUGH SCHEDULING — VERIFICATION SUITE');
+  console.log('ODIBRICK PROPERTY VISITS & WALKTHROUGH SCHEDULING - VERIFICATION SUITE');
   console.log('======================================================================\n');
 
   const { NestFactory } = require('@nestjs/core');
@@ -551,7 +551,7 @@ async function main() {
     assert.ok(Number(legalCases.c) > 0);
   });
 
-  await itAsync('Phase 10 lead management and saved wishlist properties remain fully functional', async () => {
+  await itAsync('lead management and saved wishlist properties remain fully functional', async () => {
     const saved = await marketplaceOps.listCustomerSavedProperties(customerUser);
     assert.ok(Array.isArray(saved));
   });
@@ -720,19 +720,19 @@ async function main() {
     assert.strictEqual(cancelRes.action, 'CANCEL');
   });
 
-  await itAsync('Total Phase 11 assertions target (>= 50) verified successfully', async () => {
+  await itAsync('Total assertions target (>= 50) verified successfully', async () => {
     assert.ok(total >= 50, `Total assertions (${total}) verified`);
   });
 
   await app.close();
 
   console.log('\n======================================================================');
-  console.log(`✅ ALL ${passed}/${total} PHASE 11 VERIFICATION ASSERTIONS PASSED!`);
+  console.log(`ALL ${passed}/${total} VERIFICATION ASSERTIONS PASSED!`);
   console.log('======================================================================\n');
 }
 
 main().catch((err) => {
-  console.error('Fatal error in Phase 11 verification suite:', err);
+  console.error('Fatal error in verification suite:', err);
   process.exit(1);
 });
 

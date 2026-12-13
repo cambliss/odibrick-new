@@ -226,7 +226,7 @@ export default function PayoutDetailPage({ params }: { params: Promise<{ id: str
                 onClick={() => setActiveModal('HOLD')}
                 className="rounded-button border border-amber-300 bg-amber-50 px-3 py-1.5 text-xs font-medium text-amber-800 hover:bg-amber-100 transition-colors"
               >
-                ⏸ Put On Hold
+                Put On Hold
               </button>
             </>
           )}
@@ -305,7 +305,7 @@ export default function PayoutDetailPage({ params }: { params: Promise<{ id: str
               )}
               {payout.reconciliation_status === 'MISMATCHED' && (
                 <span className="rounded bg-rose-100 text-rose-800 font-mono text-[10px] px-2 py-0.5 font-bold">
-                  ⚠ RECONCILIATION MISMATCH
+                  RECONCILIATION MISMATCH
                 </span>
               )}
               {payout.reconciliation_status === 'PARTIALLY_MATCHED' && (

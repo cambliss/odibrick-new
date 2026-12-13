@@ -6,7 +6,7 @@ const { DatabaseService } = require('../apps/api/dist/common/database/database.s
 
 async function main() {
   console.log('========================================================================');
-  console.log('ODIBRICK — PROPERTY EDIT FUNCTIONALITY VERIFICATION SUITE');
+  console.log('ODIBRICK - PROPERTY EDIT FUNCTIONALITY VERIFICATION SUITE');
   console.log('========================================================================\n');
 
   const app = await NestFactory.createApplicationContext(AppModule, { logger: false });
@@ -18,7 +18,7 @@ async function main() {
 
   function assert(condition, message) {
     if (condition) {
-      console.log(`  ✓ PASS: ${message}`);
+      console.log(`   PASS: ${message}`);
       passed++;
     } else {
       console.error(`  ✗ FAIL: ${message}`);
@@ -116,9 +116,9 @@ async function main() {
   };
 
   try {
-    // -------------------------------------------------------------------------
+
     // Set up test properties
-    // -------------------------------------------------------------------------
+
     console.log('--- 1. Setting up isolated test properties ---');
     const propA = await propertiesService.create(ownerA, {
       title: 'Owner A Test Property for Edit',
@@ -173,9 +173,8 @@ async function main() {
     });
     assert(propBuilder && propBuilder.id, `Builder created property #${propBuilder.id}`);
 
-    // -------------------------------------------------------------------------
     // Test 1: Owner edits own property
-    // -------------------------------------------------------------------------
+
     console.log('\n--- 2. Owner Editing Permissions ---');
     const updatedPropA = await propertiesService.update(ownerA, propA.id, {
       title: 'Owner A Luxury Renovated Sea-Facing 2 BHK',
@@ -194,9 +193,8 @@ async function main() {
     assert(updatedPropA.furnishing === 'FULLY_FURNISHED', 'Owner A successfully updated furnishing');
     assert(updatedPropA.amenityCodes.includes('CCTV') && updatedPropA.amenityCodes.includes('GYM'), 'Owner A amenities synced properly');
 
-    // -------------------------------------------------------------------------
     // Test 2: Owner B denied editing Owner A property (IDOR Protection)
-    // -------------------------------------------------------------------------
+
     let ownerBBlocked = false;
     try {
       await propertiesService.update(ownerB, propA.id, {
@@ -210,9 +208,8 @@ async function main() {
     }
     assert(ownerBBlocked, 'Owner B blocked with 403 Forbidden when trying to edit Owner A property (IDOR protected)');
 
-    // -------------------------------------------------------------------------
     // Test 3: Agent edits authorized property
-    // -------------------------------------------------------------------------
+
     console.log('\n--- 3. Agent Editing Permissions ---');
     const updatedAgentProp = await propertiesService.update(agent, propAgent.id, {
       title: 'Agent Updated Villa with Private Garden',
@@ -224,9 +221,8 @@ async function main() {
     assert(Number(updatedAgentProp.rentAmount) === 90000, 'Agent updated rent amount to ₹90,000');
     assert(updatedAgentProp.lockInMonths === 12, 'Agent updated lock-in to 12 months');
 
-    // -------------------------------------------------------------------------
     // Test 4: Agent B denied editing Agent A property
-    // -------------------------------------------------------------------------
+
     let agentBBlocked = false;
     try {
       await propertiesService.update(agentB, propAgent.id, {
@@ -239,9 +235,8 @@ async function main() {
     }
     assert(agentBBlocked, 'Agent B blocked with 403 when trying to edit Agent A property');
 
-    // -------------------------------------------------------------------------
     // Test 5: Builder edits authorized property
-    // -------------------------------------------------------------------------
+
     console.log('\n--- 4. Builder Editing Permissions ---');
     const updatedBuilderProp = await propertiesService.update(builder, propBuilder.id, {
       title: 'Builder Premium Unit 102 with Modular Kitchen',
@@ -252,9 +247,8 @@ async function main() {
     assert(Number(updatedBuilderProp.salePrice) === 19000000, 'Builder updated sale price to ₹1,90,00,000');
     assert(updatedBuilderProp.amenityCodes.includes('MODULAR_KITCHEN'), 'Builder synced amenity MODULAR_KITCHEN');
 
-    // -------------------------------------------------------------------------
     // Test 6: Builder B denied editing Builder A property
-    // -------------------------------------------------------------------------
+
     let builderBBlocked = false;
     try {
       await propertiesService.update(builderB, propBuilder.id, {
@@ -267,9 +261,8 @@ async function main() {
     }
     assert(builderBBlocked, 'Builder B blocked with 403 when trying to edit Builder A property');
 
-    // -------------------------------------------------------------------------
     // Test 7 & 8: Admin & Super Admin edit properties
-    // -------------------------------------------------------------------------
+
     console.log('\n--- 5. Admin & Super Admin Editing ---');
     const adminEditedProp = await propertiesService.update(admin, propA.id, {
       description: 'Description moderated and enhanced by Platform Admin with verified compliance note.',
@@ -281,9 +274,8 @@ async function main() {
     });
     assert(superAdminEditedProp.description.includes('Super Admin'), 'Super Admin successfully edited property content');
 
-    // -------------------------------------------------------------------------
     // Test 9, 10, 11: Tenant, Legal Team, KYC Team blocked with 403
-    // -------------------------------------------------------------------------
+
     console.log('\n--- 6. Negative Role Authorization (Tenant, Legal, KYC) ---');
     let tenantBlocked = false;
     try {
@@ -315,9 +307,8 @@ async function main() {
     }
     assert(kycBlocked, 'KYC_TEAM role blocked with 403 Forbidden on property edit');
 
-    // -------------------------------------------------------------------------
     // Test 12-19: Specific Field Updates & Validation
-    // -------------------------------------------------------------------------
+
     console.log('\n--- 7. Specific Field Editing & Integrity ---');
     const detailedUpdate = await propertiesService.update(ownerA, propA.id, {
       bedrooms: 3,
@@ -353,9 +344,8 @@ async function main() {
     assert(detailedUpdate.nonVegAllowed === true, 'Non-veg allowed updated to true');
     assert(detailedUpdate.houseRules.includes('No loud music'), 'House rules updated');
 
-    // -------------------------------------------------------------------------
     // Test 20: Photo Integration
-    // -------------------------------------------------------------------------
+
     console.log('\n--- 8. Photo Management Integration ---');
     const attached1 = await propertiesService.attachImage(ownerA, propA.id, 'properties/test_living.jpg', 'Living Room', 'LIVING_ROOM');
     const attached2 = await propertiesService.attachImage(ownerA, propA.id, 'properties/test_master.jpg', 'Master Bedroom', 'BEDROOM');
@@ -376,9 +366,8 @@ async function main() {
     const currentImages = await propertiesService.getImages(ownerA, propA.id);
     assert(currentImages.length >= 4, `Retrieved ${currentImages.length} images for property`);
 
-    // -------------------------------------------------------------------------
     // Test 21, 22, 23: Immutability of System Fields (Security & Anti-Forgery)
-    // -------------------------------------------------------------------------
+
     console.log('\n--- 9. System Fields Forgery Protection ---');
     const rawBefore = await db.one('SELECT owner_id, listed_by_user_id, status FROM properties WHERE id = ?', [propA.id]);
 
@@ -395,9 +384,8 @@ async function main() {
     assert(rawAfter.listed_by_user_id === rawBefore.listed_by_user_id, 'listed_by_user_id cannot be altered through edit payload');
     assert(rawAfter.status === rawBefore.status, 'status cannot be forged to ACTIVE through edit payload');
 
-    // -------------------------------------------------------------------------
     // Test 24: Audit Event Creation
-    // -------------------------------------------------------------------------
+
     console.log('\n--- 10. Audit Trail Verification ---');
     const auditEvents = await db.query(
       "SELECT action, object_id, created_at FROM audit_logs WHERE object_type = 'property' AND object_id = ? AND action = 'property.updated' ORDER BY id DESC LIMIT 5",
@@ -405,9 +393,8 @@ async function main() {
     );
     assert(auditEvents.length > 0, `Recorded ${auditEvents.length} 'property.updated' audit log event(s)`);
 
-    // -------------------------------------------------------------------------
     // Test 25: Public Listing Reflects Changes
-    // -------------------------------------------------------------------------
+
     console.log('\n--- 11. Public Listing Fetch Verification ---');
     await propertiesService.update(ownerA, propA.id, {
       title: 'Owner A Luxury 3 BHK Renovated Sea-Facing Suite',
@@ -419,9 +406,8 @@ async function main() {
     assert(Number(publicProp.rentAmount) === 39000, 'Public listing reflects updated rent ₹39,000');
     assert(publicProp.furnishing === 'FULLY_FURNISHED', 'Public listing reflects updated furnishing');
 
-    // -------------------------------------------------------------------------
     // Cleanup test records
-    // -------------------------------------------------------------------------
+
     console.log('\n--- Cleaning up test records ---');
     await db.execute('DELETE FROM property_images WHERE property_id IN (?, ?, ?)', [propA.id, propAgent.id, propBuilder.id]);
     await db.execute('DELETE FROM property_amenities WHERE property_id IN (?, ?, ?)', [propA.id, propAgent.id, propBuilder.id]);

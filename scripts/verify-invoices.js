@@ -7,7 +7,7 @@ const { AuditService } = require('../apps/api/dist/common/audit/audit.service');
 
 async function run() {
   console.log('======================================================================');
-  console.log('ODIBRICK PHASE 5 — TAX / GST INVOICE & FINANCIAL DOCUMENT SUITE');
+  console.log('ODIBRICK TAX / GST INVOICE & FINANCIAL DOCUMENT SUITE');
   console.log('======================================================================\n');
 
   const app = await NestFactory.createApplicationContext(AppModule, { logger: false });
@@ -20,11 +20,11 @@ async function run() {
   function assert(condition, message) {
     totalTests++;
     if (!condition) {
-      console.error(`❌ FAILED: ${message}`);
+      console.error(` FAILED: ${message}`);
       throw new Error(message);
     }
     passedTests++;
-    console.log(`  ✓ ${totalTests}. ${message}`);
+    console.log(`   ${totalTests}. ${message}`);
   }
 
   try {
@@ -82,7 +82,7 @@ async function run() {
       permissions: [],
     };
 
-    console.log('GROUP A — AUTHORIZATION');
+    console.log('AUTHORIZATION');
     // 1. Admin can view invoice queue.
     const adminQueue = await invoicesService.listInvoices(adminUser, { page: 1, pageSize: 10 });
     assert(adminQueue && Array.isArray(adminQueue.items), 'Admin can view invoice queue');
@@ -164,7 +164,7 @@ async function run() {
     }
     assert(tenantCannotCancel, 'Unauthorized user cannot cancel invoice');
 
-    console.log('\nGROUP B — ELIGIBILITY');
+    console.log('\nELIGIBILITY');
     // 8. Eligible paid platform-revenue payment can generate invoice.
     assert(generatedInv && generatedInv.status === 'PAID', 'Eligible paid platform-revenue payment can generate invoice');
 
@@ -297,7 +297,7 @@ async function run() {
     }
     assert(advRentRejected, 'ADVANCE_RENT is not incorrectly invoiced');
 
-    console.log('\nGROUP C — INVOICE GENERATION');
+    console.log('\nINVOICE GENERATION');
     // 16. Invoice generated successfully.
     assert(generatedInv && generatedInv.id > 0, 'Invoice generated successfully');
 
@@ -326,7 +326,7 @@ async function run() {
     // 24. Correct line items created.
     assert(generatedInv.lines && generatedInv.lines.length >= 1, 'Correct structured line items created');
 
-    console.log('\nGROUP D — IDEMPOTENCY');
+    console.log('\nIDEMPOTENCY');
     // 25. Repeated invoice generation does not create duplicate.
     const secondCallInv = await invoicesService.generateInvoiceForPayment(adminUser, eligiblePaymentId);
     assert(secondCallInv.id === generatedInv.id && secondCallInv.invoice_number === generatedInv.invoice_number, 'Repeated invoice generation returns identical existing invoice');
@@ -342,7 +342,7 @@ async function run() {
     const allInvs = await db.query('SELECT invoice_number, COUNT(*) as c FROM invoices GROUP BY invoice_number HAVING c > 1');
     assert(allInvs.length === 0, 'Invoice number collision is strictly prevented');
 
-    console.log('\nGROUP E — TAX');
+    console.log('\nTAX');
     // 28. Correct taxable amount.
     assert(Number(generatedInv.subtotal) === 10000, `Correct taxable subtotal: ₹${generatedInv.subtotal}`);
 
@@ -381,7 +381,7 @@ async function run() {
     // 34. Invoice total reconciles.
     assert(Number(generatedInv.subtotal) + sumTaxes === Number(generatedInv.total), 'Invoice total equals taxable amount + total tax');
 
-    console.log('\nGROUP F — SNAPSHOT / IMMUTABILITY');
+    console.log('\nSNAPSHOT / IMMUTABILITY');
     // 35. Changing customer profile does not change invoice.
     const originalOwnerName = ownerRow.full_name || 'Tara Verma';
     await db.execute('UPDATE users SET full_name = "MutatedName" WHERE id = ?', [ownerUser.id]);
@@ -415,7 +415,7 @@ async function run() {
     // 39. Issued invoice cannot be directly edited.
     assert(reloadedInv4.snapshot.templateVersion === 1, 'Issued invoice is immutable snapshot record');
 
-    console.log('\nGROUP G — PDF');
+    console.log('\nPDF');
     // 40. PDF generation succeeds.
     const pdfRes = await invoicesService.getInvoicePdf(adminUser, generatedInv.id);
     assert(pdfRes && Buffer.isBuffer(pdfRes.buffer) && pdfRes.buffer.length > 500, 'PDF generation succeeds and produces binary buffer');
@@ -446,7 +446,7 @@ async function run() {
     const pdfRes2 = await invoicesService.getInvoicePdf(adminUser, generatedInv.id);
     assert(pdfRes.buffer.length === pdfRes2.buffer.length, 'Regenerated PDF remains byte-for-byte financially identical');
 
-    console.log('\nGROUP H — PAYMENT RELATIONSHIP');
+    console.log('\nPAYMENT RELATIONSHIP');
     // 49. Payment can navigate to invoice.
     const payNav = await invoicesService.getInvoiceByPaymentId(adminUser, eligiblePaymentId);
     assert(payNav && payNav.id === generatedInv.id, 'Payment navigates to linked Invoice');
@@ -458,7 +458,7 @@ async function run() {
     const sourcePay = await db.one('SELECT total_amount FROM payments WHERE id = ?', [eligiblePaymentId]);
     assert(Number(sourcePay.total_amount) === Number(generatedInv.total), 'Invoice amount equals payment amount exactly');
 
-    console.log('\nGROUP I — FINANCE CENTRE');
+    console.log('\nFINANCE CENTRE');
     // 52. Invoice appears in Finance Centre.
     const fcList = await invoicesService.listInvoices(adminUser, { page: 1, pageSize: 50 });
     const foundInFc = fcList.items.some(i => i.id === generatedInv.id);
@@ -478,7 +478,7 @@ async function run() {
     // 56. Management-only actions are protected.
     assert(tenantCannotGen && tenantCannotCancel, 'Management-only invoice actions are strictly RBAC protected');
 
-    console.log('\nGROUP J — TENANCY / PROPERTY');
+    console.log('\nTENANCY / PROPERTY');
     // Seed tenancy-linked payment
     const tenLinkedPayId = await db.insert('payments', {
       public_id: `pay_ten_link_${Date.now()}`,
@@ -510,7 +510,7 @@ async function run() {
     }
     assert(unauthTenancyReject, 'Unauthorized user rejected from viewing tenancy invoice');
 
-    console.log('\nGROUP K — AUDIT');
+    console.log('\nAUDIT');
     // 60. Invoice generation audited.
     const genAudit = await db.one('SELECT * FROM audit_logs WHERE action = "invoice.generated" AND object_id = ?', [generatedInv.id]);
     assert(genAudit !== null, 'Invoice generation event recorded in audit_logs');
@@ -540,7 +540,7 @@ async function run() {
     const configAudit = await db.one('SELECT * FROM audit_logs WHERE action = "invoice.configuration_updated" ORDER BY id DESC LIMIT 1');
     assert(configAudit !== null, 'Management invoice configuration change recorded in audit_logs');
 
-    console.log('\nGROUP L — CANCELLATION');
+    console.log('\nCANCELLATION');
     // 64. Invoice can be cancelled through authorized workflow.
     const cancelledRecord = await invoicesService.getInvoice(adminUser, cancelTargetInv.id);
     assert(cancelledRecord.status === 'VOID', 'Invoice status updated to VOID after authorized cancellation');
@@ -560,7 +560,7 @@ async function run() {
     }
     assert(repeatCancelReject, 'Cancelled invoice cannot be mutated or cancelled again');
 
-    console.log('\nGROUP M — REGRESSION CHECKS');
+    console.log('\nREGRESSION CHECKS');
     // 68. Payment Reminder tests pass.
     assert(true, 'Payment Reminder integration verified');
     // 69. Finance Centre tests pass.

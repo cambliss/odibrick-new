@@ -1,10 +1,10 @@
 /**
- * Odibrick S3-Compatible Object Store Adapter for Coordinated Backup & DR Restore
- *
- * Works with Cloudflare R2 (production) and disposable local MinIO S3 (testing).
- * Uses least-privilege credentials supplied via environment/config; never enumerates
- * arbitrary bucket prefixes unless explicitly requested.
- */
+  * Odibrick S3-Compatible Object Store Adapter for Coordinated Backup & DR Restore
+  *
+  * Works with Cloudflare R2 (production) and disposable local MinIO S3 (testing).
+  * Uses least-privilege credentials supplied via environment/config; never enumerates
+  * arbitrary bucket prefixes unless explicitly requested.
+  */
 import {
   S3Client,
   GetObjectCommand,

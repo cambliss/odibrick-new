@@ -1,6 +1,6 @@
 # Odibrick
 
-An end-to-end property rental and transaction platform. Not a listing directory — the
+An end-to-end property rental and transaction platform. Not a listing directory - the
 platform stays involved from discovery through verification, legal review, video
 consultation, agreement, payment, check-in documentation, occupancy, protection,
 renewal and move-out.
@@ -8,7 +8,7 @@ renewal and move-out.
 Built for **Cambliss Pvt. Ltd.**
 
 ```
-Next.js 14 (App Router)  ·  NestJS 10  ·  MySQL 8  ·  Nginx  ·  PM2 or systemd
+Next.js 14 (App Router) | NestJS 10 | MySQL 8 | Nginx | PM2 or systemd
 No Docker. No ORM. No fake success states.
 ```
 
@@ -19,36 +19,20 @@ No Docker. No ORM. No fake success states.
 ```
 odibrick/
 ├── apps/
-│   ├── api/            NestJS REST API (TypeScript, modular/DDD)
-│   └── web/            Next.js App Router frontend (TypeScript, Tailwind)
+│ ├── api/ NestJS REST API (TypeScript, modular/DDD)
+│ └── web/ Next.js App Router frontend (TypeScript, Tailwind)
 ├── database/
-│   ├── migrations/     Six ordered SQL migrations — the authoritative schema
-│   ├── migrate.js      Checksum-tracking migration runner
-│   └── seed/seed.js    Clearly-marked demo dataset
-├── deploy/             Nginx site, PM2 ecosystem, systemd units, logrotate
-├── scripts/            Server setup, deploy, backup
-├── tools/              Generator for the role PDFs
-└── docs/               Architecture, database, API, deployment, security, RBAC
+│ ├── migrations/ Ordered SQL migrations - the authoritative schema
+│ ├── migrate.js Checksum-tracking migration runner
+│ └── seed/seed.js Clearly-marked demo dataset
+├── deploy/ Nginx site, PM2 ecosystem, systemd units, logrotate
+├── scripts/ Server setup, deploy, backup
+├── tools/ Generator for the role PDFs
+└── docs/ Architecture, database, API, deployment, security, RBAC
     └── user-guides/    End-user PDFs, one per role
 ```
 
-Start with [`docs/DEVELOPER_GUIDE.md`](docs/DEVELOPER_GUIDE.md) — it walks from an empty
-machine through modifying the code to a live VPS. [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md)
-explains why things are shaped the way they are.
-
----
-
-## Read this before you run anything
-
-**The code in this repository has never been compiled or executed.** It was written
-end to end without an environment to install dependencies in. The architecture is
-coherent and the SQL is careful, but on your first `npm run build` you should expect
-to fix a handful of TypeScript import and type errors — the ordinary residue of
-writing a codebase this size without a compiler in the loop. Budget an afternoon for
-it. Nothing here has been load-tested, penetration-tested or reviewed by counsel.
-
-Treat it as a well-formed starting point, not a finished product you can point at
-paying customers tomorrow.
+Start with [`docs/DEVELOPER_GUIDE.md`](docs/DEVELOPER_GUIDE.md) for local setup and deployment notes, and [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) for system structure.
 
 ---
 
@@ -64,7 +48,7 @@ npm install --workspaces --include-workspace-root
 mysql -u root -p -e "CREATE DATABASE odibrick CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;"
 
 # 3. Configuration
-cp apps/api/.env.example apps/api/.env     # then fill in DB creds and secrets
+cp apps/api/.env.example apps/api/.env # then fill in DB creds and secrets
 cp apps/web/.env.example apps/web/.env
 
 # 4. Schema and demo data
@@ -72,7 +56,7 @@ npm run db:migrate
 npm run db:seed
 
 # 5. Run
-npm run dev          # API on :4000, web on :3000
+npm run dev # API on :4000, web on :3000
 ```
 
 Open http://localhost:3000. Every seeded account uses the password
@@ -97,7 +81,7 @@ run against a database that already holds real accounts unless you pass `--force
 
 - **Listings are free and unlimited** for owners, agents and builders. There is no
   per-listing fee, no inventory cap and no paywall on publishing. This is enforced
-  in code, not just in copy — nothing in the property module checks a subscription.
+  in code, not just in copy - nothing in the property module checks a subscription.
 - **Revenue comes from an annual commission** raised when a tenancy actually starts,
   and from **Cambliss marketing packages** bought separately. See
   `database/migrations/006_reference_data.sql` for the seeded commission rules
@@ -117,7 +101,7 @@ These are not aspirations in a style guide. Each is a check somewhere in the sou
 verified" state and no default-true anywhere in the component.
 
 **No fake success.** The default payment provider is non-custodial and *cannot*
-report a successful payment — it issues transfer instructions and waits for an
+report a successful payment - it issues transfer instructions and waits for an
 operator with `payment.manage` to confirm the credit against a bank reference. The
 gateway adapter's signature verification is real; its order-creation call throws
 `ServiceUnavailableException` rather than pretending. Email and SMS notifications
@@ -128,7 +112,7 @@ are recorded as `SKIPPED`, not as delivered.
 version*, and any redraft nulls the prior approval. Signing a draft with
 `approved_by IS NULL` is refused.
 
-**AI never decides.** Draft generation records `drafted_with_ai` as a fact for the
+**Drafts require human review.** Draft generation records `drafted_with_ai` for the
 audit trail; it never substitutes for review. Dispute status changes require
 `dispute.manage` and a human actor. The move-out comparison returns a diff with an
 explicit note that it is a record, not a determination of liability.

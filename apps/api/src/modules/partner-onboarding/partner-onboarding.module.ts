@@ -8,6 +8,7 @@ import {
   DisabledEmailAdapter,
   MockTestEmailAdapter,
 } from '../notifications/brevo-email.adapter';
+import { SmtpEmailAdapter } from '../notifications/smtp-email.adapter';
 import {
   DisabledMobileVerificationProvider,
   FirebaseMobileVerificationProvider,
@@ -62,6 +63,27 @@ import {
               config.get<string>('partnerOnboarding.brevoApiBaseUrl') || 'https://api.brevo.com',
             timeoutMs: Number(config.get<number>('partnerOnboarding.brevoTimeoutMs') ?? 10_000),
             maxRetries: Number(config.get<number>('partnerOnboarding.brevoMaxRetries') ?? 2),
+          });
+        }
+        if (provider === 'smtp') {
+          const port = Number(config.get<number>('partnerOnboarding.smtpPort') ?? 465);
+          const rawSecure = (config.get<string>('partnerOnboarding.smtpSecure') ?? '').trim().toLowerCase();
+          const secure = rawSecure ? rawSecure === 'true' || rawSecure === '1' : port === 465;
+          const rawReject = (config.get<string>('partnerOnboarding.smtpRejectUnauthorized') ?? '')
+            .trim()
+            .toLowerCase();
+          const rejectUnauthorized =
+            nodeEnv !== 'production' && (rawReject === 'false' || rawReject === '0') ? false : true;
+          return new SmtpEmailAdapter({
+            host: config.get<string>('partnerOnboarding.smtpHost') ?? '',
+            port,
+            secure,
+            user: config.get<string>('partnerOnboarding.smtpUser') ?? '',
+            pass: config.get<string>('partnerOnboarding.smtpPass') ?? '',
+            senderEmail: config.get<string>('partnerOnboarding.smtpSenderEmail') || undefined,
+            senderName: config.get<string>('partnerOnboarding.smtpSenderName') || 'Odibrick Partner Onboarding',
+            timeoutMs: Number(config.get<number>('partnerOnboarding.smtpTimeoutMs') ?? 10_000),
+            rejectUnauthorized,
           });
         }
         if (provider === 'mock' && nodeEnv !== 'production') {

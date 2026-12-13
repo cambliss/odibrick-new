@@ -23,7 +23,7 @@ async function testProdMediaFlow() {
   }
   const loginData = await loginRes.json();
   const token = loginData.accessToken;
-  console.log(`✓ Authenticated as: ${loginData.user?.fullName} (${loginData.user?.roles?.join(', ')})\n`);
+  console.log(` Authenticated as: ${loginData.user?.fullName} (${loginData.user?.roles?.join(', ')})\n`);
 
   // Step 2: Create a Production Property
   console.log('--- STEP 2: CREATE PRODUCTION PROPERTY ---');
@@ -73,7 +73,7 @@ async function testProdMediaFlow() {
   const propId = createdProp.id;
   const publicId = createdProp.publicId || createdProp.public_id;
   const slug = createdProp.slug;
-  console.log(`✓ Property Created Successfully: ID #${propId}, Public ID: ${publicId}, Slug: ${slug}\n`);
+  console.log(` Property Created Successfully: ID #${propId}, Public ID: ${publicId}, Slug: ${slug}\n`);
 
   // Step 3: Prepare Real JPEG Images
   console.log('--- STEP 3: PREPARE REAL JPEG IMAGES ---');
@@ -99,12 +99,12 @@ async function testProdMediaFlow() {
   const livingJpeg = createValidJpeg('living');
   const kitchenJpeg = createValidJpeg('kitchen');
 
-  console.log(`✓ Generated Living Room JPEG (${livingJpeg.length} bytes)`);
-  console.log(`✓ Generated Kitchen JPEG (${kitchenJpeg.length} bytes)\n`);
+  console.log(` Generated Living Room JPEG (${livingJpeg.length} bytes)`);
+  console.log(` Generated Kitchen JPEG (${kitchenJpeg.length} bytes)\n`);
 
   // Step 4: Upload Images to Production Storage & Attach to Property
   console.log('--- STEP 4: UPLOAD REAL IMAGES TO PRODUCTION STORAGE & ATTACH ---');
-  
+
   async function uploadAndAttach(buffer, filename, caption, isCover) {
     const boundary = '----WebKitFormBoundary' + Math.random().toString(36).substring(2);
     let body = Buffer.concat([
@@ -129,7 +129,7 @@ async function testProdMediaFlow() {
       return null;
     }
     const uploadResult = await uploadRes.json();
-    console.log(`✓ Stored ${filename} -> storageKey: ${uploadResult.storageKey}`);
+    console.log(` Stored ${filename} -> storageKey: ${uploadResult.storageKey}`);
 
     // 2. Attach to property
     const attachRes = await fetch(`${prodBase}/api/properties/${propId}/images`, {
@@ -152,10 +152,10 @@ async function testProdMediaFlow() {
   }
 
   const img1 = await uploadAndAttach(livingJpeg, 'living_room_hd.jpg', 'Spacious Living Room', true);
-  console.log('✓ Image 1 Attached:', img1);
+  console.log(' Image 1 Attached:', img1);
 
   const img2 = await uploadAndAttach(kitchenJpeg, 'modular_kitchen.jpg', 'Modular Kitchen & Utility', false);
-  console.log('✓ Image 2 Attached:', img2);
+  console.log(' Image 2 Attached:', img2);
 
   // Step 5: Verify Storage Delivery Endpoint
   console.log('\n--- STEP 5: TEST PRODUCTION STORAGE DELIVERY ---');

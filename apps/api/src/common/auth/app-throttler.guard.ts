@@ -11,21 +11,21 @@ import {
 export const LOGIN_ACCOUNT_THROTTLE_KEY = 'odibrick:login_account_throttle';
 
 /**
- * Custom global ThrottlerGuard (Phase 8G.3A.1 — FINDING-1).
- *
- * 1. Uses strictly Express-resolved `req.ip` (governed by numeric `TRUST_PROXY` hop count)
- *    and NEVER trusts raw client-supplied `X-Forwarded-For`, `X-Real-IP`, or `CF-Connecting-IP`.
- * 2. For `POST /auth/login`, enforces BOTH:
- *    - IP-based limit (`AUTH_THROTTLE_LIMIT`, default 15 / 60s), AND
- *    - Bounded account-identifier limit (`AUTH_ACCOUNT_THROTTLE_LIMIT`, default 15 / 60s)
- *      keyed on `sha256(normalizedEmail)`, resisting rotating proxy/Lambda egress IPs
- *      without permanent lockouts or account enumeration.
- * 3. Executes FIRST in the global guard pipeline so throttled requests are rejected with
- *    HTTP 429 + `Retry-After` before Argon2id verification, DB lookups, or session creation.
- *
- * Operational note: Uses NestJS's in-memory ThrottlerStorage (zero-cost hosting).
- * Counters reset on process restart and are per-instance if horizontally scaled.
- */
+  * Custom global ThrottlerGuard .
+  *
+  * 1. Uses Express-resolved `req.ip` (governed by numeric `TRUST_PROXY` hop count)
+  * and NEVER trusts raw client-supplied `X-Forwarded-For`, `X-Real-IP`, or `CF-Connecting-IP`.
+  * 2. For `POST /auth/login`, enforces BOTH:
+  * IP-based limit (`AUTH_THROTTLE_LIMIT`, default 15 / 60s), AND
+  * Bounded account-identifier limit (`AUTH_ACCOUNT_THROTTLE_LIMIT`, default 15 / 60s)
+  * keyed on `sha256(normalizedEmail)`, resisting rotating proxy/Lambda egress IPs
+  * without permanent lockouts or account enumeration.
+  * 3. Executes FIRST in the global guard pipeline so throttled requests are rejected with
+  * HTTP 429 + `Retry-After` before Argon2id verification, DB lookups, or session creation.
+  *
+  * Operational note: Uses NestJS's in-memory ThrottlerStorage (zero-cost hosting).
+  * Counters reset on process restart and are per-instance if horizontally scaled.
+  */
 @Injectable()
 export class AppThrottlerGuard extends ThrottlerGuard {
   constructor(
@@ -38,7 +38,7 @@ export class AppThrottlerGuard extends ThrottlerGuard {
   }
 
   protected async getTracker(req: Record<string, any>): Promise<string> {
-    // Strictly use Express-resolved `req.ip` (which applies the exact numeric `trust proxy`
+    // use Express-resolved `req.ip` (which applies the exact numeric `trust proxy`
     // hop count) and fall back to the direct socket remoteAddress. Never trust raw client headers.
     const ip = typeof req?.ip === 'string' && req.ip.trim() ? req.ip.trim() : req?.socket?.remoteAddress;
     return ip || 'unknown';

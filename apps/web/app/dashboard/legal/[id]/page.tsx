@@ -164,7 +164,7 @@ export default async function LegalCaseDetailPage({ params }: { params: Promise<
 
   return (
     <div className="space-y-6">
-      {/* ---------------------------------------------------- BREADCRUMBS */}
+      {/* BREADCRUMBS */}
       <div className="flex items-center gap-2 font-mono text-[11px] uppercase tracking-wider text-muted">
         <Link href="/dashboard/legal" className="hover:text-seal">
           Legal queue
@@ -173,7 +173,7 @@ export default async function LegalCaseDetailPage({ params }: { params: Promise<
         <span className="text-ink">{legalCase.case_number}</span>
       </div>
 
-      {/* -------------------------------------------------- 1. CASE HEADER */}
+      {/* 1. CASE HEADER */}
       <div className="flex flex-wrap items-start justify-between gap-4 border-b border-line pb-6">
         <div>
           <div className="flex flex-wrap items-center gap-2">
@@ -218,7 +218,7 @@ export default async function LegalCaseDetailPage({ params }: { params: Promise<
         </div>
       </div>
 
-      {/* ------------------------------------------- 7. LEGAL CASE PROGRESS */}
+      {/* 7. LEGAL CASE PROGRESS */}
       <Card className="p-5">
         <div className="flex items-center justify-between border-b border-line/60 pb-3">
           <div>
@@ -267,7 +267,7 @@ export default async function LegalCaseDetailPage({ params }: { params: Promise<
         </div>
       </Card>
 
-      {/* ------------------------------------------------- STAT TILES ROW */}
+      {/* STAT TILES ROW */}
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <StatTile
           label="Assigned Advocate"
@@ -291,10 +291,10 @@ export default async function LegalCaseDetailPage({ params }: { params: Promise<
         />
       </div>
 
-      {/* ----------------------------------------- MAIN 2-COLUMN LAYOUT */}
+      {/* MAIN 2-COLUMN LAYOUT */}
       <div className="grid gap-6 lg:grid-cols-[1fr_360px] lg:items-start">
         <div className="space-y-6">
-          {/* ------------------------------------------------ 2. PARTIES */}
+          {/* 2. PARTIES */}
           <Card>
             <CardHeader
               title="Parties to Agreement"
@@ -351,7 +351,7 @@ export default async function LegalCaseDetailPage({ params }: { params: Promise<
             </div>
           </Card>
 
-          {/* ------------------------------------- 5 & 6. DOCUMENT CHECKLIST & VERIFICATION */}
+          {/* 5 & 6. DOCUMENT CHECKLIST & VERIFICATION */}
           <Card>
             <CardHeader
               title="Legal Document Checklist"
@@ -450,7 +450,7 @@ export default async function LegalCaseDetailPage({ params }: { params: Promise<
             </div>
           </Card>
 
-          {/* ------------------------------------ AGREEMENTS & DRAFTING */}
+          {/* AGREEMENTS & DRAFTING */}
           <Card>
             <CardHeader
               title="Agreement Versions"
@@ -544,7 +544,7 @@ export default async function LegalCaseDetailPage({ params }: { params: Promise<
             </div>
           </Card>
 
-          {/* ------------------------------------- 8. LEGAL NOTES / CASE NOTES */}
+          {/* 8. LEGAL NOTES / CASE NOTES */}
           <Card>
             <CardHeader
               title="Advocate & Case Notes"
@@ -580,7 +580,7 @@ export default async function LegalCaseDetailPage({ params }: { params: Promise<
             </div>
           </Card>
 
-          {/* ---------------------------------- 9. ACTIVITY / AUDIT HISTORY */}
+          {/* 9. ACTIVITY / AUDIT HISTORY */}
           <Card>
             <CardHeader
               title="Case Timeline & Audit History"
@@ -599,9 +599,9 @@ export default async function LegalCaseDetailPage({ params }: { params: Promise<
           </Card>
         </div>
 
-        {/* ------------------------------------------------ RIGHT SIDEBAR */}
+        {/* RIGHT SIDEBAR */}
         <aside className="space-y-5 lg:sticky lg:top-6">
-          {/* ---------------------------------------------- 4. RENTAL TERMS */}
+          {/* 4. RENTAL TERMS */}
           <Card className="p-5">
             <p className="eyebrow">Agreed Rental Terms</p>
             <dl className="mt-3">
@@ -625,7 +625,7 @@ export default async function LegalCaseDetailPage({ params }: { params: Promise<
             </dl>
           </Card>
 
-          {/* ---------------------------------------------- 3. PROPERTY */}
+          {/* 3. PROPERTY */}
           <Card className="p-5">
             <p className="eyebrow">Property Details</p>
             <div className="mt-3 space-y-2">
@@ -650,7 +650,7 @@ export default async function LegalCaseDetailPage({ params }: { params: Promise<
             </div>
           </Card>
 
-          {/* --------------------------------- CONSULTATIONS & MEETINGS */}
+          {/* CONSULTATIONS & MEETINGS */}
           <Card className="p-5">
             <div className="flex items-center justify-between">
               <p className="eyebrow">Consultations</p>
@@ -683,7 +683,7 @@ export default async function LegalCaseDetailPage({ params }: { params: Promise<
             )}
           </Card>
 
-          {/* --------------------------------- CASE METADATA & REPO INFO */}
+          {/* CASE METADATA & REPO INFO */}
           <Card className="p-5">
             <p className="eyebrow">Case Information</p>
             <dl className="mt-2">

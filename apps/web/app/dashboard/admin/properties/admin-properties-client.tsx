@@ -613,8 +613,7 @@ export function AdminPropertiesClient() {
               onClick={() => scrollToFraction(1)}
               className="px-2 py-0.5 rounded bg-white border border-line hover:border-seal hover:text-seal text-ink text-[11px] transition-colors shadow-2xs"
             >
-              Management Actions ▶
-            </button>
+              Management Actions </button>
           </div>
           <div className="text-[11px] text-muted font-mono">
             Table Scroll: <span className="font-bold text-ink">{scrollProgress}%</span>
@@ -901,8 +900,7 @@ export function AdminPropertiesClient() {
                 onClick={() => scrollToFraction(1)}
                 className="px-2 py-0.5 rounded bg-white/10 hover:bg-white/20 text-white/90 font-medium transition-colors"
               >
-                Actions ▶
-              </button>
+                Actions </button>
             </div>
 
             <div className="font-mono text-[11px] text-white/80">
@@ -1159,7 +1157,7 @@ export function AdminPropertiesClient() {
             <div className="flex items-center justify-between border-b border-line pb-3">
               <div className="flex items-center gap-2.5">
                 <span className="text-xl">
-                  {removeModal.eligibility.action === 'DELETE' ? '🗑️' : '📦'}
+                  {removeModal.eligibility.action === 'DELETE' ? '' : ''}
                 </span>
                 <h3 className="font-display text-lg font-bold text-ink">
                   Remove Property
@@ -1182,7 +1180,7 @@ export function AdminPropertiesClient() {
               </p>
             </div>
 
-            {/* Authoritative Backend Action Banner */}
+            {/* Backend Action Banner */}
             <div
               className={`p-3.5 rounded-card border text-xs space-y-2 ${
                 removeModal.eligibility.action === 'DELETE'
@@ -1284,5 +1282,4 @@ export function AdminPropertiesClient() {
     </div>
   );
 }
-
 

@@ -1,12 +1,12 @@
 /**
- * PM2 process definition for Odibrick.
- *
- * Both processes bind to the loopback interface only; Nginx is the single
- * public listener. Deploy with:
- *
- *   pm2 start deploy/ecosystem.config.js --env production
- *   pm2 save && pm2 startup
- */
+  * PM2 process definition for Odibrick.
+  *
+  * Both processes bind to the loopback interface only; Nginx is the single
+  * public listener. Deploy with:
+  *
+  * pm2 start deploy/ecosystem.config.js --env production
+  * pm2 save && pm2 startup
+  */
 module.exports = {
   apps: [
     {

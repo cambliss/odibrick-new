@@ -1,17 +1,17 @@
 /**
- * Phase 8F.3E — Sanitized, credential-free audit remediation regression suite.
- *
- * Modes:
- *   - `--pre-fix`: Reproduces confirmed Phase 8F.3D vulnerabilities (SEC-8F3D-01 & SEC-8F3D-02)
- *                  and prints observed pre-fix behavior without failing the process.
- *   - default    : Asserts all Phase 8F.3E remediations pass (SEC-8F3D-01, 02, 03, 04)
- *                  including deterministic concurrency & cross-tier mode checks.
- *
- * Required environment variables:
- *   PHASE8_CREDS_FILE — Path to local synthetic credentials JSON outside Git.
- * Optional:
- *   PHASE8_ENV_FILE   — Defaults to `.env.phase8-test.local` in repo root.
- */
+  * Sanitized, credential-free audit remediation regression suite.
+  *
+  * Modes:
+  * - `--pre-fix`: Reproduces confirmed vulnerabilities
+  * and prints observed pre-fix behavior without failing the process.
+  * - default : Runs the full remediation regression suite
+  * including deterministic concurrency & cross-tier mode checks.
+  *
+  * Required environment variables:
+  * PHASE8_CREDS_FILE - Path to local synthetic credentials JSON outside Git.
+  * Optional:
+  * PHASE8_ENV_FILE - Defaults to `.env.phase8-test.local` in repo root.
+  */
 import fs from 'fs';
 import path from 'path';
 import { spawn, execFileSync } from 'child_process';
@@ -106,7 +106,7 @@ async function createDraft(baseUrl, origin, cookie, title) {
       city: 'Bengaluru',
       state: 'Karnataka',
       pincode: '560038',
-      description: 'Sanitized Phase 8F.3E regression test synthetic draft property description.',
+      description: 'Sanitized regression test synthetic draft property description.',
     }),
   });
   return { status: r.status, body: await r.json().catch(() => ({})) };
@@ -161,7 +161,7 @@ async function main() {
     await waitForHealth(baseUrl);
     const { cookie, user } = await login(baseUrl, origin, creds.agent.email, creds.agent.password);
 
-    // --- A. SEC-8F3D-01: Unregistered private-properties/<publicId>/... key ---
+    // A. Unregistered private-properties/<publicId>/... key ---
     const unregKey = `private-properties/${user.publicId}/2026-12/repro-unreg-${Date.now()}.png`;
     const localRoot = path.resolve(repoRoot, testEnv.STORAGE_LOCAL_ROOT);
     const unregPath = path.join(localRoot, unregKey);
@@ -182,17 +182,17 @@ async function main() {
     });
 
     if (preFixMode) {
-      console.log('PRE_FIX_REPRO_A (SEC-8F3D-01 unregistered private-properties key):', JSON.stringify({
+      console.log('PRE_FIX_REPRO_A (unregistered private-properties key):', JSON.stringify({
         readStatus: unregRead.status,
         attachStatus: unregAttach.status,
       }));
     } else {
       assert(unregRead.status === 403, `Expected 403 on unregistered private read, got ${unregRead.status}`);
       assert(unregAttach.status === 403, `Expected 403 on unregistered private attach, got ${unregAttach.status}`);
-      console.log('1. SEC-8F3D-01 (unregistered private-properties read=403, attach=403): PASS');
+      console.log('1. (unregistered private-properties read=403, attach=403): PASS');
     }
 
-    // --- B. SEC-8F3D-02: Concurrent archive vs setCoverImage & reorderImages ---
+    // B. Concurrent archive vs setCoverImage & reorderImages ---
     const d2Res = await createDraft(baseUrl, origin, cookie, '8F3E Repro Archive vs CoverReorder');
     assert(d2Res.status === 201, `Draft 2 failed: ${d2Res.status}`);
     const d2 = d2Res.body;
@@ -240,7 +240,7 @@ async function main() {
     });
 
     if (preFixMode) {
-      console.log('PRE_FIX_REPRO_B (SEC-8F3D-02 archive vs cover/reorder):', JSON.stringify({
+      console.log('PRE_FIX_REPRO_B (archive vs cover/reorder):', JSON.stringify({
         archiveStatus: arch2.status,
         coverStatus: cover2.status,
         reorderStatus: reorder2.status,
@@ -356,7 +356,7 @@ async function main() {
       roleConn.release();
     }
 
-    // SEC-8F3F-03: Deterministic ineligible multi-role escalation (adding OWNER) vs waiting update
+    // Deterministic ineligible multi-role escalation (adding OWNER) vs waiting update
     const [[ownerRoleRow]] = await pool.query("SELECT id FROM roles WHERE code = 'OWNER' LIMIT 1");
     const multiRoleConn = await pool.getConnection();
     try {
@@ -404,7 +404,7 @@ async function main() {
     assert(attRes.status === 201, `Active pending attach should succeed (201), got ${attRes.status}`);
     assert(await driver.exists(raceKey), 'Attached photo must NOT be deleted by concurrent cleanup');
 
-    console.log('2. SEC-8F3D-02 (deterministic archive->cover/reorder, revoke->create/update, role-removal, attach vs cleanup): PASS');
+    console.log('2. (deterministic archive->cover/reorder, revoke->create/update, role-removal, attach vs cleanup): PASS');
   } finally {
     killTree(apiProc);
     for (const pid of createdPropIds) {

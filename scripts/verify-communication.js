@@ -1,22 +1,22 @@
 #!/usr/bin/env node
 /**
- * ODIBRICK PHASE 12 VERIFICATION SUITE
- * COMMUNICATION, MESSAGING, CONVERSATION MANAGEMENT & ENGAGEMENT OPERATIONS
- *
- * Comprehensive assertions validating:
- * 1. Authentication & RBAC (conversation.read, conversation.send, conversation.manage, conversation.internal_note, conversation.assign, conversation.escalate)
- * 2. Contextual Conversation Creation (ENQUIRY, VISIT, APPLICATION, TENANCY, MAINTENANCE, DISPUTE, SUPPORT)
- * 3. Participant Registration & Context Resolution
- * 4. External Messaging & Chronological Retrieval
- * 5. Message Read Tracking & Dynamic Unread Counter
- * 6. Message Editing & Soft Deletion with Audit Safety
- * 7. Strict Privacy & Internal Management Notes Separation (Staff-only, completely stripped from customer/provider responses)
- * 8. Management Governance (Staff Assignment, Escalation, Resolve, Reopen, Formal Closure)
- * 9. Automated SLA Stale Conversation Processor & Notifications
- * 10. Communication Analytics & Operational Visibility
- * 11. Security & Multi-Tenant Isolation (403 Forbidden on unauthorized conversation/message access)
- * 12. Complete Non-Regression Invariants with Phases 1-11
- */
+  * ODIBRICK VERIFICATION SUITE
+  * COMMUNICATION, MESSAGING, CONVERSATION MANAGEMENT & ENGAGEMENT OPERATIONS
+  *
+  * Comprehensive assertions validating:
+  * 1. Authentication & RBAC (conversation.read, conversation.send, conversation.manage, conversation.internal_note, conversation.assign, conversation.escalate)
+  * 2. Contextual Conversation Creation (ENQUIRY, VISIT, APPLICATION, TENANCY, MAINTENANCE, DISPUTE, SUPPORT)
+  * 3. Participant Registration & Context Resolution
+  * 4. External Messaging & Chronological Retrieval
+  * 5. Message Read Tracking & Dynamic Unread Counter
+  * 6. Message Editing & Soft Deletion with Audit Safety
+  * 7. Strict Privacy & Internal Management Notes Separation (Staff-only, completely stripped from customer/provider responses)
+  * 8. Management Governance (Staff Assignment, Escalation, Resolve, Reopen, Formal Closure)
+  * 9. Automated SLA Stale Conversation Processor & Notifications
+  * 10. Communication Analytics & Operational Visibility
+  * 11. Security & Multi-Tenant Isolation (403 Forbidden on unauthorized conversation/message access)
+  * 12. Core module regression checks
+  */
 
 const assert = require('assert');
 const path = require('path');
@@ -32,7 +32,7 @@ function it(name, fn) {
   try {
     fn();
     passed++;
-    console.log(`  ✓ [TEST ${total.toString().padStart(3, '0')}] ${name}`);
+    console.log(`   [TEST ${total.toString().padStart(3, '0')}] ${name}`);
   } catch (err) {
     console.error(`  ✗ [FAIL ${total.toString().padStart(3, '0')}] ${name}`);
     console.error(`    -> ${err.message}`);
@@ -45,7 +45,7 @@ async function itAsync(name, fn) {
   try {
     await fn();
     passed++;
-    console.log(`  ✓ [TEST ${total.toString().padStart(3, '0')}] ${name}`);
+    console.log(`   [TEST ${total.toString().padStart(3, '0')}] ${name}`);
   } catch (err) {
     console.error(`  ✗ [FAIL ${total.toString().padStart(3, '0')}] ${name}`);
     console.error(`    -> ${err.message}`);
@@ -72,7 +72,7 @@ function loadEnv() {
 
 async function main() {
   console.log('======================================================================');
-  console.log('ODIBRICK COMMUNICATION & CONVERSATION MANAGEMENT — VERIFICATION SUITE');
+  console.log('ODIBRICK COMMUNICATION & CONVERSATION MANAGEMENT - VERIFICATION SUITE');
   console.log('======================================================================\n');
 
   const { NestFactory } = require('@nestjs/core');

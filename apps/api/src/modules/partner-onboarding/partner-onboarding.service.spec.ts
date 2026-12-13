@@ -34,9 +34,7 @@ const VALID_PNG = Buffer.from(
   'hex',
 );
 
-/**
- * In-memory relational harness mimicking MySQL tables & unique constraints for migration 032.
- */
+// In-memory relational harness mimicking MySQL tables & unique constraints for migration 032.
 function createInMemoryOnboardingDb() {
   const sessions: any[] = [];
   const replays = new Set<string>();
@@ -421,7 +419,7 @@ function buildValidSubmitDto(overrides: Record<string, any> = {}) {
   };
 }
 
-describe('Phase 9B — PartnerOnboardingService & Providers (Security & End-to-End)', () => {
+describe('PartnerOnboardingService & Providers (Security & End-to-End)', () => {
   it('completes full Agent application end-to-end (Mobile OTP + Email OTP + Private KYC Docs + Atomic Submit + Ack)', async () => {
     const harness = createInMemoryOnboardingDb();
     const emailMock = new MockTestEmailAdapter();

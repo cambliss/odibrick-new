@@ -37,7 +37,7 @@ const otherPartner: AuthUser = {
   permissions: ['property.create', 'property.update.own'],
 };
 
-describe('Phase 8D.1 — Partner City Allowlist, Listing Type/Property Type & Draft Resume', () => {
+describe('Partner City Allowlist, Listing Type/Property Type & Draft Resume', () => {
   let db: jest.Mocked<Partial<DatabaseService>>;
   let audit: { record: jest.Mock };
   let notifications: { send: jest.Mock; sendMany: jest.Mock };

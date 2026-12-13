@@ -23,22 +23,7 @@ import {
 
 const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
 
-/**
- * Centralized, deny-by-default access policy for APP_ACCESS_MODE=PARTNER_ONBOARDING.
- *
- * Runs immediately after JwtAuthGuard (so a verified token has populated req.user) and before
- * RolesGuard / ContactVerifiedGuard. In FULL mode it is a no-op.
- *
- * In partner mode:
- *  1. Handlers without an explicit PartnerPortal marker are rejected — including @Public() ones,
- *     unknown routes and any endpoint added in the future.
- *  2. Mutating requests must be same-origin (Origin must match a configured web origin; a
- *     browser-declared cross-site fetch is rejected) — CSRF defence-in-depth on top of SameSite=Lax.
- *  3. SESSION handlers re-validate the account against live DB state on EVERY request, so
- *     suspension, role removal or grant revocation takes effect immediately for existing tokens.
- *  4. req.user.roles / permissions are replaced with the live roles and a minimal partner
- *     permission set; JWT-embedded roles/permissions are never trusted for elevated access.
- */
+/* Guards access in PARTNER_ONBOARDING and PARTNER_OPS modes using PartnerPortal handler metadata and live DB role checks. */
 @Injectable()
 export class PartnerPortalGuard implements CanActivate {
   constructor(
@@ -147,15 +132,15 @@ export class PartnerPortalGuard implements CanActivate {
   }
 
   /**
-   * SEC-8F2-05: Fail-closed same-origin CSRF protection for all non-safe partner portal mutations
-   * (including login, refresh, logout, uploads, and property edits).
-   *
-   * - Never trusts client-supplied Host / X-Forwarded-Host headers.
-   * - Rejects untrusted Origin, Origin: null, Sec-Fetch-Site: cross-site, and Sec-Fetch-Site: same-site.
-   * - Rejects cookie-authenticated and browser-auth mutations lacking trustworthy origin evidence.
-   * - Pure non-browser Bearer-token requests (no auth cookies and not an auth cookie endpoint)
-   *   remain permitted only when Sec-Fetch-Site is absent or same-origin.
-   */
+    * Fail-closed same-origin CSRF protection for all non-safe partner portal mutations
+    * (including login, refresh, logout, uploads, and property edits).
+    *
+    * Never trusts client-supplied Host / X-Forwarded-Host headers.
+    * Rejects untrusted Origin, Origin: null, Sec-Fetch-Site: cross-site, and Sec-Fetch-Site: same-site.
+    * Rejects cookie-authenticated and browser-auth mutations lacking trustworthy origin evidence.
+    * Pure non-browser Bearer-token requests (no auth cookies and not an auth cookie endpoint)
+    * remain permitted only when Sec-Fetch-Site is absent or same-origin.
+    */
   private assertSameOriginMutation(req: Request): void {
     const method = (req.method ?? 'GET').toUpperCase();
     if (SAFE_METHODS.has(method)) return;

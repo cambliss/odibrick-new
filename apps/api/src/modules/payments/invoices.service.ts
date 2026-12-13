@@ -71,9 +71,7 @@ export class InvoicesService {
     private readonly audit: AuditService,
   ) {}
 
-  /**
-   * Determine if an actor is platform management.
-   */
+  // Determine if an actor is platform management.
   private isManagement(user: AuthUser): boolean {
     const roles = user.roles || [];
     return (
@@ -85,9 +83,7 @@ export class InvoicesService {
     );
   }
 
-  /**
-   * Retrieve issuer configuration from platform_settings or fallback.
-   */
+  // Retrieve issuer configuration from platform_settings or fallback.
   async getIssuerProfile(): Promise<IssuerProfile> {
     try {
       const row = await this.db.one<any>(
@@ -106,9 +102,7 @@ export class InvoicesService {
     return DEFAULT_ISSUER;
   }
 
-  /**
-   * Update issuer profile (Management only).
-   */
+  // Update issuer profile (Management only).
   async updateIssuerProfile(
     user: AuthUser,
     dto: UpdateIssuerConfigDto,
@@ -151,9 +145,7 @@ export class InvoicesService {
     return merged;
   }
 
-  /**
-   * Get tax rate configured in platform_settings (default 18%).
-   */
+  // Get tax rate configured in platform_settings (default 18%).
   async getGstRate(): Promise<number> {
     try {
       const row = await this.db.one<any>(
@@ -170,9 +162,7 @@ export class InvoicesService {
     return 18.0;
   }
 
-  /**
-   * Centralized decimal-safe tax calculation engine.
-   */
+  // Centralized decimal-safe tax calculation engine.
   calculateTaxBreakdown(
     totalAmount: number,
     taxAmount: number,
@@ -223,9 +213,7 @@ export class InvoicesService {
     };
   }
 
-  /**
-   * Generate sequential, deterministic invoice number (e.g. ODB-INV-2026-000001).
-   */
+  // Generate sequential, deterministic invoice number (e.g. ODB-INV-2026-000001).
   private async generateNextInvoiceNumber(prefix = 'ODB'): Promise<string> {
     const year = new Date().getFullYear();
     const nextSeq = await this.db.nextSequence('INV');
@@ -233,9 +221,7 @@ export class InvoicesService {
     return `${prefix}-INV-${year}-${padded}`;
   }
 
-  /**
-   * Generate Invoice for an eligible settled payment.
-   */
+  // Generate Invoice for an eligible settled payment.
   async generateInvoiceForPayment(
     user: AuthUser,
     paymentId: number,
@@ -513,9 +499,7 @@ export class InvoicesService {
     return this.getInvoice(user, invoiceId);
   }
 
-  /**
-   * Get single invoice by ID with authorization check.
-   */
+  // Get single invoice by ID with authorization check.
   async getInvoice(user: AuthUser, id: number) {
     const invoice = await this.db.one<any>(
       `SELECT i.*,
@@ -559,9 +543,7 @@ export class InvoicesService {
     };
   }
 
-  /**
-   * Get invoice by payment ID.
-   */
+  // Get invoice by payment ID.
   async getInvoiceByPaymentId(user: AuthUser, paymentId: number) {
     const invoice = await this.db.one<any>(
       'SELECT id FROM invoices WHERE payment_id = ?',
@@ -573,9 +555,7 @@ export class InvoicesService {
     return this.getInvoice(user, invoice.id);
   }
 
-  /**
-   * Generate/Stream PDF for an invoice.
-   */
+  // Generate/Stream PDF for an invoice.
   async getInvoicePdf(user: AuthUser, id: number, req?: Request): Promise<{ buffer: Buffer; filename: string }> {
     const inv = await this.getInvoice(user, id);
     const snapshot = inv.snapshot;
@@ -638,9 +618,7 @@ export class InvoicesService {
     };
   }
 
-  /**
-   * List / Filter invoices for Finance Control Centre and user dashboard.
-   */
+  // List / Filter invoices for Finance Control Centre and user dashboard.
   async listInvoices(user: AuthUser, query: InvoiceQueryDto) {
     const page = Math.max(1, Number(query.page || 1));
     const pageSize = Math.min(100, Math.max(1, Number(query.pageSize || 20)));
@@ -717,9 +695,7 @@ export class InvoicesService {
     };
   }
 
-  /**
-   * Cancel / Void an issued invoice (Management only).
-   */
+  // Cancel / Void an issued invoice (Management only).
   async cancelInvoice(
     user: AuthUser,
     id: number,

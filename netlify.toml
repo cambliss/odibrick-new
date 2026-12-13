@@ -1,4 +1,4 @@
-# Netlify monorepo edge-function discovery for native login rate limiting (Phase 8G.3C.3A).
+# Netlify monorepo edge-function discovery for native login rate limiting.
 # Intentionally leaves build command, publish directory, and base directory managed by the
 # Netlify dashboard so existing staging/production site settings and Vercel FULL-mode deploys
 # remain unaffected.

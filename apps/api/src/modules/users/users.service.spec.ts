@@ -148,7 +148,7 @@ describe('UsersService', () => {
         }) // tenants
         .mockResolvedValueOnce(null) // agents
         .mockResolvedValueOnce(null) // builders
-        .mockResolvedValueOnce(null) // kyc_records (KYC not started yet — separate from Step 4)
+        .mockResolvedValueOnce(null) // kyc_records (KYC not started yet - separate from Step 4)
         .mockResolvedValueOnce(null); // user_property_preferences
 
       const res = await service.profile(testTenant);
@@ -229,7 +229,7 @@ describe('UsersService', () => {
         .mockResolvedValueOnce({ city: 'Bengaluru', preferences: null }) // existingProfile
         .mockResolvedValueOnce({ budget_min: null, budget_max: null }) // existingTenant
         .mockResolvedValueOnce(null) // existingPropPrefs
-        // Subsequent profile() reads:
+        // Subsequent profile reads:
         .mockResolvedValueOnce({ id: 20, full_name: 'Arjun V. Patel' })
         .mockResolvedValueOnce({
           city: 'Hyderabad',
@@ -745,7 +745,7 @@ describe('UsersService', () => {
             href: '/dashboard/kyc',
           }),
           expect.objectContaining({
-            label: expect.stringContaining('Pay rent — INR 35000'),
+            label: expect.stringContaining('Pay rent - INR 35000'),
             href: '/dashboard/payments',
           }),
         ]),

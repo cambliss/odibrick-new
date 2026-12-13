@@ -1,10 +1,10 @@
-# Odibrick Partner Onboarding — Firebase Mobile OTP Handover
+# Odibrick Partner Onboarding - Firebase Mobile OTP Handover
 
 **Target Feature Branch**: `feat/phase9-firebase-otp`
 **Integration Target Branch**: `feat/phase9-partner-kyc-onboarding` (Pull Request required; never merge directly into `main`)
 **Scope**: Mobile phone OTP verification strictly for pre-account Agent & Builder KYC onboarding.
 
-> **Architectural Invariant**: Firebase Authentication is used **exclusively** as a mobile phone-number verification mechanism. It must **never** create an Odibrick `users` row, assign `AGENT`/`BUILDER` roles, issue Odibrick JWT cookies (`odb_at`/`odb_rt`), or grant `My Properties` access. Do **not** enable Firebase Hosting, Firestore, Realtime Database, Firebase Storage, or Cloud Functions.
+> **Note:** Firebase Authentication is used strictly for mobile phone-number verification during onboarding. It must never create an Odibrick `users` row, assign `AGENT`/`BUILDER` roles, issue Odibrick JWT cookies (`odb_at`/`odb_rt`), or grant `My Properties` access. Do not enable Firebase Hosting, Firestore, Realtime Database, Firebase Storage, or Cloud Functions.
 
 ---
 
@@ -12,8 +12,8 @@
 
 ### Already Implemented & Verified Locally
 - **Installed SDKs**:
-  - Frontend (`apps/web/package.json`): `firebase` (`^13.4.0`) — modular `firebase/app` + `firebase/auth` only.
-  - Backend (`apps/api/package.json`): `firebase-admin` (`^14.5.1`) — modular `firebase-admin/app` + `firebase-admin/auth`.
+  - Frontend (`apps/web/package.json`): `firebase` (`^13.4.0`) - modular `firebase/app` + `firebase/auth` only.
+  - Backend (`apps/api/package.json`): `firebase-admin` (`^14.5.1`) - modular `firebase-admin/app` + `firebase-admin/auth`.
 - **Frontend Wrapper** (`apps/web/lib/firebase-phone-auth.ts`):
   - Indian mobile E.164 normalization (`normalizeIndianMobileE164`, `+91[6-9]\d{9}`).
   - Invisible `RecaptchaVerifier` + `signInWithPhoneNumber`.
@@ -29,7 +29,7 @@
   - `apps/api/src/modules/partner-onboarding/partner-onboarding.service.ts`: `verifyMobile()` + transactional MySQL replay lock in `partner_mobile_verification_replays` (migration `032`).
   - Verified locally against a disposable Docker MySQL 8.4 container and Docker Firebase Auth Emulator (`node:20-alpine` running `firebase-tools@13.31.1` on `127.0.0.1:9099`).
 
-### Pending (Owned by Senior Developer on `feat/phase9-firebase-otp`)
+### Remaining Setup & Verification
 - Provision separate Dev and Prod Firebase projects (no billing activated yet).
 - Configure live Phone Authentication, authorized domains, India-only (`+91`) SMS region allowlist, Firebase App Check (reCAPTCHA Enterprise/v3), and Identity Platform SMS quotas/alerts.
 - Execute real-device live SMS verification acceptance tests in the Dev Firebase project (and verify production token signature/revocation checks with real service-account credentials).
@@ -37,9 +37,9 @@
 
 ---
 
-## 2. Source File Paths & Ownership
+## 2. Key Source Files
 
-### Owned Exclusively by Senior Developer (`feat/phase9-firebase-otp`)
+### Core Mobile OTP Files
 - `apps/web/lib/firebase-phone-auth.ts`
 - `apps/api/src/modules/partner-onboarding/mobile-verification.provider.ts`
 - `docs/partner-onboarding/firebase-otp-handover.md`
@@ -51,7 +51,7 @@
 - `apps/api/src/modules/partner-onboarding/partner-onboarding.module.ts`
 - `apps/api/src/config/configuration.ts`
 - `package-lock.json`
-- **Historical Migrations `001`–`033`**: **DO NOT MODIFY.** New migrations must be numbered centrally (`034+`) via coordination.
+- **Historical Migrations `001`-`033`**: **DO NOT MODIFY.** New migrations must be numbered centrally (`034+`) via coordination.
 
 ---
 
@@ -140,13 +140,13 @@ firebase emulators:start --only auth --project odibrick-dev-test
 - In Emulator mode, any valid Indian synthetic E.164 number (e.g., `+919876500001`, `+919876500002`) can be used.
 - Retrieve the generated 6-digit code from:
   `GET http://127.0.0.1:9099/emulator/v1/projects/odibrick-dev-test/verificationCodes`
-- For the Dev Firebase Console (non-emulator), register fictional test numbers under **Authentication → Sign-in method → Phone → Phone numbers for testing** (e.g., `+91 9000000001` → `123456`). Never register test numbers in the Production Firebase project.
+- For the Dev Firebase Console (non-emulator), register fictional test numbers under **Authentication -> Sign-in method -> Phone -> Phone numbers for testing** (e.g., `+91 9000000001` -> `123456`). Never register test numbers in the Production Firebase project.
 
 ---
 
 ## 6. Environment Variables (Zero Credentials Committed)
 
-### Frontend (`apps/web` — public keys only; NEVER put service-account keys here)
+### Frontend (`apps/web` - public keys only; NEVER put service-account keys here)
 ```dotenv
 PARTNER_PUBLIC_ONBOARDING_ENABLED=true
 NEXT_PUBLIC_PARTNER_PUBLIC_ONBOARDING_ENABLED=true
@@ -158,7 +158,7 @@ NEXT_PUBLIC_FIREBASE_APP_ID=<web-app-id>
 NEXT_PUBLIC_FIREBASE_AUTH_EMULATOR_HOST=127.0.0.1:9099
 ```
 
-### Backend (`apps/api` — server-side secrets only)
+### Backend (`apps/api` - server-side secrets only)
 ```dotenv
 PARTNER_PUBLIC_ONBOARDING_ENABLED=true
 MOBILE_VERIFICATION_PROVIDER=firebase
@@ -175,11 +175,11 @@ FIREBASE_AUTH_EMULATOR_HOST=127.0.0.1:9099
 ## 7. Firebase Project & Security Configuration Checklist (Dev vs Prod)
 
 1. **Project Separation**: Maintain two completely separate Firebase projects: `odibrick-partner-dev` and `odibrick-partner-prod`. Never share credentials or authorized domains across them.
-2. **Phone Authentication**: Enable **Authentication → Sign-in method → Phone** only. Disable Email/Password, Anonymous, and other unused providers.
+2. **Phone Authentication**: Enable **Authentication -> Sign-in method -> Phone** only. Disable Email/Password, Anonymous, and other unused providers.
 3. **Authorized Domains**:
    - Dev project: `localhost`, `127.0.0.1`, staging preview domain.
-   - Prod project: `odibrick.com` (and `www.odibrick.com` if applicable) only — remove `localhost` from Prod.
-4. **India-Only SMS Region Policy**: Under **Authentication → Settings → SMS region policy**, configure **Allowlist** containing **India (`+91`) ONLY** to block international SMS pumping.
+   - Prod project: `odibrick.com` (and `www.odibrick.com` if applicable) only - remove `localhost` from Prod.
+4. **India-Only SMS Region Policy**: Under **Authentication -> Settings -> SMS region policy**, configure **Allowlist** containing **India (`+91`) ONLY** to block international SMS pumping.
 5. **reCAPTCHA & Abuse Protection**:
    - Enable **Firebase App Check** (reCAPTCHA Enterprise or reCAPTCHA v3) and enforce it on Firebase Authentication.
    - Enable **Identity Platform SMS Pumping Protection** (available on Identity Platform / Blaze).
@@ -204,5 +204,5 @@ FIREBASE_AUTH_EMULATOR_HOST=127.0.0.1:9099
 
 1. Clone and check out `feat/phase9-firebase-otp` (never commit `.env*`, service-account JSON, or real phone numbers/PII).
 2. Run backend tests (`npm test --workspace=@odibrick/api`), frontend tests, `tsc --noEmit`, and secret scans before opening a PR.
-3. Open a reviewed Pull Request from **`feat/phase9-firebase-otp`** → **`feat/phase9-partner-kyc-onboarding`**.
+3. Open a reviewed Pull Request from **`feat/phase9-firebase-otp`** -> **`feat/phase9-partner-kyc-onboarding`**.
 4. Do **not** merge into `main` or modify live Render/Netlify deployments without explicit release approval.

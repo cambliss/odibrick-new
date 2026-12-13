@@ -163,7 +163,7 @@ export function MaintenanceActions({
         </div>
       )}
 
-      {/* -------------------- OWNER WORKFLOW CONTROLS -------------------- */}
+      {/* OWNER WORKFLOW CONTROLS -------------------- */}
       {isOwner && (
         <div className="rounded-card border border-line bg-sand-light/40 p-4 space-y-3">
           <p className="font-mono text-[11px] uppercase tracking-wider text-muted font-semibold">
@@ -251,7 +251,7 @@ export function MaintenanceActions({
         </div>
       )}
 
-      {/* -------------------- TENANT WORKFLOW CONTROLS -------------------- */}
+      {/* TENANT WORKFLOW CONTROLS -------------------- */}
       {isTenant && (
         <div className="rounded-card border border-line bg-sand-light/40 p-4 space-y-3">
           <p className="font-mono text-[11px] uppercase tracking-wider text-muted font-semibold">
@@ -329,7 +329,7 @@ export function MaintenanceActions({
         </div>
       )}
 
-      {/* -------------------- MANAGEMENT FINANCIAL GOVERNANCE -------------------- */}
+      {/* MANAGEMENT FINANCIAL GOVERNANCE -------------------- */}
       {isStaff && ['COMPLETED', 'VERIFIED', 'CLOSED'].includes(request.status) && (
         <div className="rounded-card border border-seal-deep/30 bg-seal-soft/20 p-4 space-y-3">
           <div className="flex items-center justify-between">
@@ -364,7 +364,7 @@ export function MaintenanceActions({
         </div>
       )}
 
-      {/* -------------------- MODALS / DIALOG PANELS -------------------- */}
+      {/* MODALS / DIALOG PANELS -------------------- */}
 
       {/* Request Info Modal */}
       {activeModal === 'REQUEST_INFO' && (

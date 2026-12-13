@@ -88,9 +88,9 @@ export function PropertyGallery({ images = [], title }: PropertyGalleryProps) {
 
   return (
     <>
-      {/* ============================================================ */}
-      {/* MAIN GALLERY CONTAINER                                       */}
-      {/* ============================================================ */}
+
+      {/* MAIN GALLERY CONTAINER */}
+
       <div className="relative mt-4 w-full select-none">
         {/* DESKTOP / TABLET GALLERY (md and above) */}
         <div
@@ -318,9 +318,8 @@ export function PropertyGallery({ images = [], title }: PropertyGalleryProps) {
         )}
       </div>
 
-      {/* ============================================================ */}
-      {/* INTERACTIVE FULLSCREEN LIGHTBOX MODAL                         */}
-      {/* ============================================================ */}
+      {/* INTERACTIVE FULLSCREEN LIGHTBOX MODAL */}
+
       {lightboxOpen && (
         <div
           className="fixed inset-0 z-50 flex flex-col justify-between bg-black/95 text-white backdrop-blur-md animate-fade-in select-none"

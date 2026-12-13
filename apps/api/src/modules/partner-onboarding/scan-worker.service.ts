@@ -19,19 +19,19 @@ export interface AuthenticatedScanWorker {
 }
 
 /**
- * Private Outbound-Only KYC Scan Worker Service (Phase 9D.4).
- *
- * Trust boundary:
- * - Worker authentication is completely separate from applicant, partner, and staff auth.
- * - Each worker has a unique revocable credential (`partner_scan_workers.secret_hash`).
- * - Each claimed job receives a short-lived cryptographic `leaseToken` stored hash-only;
- *   the worker can ONLY download the exact document assigned to its active lease and can
- *   ONLY commit a scan result matching the lease, worker ID, and immutable SHA-256 checksum.
- * - Database transactions are NEVER held open during network transfers or antivirus scanning.
- * - Note: Worker authentication verifies an authorized scanning host, NOT cryptographic proof
- *   of antivirus execution — compromising a worker host invalidates its scan assurance, so
- *   workers must be revoked immediately if compromised.
- */
+  * Private Outbound-Only KYC Scan Worker Service .
+  *
+  * Trust boundary:
+  * Worker authentication is completely separate from applicant, partner, and staff auth.
+  * Each worker has a unique revocable credential (`partner_scan_workers.secret_hash`).
+  * Each claimed job receives a short-lived cryptographic `leaseToken` stored hash-only;
+  * the worker can ONLY download the exact document assigned to its active lease and can
+  * ONLY commit a scan result matching the lease, worker ID, and immutable SHA-256 checksum.
+  * Database transactions are NEVER held open during network transfers or antivirus scanning.
+  * Note: Worker authentication verifies an authorized scanning host, NOT cryptographic proof
+  * of antivirus execution - compromising a worker host invalidates its scan assurance, so
+  * workers must be revoked immediately if compromised.
+  */
 @Injectable()
 export class ScanWorkerService {
   constructor(

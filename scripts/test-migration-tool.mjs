@@ -1,14 +1,14 @@
 /**
- * Automated Verification Suite for scripts/migrate-local-media-to-r2.mjs
- * 
- * Verifies:
- * 1. Contradictory flags (--dry-run and --execute) are strictly rejected with exit code 1.
- * 2. Missing credentials in --execute mode fail fast with exit code 1.
- * 3. Missing credentials in --verify mode fail fast with exit code 1.
- * 4. Normal dry-run mode completes successfully with exit code 0.
- * 5. Content integrity verification rejects size-only matches when bytes differ.
- * 6. True byte checksum match reports VERIFIED_CHECKSUM_MATCH.
- */
+  * Automated Verification Suite for scripts/migrate-local-media-to-r2.mjs
+  *
+  * Verifies:
+  * 1. Contradictory flags (--dry-run and --execute) are rejected with exit code 1.
+  * 2. Missing credentials in --execute mode fail fast with exit code 1.
+  * 3. Missing credentials in --verify mode fail fast with exit code 1.
+  * 4. Normal dry-run mode completes successfully with exit code 0.
+  * 5. Content integrity verification rejects size-only matches when bytes differ.
+  * 6. True byte checksum match reports VERIFIED_CHECKSUM_MATCH.
+  */
 
 import { spawnSync } from 'child_process';
 import path from 'path';
@@ -28,7 +28,7 @@ let failedTests = 0;
 function assert(condition, message) {
   totalTests++;
   if (condition) {
-    console.log(`  ✓ PASS: ${message}`);
+    console.log(`   PASS: ${message}`);
     passedTests++;
   } else {
     console.error(`  ✗ FAIL: ${message}`);
@@ -40,9 +40,8 @@ console.log('\n===============================================================')
 console.log('MIGRATION TOOL SAFETY & VERIFICATION TEST SUITE');
 console.log('===============================================================\n');
 
-// -------------------------------------------------------------------
 // TEST 1: Contradictory flags (--dry-run and --execute)
-// -------------------------------------------------------------------
+
 console.log('--- TEST 1: Contradictory Flag Rejection ---');
 const resContradictory = spawnSync('node', [SCRIPT_PATH, '--dry-run', '--execute'], {
   encoding: 'utf8',
@@ -56,9 +55,8 @@ assert(
   'Prints explicit fatal error explaining contradictory flags'
 );
 
-// -------------------------------------------------------------------
 // TEST 2: Missing configuration in --execute mode fails fast
-// -------------------------------------------------------------------
+
 console.log('\n--- TEST 2: Fail-Fast on Missing Configuration (--execute) ---');
 const resMissingExecute = spawnSync('node', [SCRIPT_PATH, '--execute'], {
   encoding: 'utf8',
@@ -72,9 +70,8 @@ assert(
   'Prints FATAL CONFIGURATION ERROR listing missing settings'
 );
 
-// -------------------------------------------------------------------
 // TEST 3: Missing configuration in --verify mode fails fast
-// -------------------------------------------------------------------
+
 console.log('\n--- TEST 3: Fail-Fast on Missing Configuration (--verify) ---');
 const resMissingVerify = spawnSync('node', [SCRIPT_PATH, '--verify'], {
   encoding: 'utf8',
@@ -88,9 +85,8 @@ assert(
   'Prints FATAL CONFIGURATION ERROR in --verify mode'
 );
 
-// -------------------------------------------------------------------
 // TEST 4: Normal dry-run completes safely with zero mutations
-// -------------------------------------------------------------------
+
 console.log('\n--- TEST 4: Safe Normal Dry-Run ---');
 const resDryRun = spawnSync('node', [SCRIPT_PATH, '--dry-run'], {
   encoding: 'utf8',
@@ -101,9 +97,8 @@ assert(resDryRun.status === 0, 'Normal --dry-run exits with code 0');
 assert(resDryRun.stdout.includes('DRY RUN (Read Only)'), 'Reports execution mode as DRY RUN (Read Only)');
 assert(resDryRun.stdout.includes('Uploads Executed      : 0'), 'Strictly reports 0 uploads executed');
 
-// -------------------------------------------------------------------
 // TEST 5: Content-integrity verification (size match with byte mismatch)
-// -------------------------------------------------------------------
+
 console.log('\n--- TEST 5: Content Verification Logic (Byte Hashing) ---');
 
 // Mock test: verify that two buffers with identical length but differing bytes produce distinct SHA-256

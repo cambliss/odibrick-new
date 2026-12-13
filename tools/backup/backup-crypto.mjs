@@ -1,13 +1,13 @@
 /**
- * Odibrick Backup Cryptography & Authenticated Manifest Utilities (Phase 9D.5)
- *
- * Binary format (ODBK-AES-256-GCM-V1):
- *   [4 bytes magic: "ODBK"][1 byte version: 1][12 bytes CSPRNG IV][...ciphertext...][16 bytes GCM AuthTag]
- *
- * - Bounded-memory streaming encryption & decryption (64 KiB chunks).
- * - Authenticated manifests via HMAC-SHA256 keyed with a derived manifest subkey (HKDF-style separation).
- * - Zero plaintext secrets or backup keys persisted inside Git.
- */
+  * Odibrick Backup Cryptography & Authenticated Manifest Utilities
+  *
+  * Binary format (ODBK-AES-256-GCM-V1):
+  * [4 bytes magic: "ODBK"][1 byte version: 1][12 bytes CSPRNG IV][...ciphertext...][16 bytes GCM AuthTag]
+  *
+  * Bounded-memory streaming encryption & decryption (64 KiB chunks).
+  * Authenticated manifests via HMAC-SHA256 keyed with a derived manifest subkey (HKDF-style separation).
+  * Zero plaintext secrets or backup keys persisted inside Git.
+  */
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
@@ -139,9 +139,9 @@ export function encryptStreamToFile(readable, destPath, masterKeyBuf) {
 }
 
 /**
- * Streams an authenticated AES-256-GCM file from an already-open file descriptor (prevents TOCTOU swaps).
- * Computes both encSha256 and plainSha256 and verifies GCM AuthTag before returning.
- */
+  * Streams an authenticated AES-256-GCM file from an already-open file descriptor (prevents TOCTOU swaps).
+  * Computes both encSha256 and plainSha256 and verifies GCM AuthTag before returning.
+  */
 export async function decryptFdToStream(fd, fileSize, writable, masterKeyBuf) {
   if (fileSize < HEADER_LEN + TAG_LEN) {
     throw new Error('Encrypted backup file is truncated or corrupted.');

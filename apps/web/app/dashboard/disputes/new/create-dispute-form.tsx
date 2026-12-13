@@ -50,7 +50,7 @@ export function CreateDisputeForm({
   const [amountClaimed, setAmountClaimed] = useState<string>('');
   const [summary, setSummary] = useState<string>('');
   const [detail, setDetail] = useState<string>('');
-  
+
   // Optional initial evidence
   const [includeEvidence, setIncludeEvidence] = useState<boolean>(false);
   const [evidenceType, setEvidenceType] = useState<string>('DOCUMENT');
@@ -266,7 +266,7 @@ export function CreateDisputeForm({
           />
           <span>Attach Initial Supporting Evidence</span>
         </label>
-        
+
         {includeEvidence && (
           <div className="space-y-3 pt-2 border-t border-line">
             <div>

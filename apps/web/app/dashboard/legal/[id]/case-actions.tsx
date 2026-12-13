@@ -11,7 +11,7 @@ type Advocate = {
   email: string;
 };
 
-/* -------------------------------------------------------- Assign Advocate Modal */
+/* Assign Advocate Modal */
 export function AssignAdvocateButton({
   caseId,
   currentAssigneeId,
@@ -129,7 +129,7 @@ export function AssignAdvocateButton({
   );
 }
 
-/* ------------------------------------------------------------- Add Note Form */
+/* Add Note Form */
 export function AddNoteForm({ caseId }: { caseId: number }) {
   const router = useRouter();
   const [body, setBody] = useState('');
@@ -211,7 +211,7 @@ export function AddNoteForm({ caseId }: { caseId: number }) {
   );
 }
 
-/* ---------------------------------------------------- Schedule Meeting Modal */
+/* Schedule Meeting Modal */
 export function ScheduleMeetingButton({ caseId }: { caseId: number }) {
   const router = useRouter();
   const [isOpen, setIsOpen] = useState(false);
@@ -353,7 +353,7 @@ export function ScheduleMeetingButton({ caseId }: { caseId: number }) {
   );
 }
 
-/* ---------------------------------------------------- Quick Approve Agreement */
+/* Quick Approve Agreement */
 export function ApproveAgreementButton({
   agreementId,
   currentVersion,
@@ -398,7 +398,7 @@ export function ApproveAgreementButton({
   );
 }
 
-/* ---------------------------------------------------- Staff Stamping Verification */
+/* Staff Stamping Verification */
 export function StampingVerificationAction({
   agreement,
 }: {
@@ -500,7 +500,7 @@ export function StampingVerificationAction({
           </span>
         ) : isRejected ? (
           <span className="inline-flex items-center gap-1 rounded bg-amber-50 px-2 py-1 font-mono text-[11px] font-semibold text-amber-800 border border-amber-200">
-            ⚠ Stamp Rejected
+            Stamp Rejected
           </span>
         ) : (
           <span className="inline-flex items-center gap-1 rounded bg-blue-50 px-2 py-1 font-mono text-[11px] font-semibold text-blue-800 border border-blue-200">

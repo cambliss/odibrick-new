@@ -8,14 +8,14 @@ import { newPublicId } from '../../common/util/ids';
 import { QuoteRequestDto } from './insurance.dto';
 
 /**
- * Protection module.
- *
- * Two kinds of row live in insurance_products and the difference is load-bearing:
- *  - ODIBRICK_SERVICE  — something Odibrick itself does (records, dispute help).
- *  - INSURANCE_POLICY  — a contract issued by a licensed insurer. Odibrick only
- *    passes the request to the partner; it never issues cover, and a policy is
- *    only ACTIVE once the insurer returns a policy number.
- */
+  * Protection module.
+  *
+  * Two kinds of row live in insurance_products and the difference is load-bearing:
+  * ODIBRICK_SERVICE - something Odibrick itself does (records, dispute help).
+  * INSURANCE_POLICY - a contract issued by a licensed insurer. Odibrick only
+  * passes the request to the partner; it never issues cover, and a policy is
+  * only ACTIVE once the insurer returns a policy number.
+  */
 @Injectable()
 export class InsuranceService {
   constructor(

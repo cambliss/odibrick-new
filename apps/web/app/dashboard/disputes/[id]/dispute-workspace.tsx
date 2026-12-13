@@ -137,7 +137,7 @@ export function DisputeWorkspace({
   // Management Action Modals
   const [showAssignModal, setShowAssignModal] = useState(false);
   const [assigneeId, setAssigneeId] = useState(dispute.assigned_to ? String(dispute.assigned_to) : String(currentUser.id));
-  
+
   const [showEscalateModal, setShowEscalateModal] = useState(false);
   const [escalateReason, setEscalateReason] = useState('');
   const [escalatePriority, setEscalatePriority] = useState('HIGH');
@@ -451,7 +451,7 @@ export function DisputeWorkspace({
                   </Button>
                   {dispute.status !== 'LEGAL_REVIEW' && (
                     <Button size="sm" variant="secondary" onClick={() => setShowEscalateModal(true)}>
-                      ⚖️ Escalate to Legal
+                      Escalate to Legal
                     </Button>
                   )}
                   <Button size="sm" variant="primary" onClick={() => setShowResolveModal(true)}>
@@ -644,7 +644,7 @@ export function DisputeWorkspace({
                           </span>
                         </div>
                         <p className="text-ink text-[14px]">{item.description || 'No description provided.'}</p>
-                        
+
                         {/* Linked Records */}
                         {item.document_title && (
                           <p className="text-xs text-muted font-mono">
@@ -653,7 +653,7 @@ export function DisputeWorkspace({
                         )}
                         {item.inspection_report_number && (
                           <p className="text-xs text-muted font-mono">
-                            🔍 Linked Report: {item.inspection_report_number}
+                            Linked Report: {item.inspection_report_number}
                           </p>
                         )}
                         {item.payment_reference && (
@@ -782,7 +782,7 @@ export function DisputeWorkspace({
                       disabled={actionLoading}
                       onClick={() => handleTenancyHoldToggle('RESUME')}
                     >
-                      ▶️ Resume Tenancy from Hold
+                      Resume Tenancy from Hold
                     </Button>
                   ) : (
                     <Button
@@ -792,7 +792,7 @@ export function DisputeWorkspace({
                       disabled={actionLoading}
                       onClick={() => handleTenancyHoldToggle('HOLD')}
                     >
-                      ⏸️ Place Tenancy on Administrative Hold
+                      Place Tenancy on Administrative Hold
                     </Button>
                   )}
                 </div>

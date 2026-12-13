@@ -1,7 +1,5 @@
--- ----------------------------------------------------------------------------
 -- 023_data_integrity_and_sequences.sql
--- Phase 3: Data Integrity, Concurrency & Transactions
--- ----------------------------------------------------------------------------
+-- Data Integrity, Concurrency & Transactions
 
 -- 1. Atomic reference sequences table to eliminate race-prone SELECT MAX(id)/COUNT(*)
 CREATE TABLE IF NOT EXISTS reference_sequences (
@@ -51,7 +49,7 @@ INSERT INTO reference_sequences (sequence_name, current_value)
 SELECT 'CR', COALESCE(MAX(id), 0) FROM inspections
 ON DUPLICATE KEY UPDATE current_value = GREATEST(current_value, VALUES(current_value));
 
--- 2. Foreign Key constraints for core relationships (D-26)
+-- 2. Foreign Key constraints for core relationships
 ALTER TABLE invoices
   ADD CONSTRAINT fk_inv_tenancy FOREIGN KEY (tenancy_id) REFERENCES tenancies(id) ON DELETE SET NULL,
   ADD CONSTRAINT fk_inv_payment FOREIGN KEY (payment_id) REFERENCES payments(id) ON DELETE SET NULL;
@@ -69,7 +67,7 @@ ALTER TABLE invoices
 ALTER TABLE owner_payout_items
   ADD CONSTRAINT uq_opi_payment UNIQUE (payment_id);
 
--- 4. Monetary CHECK constraints ensuring non-negative financial values (D-26)
+-- 4. Monetary CHECK constraints ensuring non-negative financial values
 ALTER TABLE payments
   ADD CONSTRAINT chk_payments_amount CHECK (amount >= 0),
   ADD CONSTRAINT chk_payments_tax CHECK (tax_amount >= 0),

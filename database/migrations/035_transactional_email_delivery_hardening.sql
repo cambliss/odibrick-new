@@ -1,15 +1,12 @@
--- =====================================================================
--- ODIBRICK · 035 · Transactional Email Delivery Hardening (Phase 9D.2)
--- =====================================================================
+-- Transactional Email Delivery Hardening
 -- Additive migration extending partner_notification_deliveries with:
---   1. Idempotency key to prevent duplicate email sends on retries/races
---   2. Priority classification (ESSENTIAL vs STANDARD) for daily budget reserve
---   3. Explicit provider_status distinguishing ACCEPTED vs FAILED /
---      TIMED_OUT_UNCERTAIN / SKIPPED_DISABLED / BUDGET_EXCEEDED / SUPERSEDED
---   4. Bounded retry metadata & concurrency-safe worker claim columns
---   5. Non-sensitive metadata summary (NEVER stores OTPs or raw tokens)
+-- 1. Idempotency key to prevent duplicate email sends on retries/races
+-- 2. Priority classification (ESSENTIAL vs STANDARD) for daily budget reserve
+-- 3. Explicit provider_status distinguishing ACCEPTED vs FAILED /
+-- TIMED_OUT_UNCERTAIN / SKIPPED_DISABLED / BUDGET_EXCEEDED / SUPERSEDED
+-- 4. Bounded retry metadata & concurrency-safe worker claim columns
+-- 5. Non-sensitive metadata summary (NEVER stores OTPs or raw tokens)
 -- Preserves migrations 001-034 untouched.
--- =====================================================================
 SET NAMES utf8mb4;
 
 ALTER TABLE partner_notification_deliveries

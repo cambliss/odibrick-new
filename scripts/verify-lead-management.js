@@ -1,29 +1,29 @@
 #!/usr/bin/env node
 /**
- * ODIBRICK PHASE 10 VERIFICATION SUITE
- * CUSTOMER & PROVIDER EXPERIENCE, LEAD MANAGEMENT & MARKETPLACE CONVERSION OPERATIONS
- *
- * Target: >= 100 meaningful, non-trivial assertions validating:
- * 1. Authentication & RBAC (lead.read, lead.manage, lead.assign)
- * 2. Customer Saved Properties (save, toggle, list, idempotency, unsave, notes)
- * 3. Customer Enquiry Submission & Attribution (organic, promoted, featured, premium)
- * 4. Duplicate Enquiry Prevention & Spam Heuristics
- * 5. Customer Enquiry Tracking & Privacy Isolation
- * 6. Customer Dashboard Summary & Task Aggregation
- * 7. Provider / Owner Scoped Lead Inbox & Pipeline Analytics
- * 8. Full Lead Lifecycle (NEW -> ASSIGNED -> ACKNOWLEDGED -> CONTACTED -> QUALIFIED -> CONVERTED -> CLOSED / LOST / SPAM / REOPEN)
- * 9. Lead Follow-Up Timeline & CRM Notes (lead_follow_ups)
- * 10. Management Lead Control Centre (Global listing, assignment, reassignment, spam, duplicate, reopen)
- * 11. Stale Lead SLA Detection & Automated Escalation Processor
- * 12. Funnel Traceability (Listing -> Promotion -> Lead -> Application -> Tenancy)
- * 13. Marketplace Conversion & Channel Analytics
- * 14. Provider Performance & Response Time Metrics
- * 15. Advanced Search & Visibility Precedence (PREMIUM > FEATURED > PROMOTED > STANDARD)
- * 16. Audit Trails & Notification Dispatches
- * 17. Multi-Tenant Scoping & Security Violations (403 Forbidden)
- * 18. Zero Financial Mutation & Ledger Invariance
- * 19. Regression Integrity with Phases 1-9
- */
+  * ODIBRICK VERIFICATION SUITE
+  * CUSTOMER & PROVIDER EXPERIENCE, LEAD MANAGEMENT & MARKETPLACE CONVERSION OPERATIONS
+  *
+  * Target: >= 100 meaningful, non-trivial assertions validating:
+  * 1. Authentication & RBAC (lead.read, lead.manage, lead.assign)
+  * 2. Customer Saved Properties (save, toggle, list, idempotency, unsave, notes)
+  * 3. Customer Enquiry Submission & Attribution (organic, promoted, featured, premium)
+  * 4. Duplicate Enquiry Prevention & Spam Heuristics
+  * 5. Customer Enquiry Tracking & Privacy Isolation
+  * 6. Customer Dashboard Summary & Task Aggregation
+  * 7. Provider / Owner Scoped Lead Inbox & Pipeline Analytics
+  * 8. Full Lead Lifecycle (NEW -> ASSIGNED -> ACKNOWLEDGED -> CONTACTED -> QUALIFIED -> CONVERTED -> CLOSED / LOST / SPAM / REOPEN)
+  * 9. Lead Follow-Up Timeline & CRM Notes (lead_follow_ups)
+  * 10. Management Lead Control Centre (Global listing, assignment, reassignment, spam, duplicate, reopen)
+  * 11. Stale Lead SLA Detection & Automated Escalation Processor
+  * 12. Funnel Traceability (Listing -> Promotion -> Lead -> Application -> Tenancy)
+  * 13. Marketplace Conversion & Channel Analytics
+  * 14. Provider Performance & Response Time Metrics
+  * 15. Advanced Search & Visibility Precedence (PREMIUM > FEATURED > PROMOTED > STANDARD)
+  * 16. Audit Trails & Notification Dispatches
+  * 17. Multi-Tenant Scoping & Security Violations (403 Forbidden)
+  * 18. Zero Financial Mutation & Ledger Invariance
+  * 19. Regression Integrity with Phases 1-9
+  */
 
 const assert = require('assert');
 const path = require('path');
@@ -39,7 +39,7 @@ function it(name, fn) {
   try {
     fn();
     passed++;
-    console.log(`  ✓ [TEST ${total.toString().padStart(3, '0')}] ${name}`);
+    console.log(`   [TEST ${total.toString().padStart(3, '0')}] ${name}`);
   } catch (err) {
     console.error(`  ✗ [FAIL ${total.toString().padStart(3, '0')}] ${name}`);
     console.error(`    -> ${err.message}`);
@@ -52,7 +52,7 @@ async function itAsync(name, fn) {
   try {
     await fn();
     passed++;
-    console.log(`  ✓ [TEST ${total.toString().padStart(3, '0')}] ${name}`);
+    console.log(`   [TEST ${total.toString().padStart(3, '0')}] ${name}`);
   } catch (err) {
     console.error(`  ✗ [FAIL ${total.toString().padStart(3, '0')}] ${name}`);
     console.error(`    -> ${err.message}`);
@@ -79,7 +79,7 @@ function loadEnv() {
 
 async function main() {
   console.log('======================================================================');
-  console.log('ODIBRICK CUSTOMER EXPERIENCE & LEAD MANAGEMENT — VERIFICATION SUITE');
+  console.log('ODIBRICK CUSTOMER EXPERIENCE & LEAD MANAGEMENT - VERIFICATION SUITE');
   console.log('======================================================================\n');
 
   const { NestFactory } = require('@nestjs/core');
@@ -653,7 +653,7 @@ async function main() {
     assert.ok(funnel.conversionRates.appToTenancy >= 0);
   });
 
-  console.log('\n--- 9. ADVANCED SEARCH & VISIBILITY PRECEDENCE (PHASE 9 & 10) ---');
+  console.log('\n--- 9. ADVANCED SEARCH & VISIBILITY PRECEDENCE ( & 10) ---');
 
   await itAsync('Public property search orders by Visibility Tier (PREMIUM > FEATURED > PROMOTED > STANDARD)', async () => {
     const searchRes = await propertiesService.search({ page: 1, perPage: 10 });
@@ -937,11 +937,11 @@ async function main() {
   await app.close();
 
   console.log('\n======================================================================');
-  console.log(`✅ ALL ${passed}/${total} PHASE 10 VERIFICATION ASSERTIONS PASSED!`);
+  console.log(`ALL ${passed}/${total} VERIFICATION ASSERTIONS PASSED!`);
   console.log('======================================================================\n');
 }
 
 main().catch((err) => {
-  console.error('Fatal error in Phase 10 verification suite:', err);
+  console.error('Fatal error in verification suite:', err);
   process.exit(1);
 });

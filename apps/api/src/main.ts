@@ -11,7 +11,7 @@ async function bootstrap() {
   const config = app.get(ConfigService);
   const logger = new Logger('Bootstrap');
 
-  // D-15: Enforce strict secret validation in production
+  // Enforce strict secret validation in production
   const nodeEnv = config.get<string>('app.env') || 'development';
   const accessSecret = config.get<string>('auth.accessSecret');
   const refreshSecret = config.get<string>('auth.refreshSecret');
@@ -30,7 +30,7 @@ async function bootstrap() {
     }
   }
 
-  // D-13 / Phase 8G.3A.1: Configure Express trust proxy using validated exact hop count
+  // Configure Express trust proxy using validated exact hop count
   // (e.g. TRUST_PROXY=2 on Render behind Cloudflare + Render internal LB; never "true" in prod).
   const expressApp = app.getHttpAdapter().getInstance();
   const trustProxy = config.get<number | false>('app.trustProxy');
@@ -41,7 +41,7 @@ async function bootstrap() {
   app.setGlobalPrefix(config.get('app.prefix')!);
   app.use(cookieParser());
 
-  // SEC-8F3F-01: Pre-handler cross-tier expected-mode enforcement.
+  // Pre-handler cross-tier expected-mode enforcement.
   // Rejects mismatched X-Odibrick-Expected-Mode headers BEFORE any guard, auth flow,
   // or controller executes so a misconfigured backend cannot commit side effects.
   // Never acts as an auth credential and never alters the backend's configured mode.
@@ -64,17 +64,17 @@ async function bootstrap() {
   );
 
   // Restricted partner portal: authenticated responses must never be stored by shared caches
-  // or indexed. (Robots directives are not access control — the PartnerPortalGuard is.)
+  // or indexed. (Robots directives are not access control - the PartnerPortalGuard is.)
   if (configuredAccessMode === 'PARTNER_ONBOARDING') {
     expressApp.use((_req: unknown, res: { setHeader(name: string, value: string): void }, next: () => void) => {
       res.setHeader('Cache-Control', 'private, no-store');
       res.setHeader('Pragma', 'no-cache');
       res.setHeader('X-Robots-Tag', 'noindex, nofollow');
-      // Internal cross-tier mode attestation verified & stripped by the web server proxy (SEC-8F3D-04).
+      // Internal cross-tier mode attestation verified & stripped by the web server proxy .
       res.setHeader('X-Odibrick-Access-Mode', 'PARTNER_ONBOARDING');
       next();
     });
-    logger.warn('APP_ACCESS_MODE=PARTNER_ONBOARDING — restricted partner portal policy is ACTIVE.');
+    logger.warn('APP_ACCESS_MODE=PARTNER_ONBOARDING - restricted partner portal policy active.');
   }
   app.use(
     helmet({

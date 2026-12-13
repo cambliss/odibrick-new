@@ -62,12 +62,12 @@ export interface TransitionParams {
 }
 
 /**
- * The single place where kyc_records.status changes. Every change is
- * (a) checked against the state machine for the acting party, and
- * (b) applied with optimistic locking (status AND decision_version must still
- *     match), so duplicate calls, late provider responses and racing reviewers
- *     cannot silently overwrite a decision that was made in the meantime.
- */
+  * The single place where kyc_records.status changes. Every change is
+  * (a) checked against the state machine for the acting party, and
+  * (b) applied with optimistic locking (status AND decision_version must still
+  * match), so duplicate calls, late provider responses and racing reviewers
+  * cannot silently overwrite a decision that was made in the meantime.
+  */
 @Injectable()
 export class KycTransitionService {
   constructor(
@@ -136,10 +136,10 @@ export class KycTransitionService {
   }
 
   /**
-   * Document status handling is always scoped to the identity rows of THIS
-   * record that are not superseded: earlier (rejected/archived/replaced)
-   * documents can never be marked VERIFIED by a later approval.
-   */
+    * Document status handling is always scoped to the identity rows of THIS
+    * record that are not superseded: earlier (rejected/archived/replaced)
+    * documents can never be marked VERIFIED by a later approval.
+    */
   async verifyCurrentDocuments(
     recordId: number,
     reviewerId: number,

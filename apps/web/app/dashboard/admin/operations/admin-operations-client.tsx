@@ -752,7 +752,7 @@ export function AdminOperationsClient({
               <p className="text-xs text-muted mt-2">Active tasks under management supervision.</p>
               {d.urgentCount > 0 && (
                 <div className="mt-3 text-xs font-semibold text-rose-700 bg-rose-50 p-2 rounded border border-rose-200">
-                  ⚠️ {d.urgentCount} High/Urgent priority item(s)
+                  {d.urgentCount} High/Urgent priority item(s)
                 </div>
               )}
             </Card>

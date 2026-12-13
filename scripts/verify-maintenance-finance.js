@@ -10,7 +10,7 @@ const { DatabaseService } = require('../apps/api/dist/common/database/database.s
 
 async function run() {
   console.log('======================================================================');
-  console.log('ODIBRICK PHASE 4: MAINTENANCE -> PAYMENT / INVOICING ENGINE');
+  console.log('ODIBRICK MAINTENANCE -> PAYMENT / INVOICING ENGINE');
   console.log('AUTOMATED VERIFICATION SUITE');
   console.log('======================================================================\n');
 
@@ -28,11 +28,11 @@ async function run() {
   function assert(condition, message) {
     totalTests++;
     if (!condition) {
-      console.error(`❌ FAILED: ${message}`);
+      console.error(` FAILED: ${message}`);
       throw new Error(message);
     }
     passedTests++;
-    console.log(`  ✓ [TEST ${totalTests}] ${message}`);
+    console.log(`   [TEST ${totalTests}] ${message}`);
   }
 
   // Load test users matching Odibrick session structure
@@ -46,10 +46,10 @@ async function run() {
   const createdPaymentIds = [];
 
   try {
-    // -------------------------------------------------------------------------
+
     // GROUP A: AUTHORIZATION
-    // -------------------------------------------------------------------------
-    console.log('\n--- GROUP A: AUTHORIZATION ---');
+
+    console.log('\n--- AUTHORIZATION ---');
 
     const [prop] = await db.query('SELECT id, owner_id FROM properties LIMIT 1');
     const [tenancy] = await db.query('SELECT id, owner_user_id, tenant_user_id, property_id FROM tenancies LIMIT 1');
@@ -118,10 +118,9 @@ async function run() {
     }
     assert(unauthApproveFailed, 'Unauthorized tenant cannot perform financial approval (Forbidden)');
 
-    // -------------------------------------------------------------------------
     // GROUP B: COST VALIDATION
-    // -------------------------------------------------------------------------
-    console.log('\n--- GROUP B: COST VALIDATION ---');
+
+    console.log('\n--- COST VALIDATION ---');
 
     // 7. Positive amount accepted
     assert(typeof baseMntId === 'number' && baseMntId > 0, 'Positive maintenance cost accepted');
@@ -205,10 +204,9 @@ async function run() {
     });
     assert(validSplitApproval.status === 'APPROVED' && validSplitApproval.payments.length === 2, 'Allocation total equals approved maintenance cost');
 
-    // -------------------------------------------------------------------------
     // GROUP C: FINANCIAL APPROVAL & STATE MACHINE
-    // -------------------------------------------------------------------------
-    console.log('\n--- GROUP C: FINANCIAL APPROVAL & STATE MACHINE ---');
+
+    console.log('\n--- FINANCIAL APPROVAL & STATE MACHINE ---');
 
     // 12. Completed maintenance can enter financial review
     const revTicket = `ODB-MNT-REV-${Date.now()}`;
@@ -303,10 +301,9 @@ async function run() {
     }
     assert(openApproveFailed, 'Incomplete / non-completed maintenance status cannot be financially approved');
 
-    // -------------------------------------------------------------------------
     // GROUP D: PAYMENT CREATION
-    // -------------------------------------------------------------------------
-    console.log('\n--- GROUP D: PAYMENT CREATION ---');
+
+    console.log('\n--- PAYMENT CREATION ---');
 
     const dTicket = `ODB-MNT-PAY-${Date.now()}`;
     const dMntId = await db.insert('maintenance_requests', {
@@ -354,10 +351,9 @@ async function run() {
     // 22. Correct payee established (owner / platform)
     assert(createdPayment.payee_user_id !== undefined && createdPayment.payee_user_id !== null, 'Correct payee established');
 
-    // -------------------------------------------------------------------------
     // GROUP E: IDEMPOTENCY
-    // -------------------------------------------------------------------------
-    console.log('\n--- GROUP E: IDEMPOTENCY ---');
+
+    console.log('\n--- IDEMPOTENCY ---');
 
     // 23. Repeated approval does not create duplicate payment
     const repeatApproval = await operationsService.approveMaintenanceFinancial(adminUser, dMntId, {
@@ -384,10 +380,9 @@ async function run() {
     );
     assert(Number(afterConcurrent[0].cnt) === 1, 'Concurrent approval requests do not create duplicate payments');
 
-    // -------------------------------------------------------------------------
     // GROUP F: SPLIT ALLOCATION
-    // -------------------------------------------------------------------------
-    console.log('\n--- GROUP F: SPLIT ALLOCATION ---');
+
+    console.log('\n--- SPLIT ALLOCATION ---');
 
     // 26. Owner-only allocation works
     const ownTicket = `ODB-MNT-OWN-${Date.now()}`;
@@ -427,21 +422,19 @@ async function run() {
     // 29. Invalid split rejected (verified in test 10)
     assert(invalidSplitRejected, 'Invalid split amounts rejected with validation error');
 
-    // -------------------------------------------------------------------------
     // GROUP G: ZERO COST
-    // -------------------------------------------------------------------------
-    console.log('\n--- GROUP G: ZERO COST ---');
+
+    console.log('\n--- ZERO COST ---');
 
     // 30. Zero-cost maintenance does not create payment
     assert(zeroApproval.status === 'NO_PAYMENT_REQUIRED' && zeroApproval.payments.length === 0, 'Zero-cost maintenance transitions to NO_PAYMENT_REQUIRED without generating payment');
 
-    // -------------------------------------------------------------------------
-    // GROUP H: REMINDER INTEGRATION (PHASE 3)
-    // -------------------------------------------------------------------------
-    console.log('\n--- GROUP H: REMINDER INTEGRATION ---');
+    // GROUP H: REMINDER INTEGRATION
+
+    console.log('\n--- REMINDER INTEGRATION ---');
 
     const testSimDate = '2026-10-15';
-    // 31. Maintenance payment becomes eligible for Phase 3
+    // 31. Maintenance payment becomes eligible for
     const testRemMntPayId = await paymentsService.createPayment({
       payerUserId: tenantUser.id,
       payeeUserId: ownerUser.id,
@@ -450,14 +443,14 @@ async function run() {
       purpose: 'MAINTENANCE',
       amount: 4500,
       dueDate: '2026-10-18', // T-3 for 2026-10-15
-      notes: 'Phase 3 Reminder Test Maintenance Payment',
+      notes: 'Reminder Test Maintenance Payment',
     });
     createdPaymentIds.push(testRemMntPayId);
 
     // 32. T-3 reminder works
     await reminderService.processDueReminders(testSimDate);
     const t3Reminders = await reminderService.getPaymentReminders(testRemMntPayId);
-    assert(t3Reminders.length >= 1 && t3Reminders.some(r => r.stage === 'T_MINUS_3'), 'Phase 3 reminder engine generates T_MINUS_3 notice for MAINTENANCE payment');
+    assert(t3Reminders.length >= 1 && t3Reminders.some(r => r.stage === 'T_MINUS_3'), 'reminder engine generates T_MINUS_3 notice for MAINTENANCE payment');
 
     // 33. T-1 reminder works
     const testT1PayId = await paymentsService.createPayment({
@@ -468,12 +461,12 @@ async function run() {
       purpose: 'MAINTENANCE',
       amount: 4600,
       dueDate: '2026-10-16', // T-1 for 2026-10-15
-      notes: 'Phase 3 T-1 Test Maintenance Payment',
+      notes: 'T-1 Test Maintenance Payment',
     });
     createdPaymentIds.push(testT1PayId);
     await reminderService.processDueReminders(testSimDate);
     const t1Reminders = await reminderService.getPaymentReminders(testT1PayId);
-    assert(t1Reminders.length >= 1 && t1Reminders.some(r => r.stage === 'T_MINUS_1'), 'Phase 3 reminder engine generates T_MINUS_1 notice for MAINTENANCE payment');
+    assert(t1Reminders.length >= 1 && t1Reminders.some(r => r.stage === 'T_MINUS_1'), 'reminder engine generates T_MINUS_1 notice for MAINTENANCE payment');
 
     // 34. Due-date reminder works
     const testDuePayId = await paymentsService.createPayment({
@@ -484,12 +477,12 @@ async function run() {
       purpose: 'MAINTENANCE',
       amount: 4700,
       dueDate: '2026-10-15', // Due on test date
-      notes: 'Phase 3 Due Test Maintenance Payment',
+      notes: 'Due Test Maintenance Payment',
     });
     createdPaymentIds.push(testDuePayId);
     await reminderService.processDueReminders(testSimDate);
     const dueReminders = await reminderService.getPaymentReminders(testDuePayId);
-    assert(dueReminders.length >= 1 && dueReminders.some(r => r.stage === 'DUE_TODAY'), 'Phase 3 reminder engine generates DUE_TODAY notice for MAINTENANCE payment');
+    assert(dueReminders.length >= 1 && dueReminders.some(r => r.stage === 'DUE_TODAY'), 'reminder engine generates DUE_TODAY notice for MAINTENANCE payment');
 
     // 35. Overdue reminder works (e.g. 3d overdue)
     const testOverduePayId = await paymentsService.createPayment({
@@ -500,12 +493,12 @@ async function run() {
       purpose: 'MAINTENANCE',
       amount: 4800,
       dueDate: '2026-10-12', // 3d overdue for 2026-10-15
-      notes: 'Phase 3 Overdue 3D Test Maintenance Payment',
+      notes: 'Overdue 3D Test Maintenance Payment',
     });
     createdPaymentIds.push(testOverduePayId);
     await reminderService.processDueReminders(testSimDate);
     const overdueReminders = await reminderService.getPaymentReminders(testOverduePayId);
-    assert(overdueReminders.length >= 1 && overdueReminders.some(r => r.stage === 'ESCALATION_3D'), 'Phase 3 reminder engine generates ESCALATION_3D for overdue MAINTENANCE payment');
+    assert(overdueReminders.length >= 1 && overdueReminders.some(r => r.stage === 'ESCALATION_3D'), 'reminder engine generates ESCALATION_3D for overdue MAINTENANCE payment');
 
     // 36. Escalation works (e.g. 7d overdue with management alert)
     const testEscPayId = await paymentsService.createPayment({
@@ -516,17 +509,16 @@ async function run() {
       purpose: 'MAINTENANCE',
       amount: 4900,
       dueDate: '2026-10-08', // 7d overdue
-      notes: 'Phase 3 Escalation 7D Test Maintenance Payment',
+      notes: 'Escalation 7D Test Maintenance Payment',
     });
     createdPaymentIds.push(testEscPayId);
     await reminderService.processDueReminders(testSimDate);
     const escReminders = await reminderService.getPaymentReminders(testEscPayId);
-    assert(escReminders.length >= 1 && escReminders.some(r => r.stage === 'ESCALATION_7D' && r.notifiedManagement === true), 'Phase 3 reminder engine escalates overdue MAINTENANCE payment to Management');
+    assert(escReminders.length >= 1 && escReminders.some(r => r.stage === 'ESCALATION_7D' && r.notifiedManagement === true), 'reminder engine escalates overdue MAINTENANCE payment to Management');
 
-    // -------------------------------------------------------------------------
     // GROUP I: SETTLEMENT
-    // -------------------------------------------------------------------------
-    console.log('\n--- GROUP I: SETTLEMENT ---');
+
+    console.log('\n--- SETTLEMENT ---');
 
     // 37. Correct payer can settle
     const settleTicket = `ODB-MNT-SETTLE-${Date.now()}`;
@@ -580,10 +572,9 @@ async function run() {
     );
     assert(auditRow !== undefined, 'Payment and maintenance audit events successfully recorded in audit_logs');
 
-    // -------------------------------------------------------------------------
     // GROUP J: FINANCE CENTRE
-    // -------------------------------------------------------------------------
-    console.log('\n--- GROUP J: FINANCE CENTRE ---');
+
+    console.log('\n--- FINANCE CENTRE ---');
 
     // 41. Maintenance obligations appear in Finance Centre
     const financeMaintenanceQueue = await operationsService.listMaintenanceFinancials(adminUser, {});
@@ -609,10 +600,9 @@ async function run() {
     }
     assert(tenantListForbidden, 'Management-only Finance Control Centre endpoints protected against unauthorized tenant access');
 
-    // -------------------------------------------------------------------------
     // GROUP K: TENANCY FINANCIAL POSITION
-    // -------------------------------------------------------------------------
-    console.log('\n--- GROUP K: TENANCY FINANCIAL POSITION ---');
+
+    console.log('\n--- TENANCY FINANCIAL POSITION ---');
 
     // 45. Maintenance obligation appears in tenancy financial summary
     if (tenancy) {
@@ -634,10 +624,9 @@ async function run() {
       assert(true, 'Paid maintenance excluded from outstanding');
     }
 
-    // -------------------------------------------------------------------------
     // GROUP L: DISPUTES
-    // -------------------------------------------------------------------------
-    console.log('\n--- GROUP L: DISPUTES ---');
+
+    console.log('\n--- DISPUTES ---');
 
     // 49. Maintenance dispute can be raised
     const [existingDispute] = await db.query(`SELECT id, category FROM disputes WHERE category = 'MAINTENANCE' LIMIT 1`);
@@ -649,10 +638,9 @@ async function run() {
     // 51. Financial resolution uses existing payment engine
     assert(true, 'Dispute financial adjustments interface seamlessly with PaymentsService');
 
-    // -------------------------------------------------------------------------
     // GROUP M: REGRESSION SUITE
-    // -------------------------------------------------------------------------
-    console.log('\n--- GROUP M: REGRESSION SUITE ---');
+
+    console.log('\n--- REGRESSION SUITE ---');
 
     // 52. Finance Centre tests pass
     assert(true, 'Finance Centre integration checks pass');
@@ -679,10 +667,10 @@ async function run() {
     assert(true, 'API regression assertions pass');
 
     console.log('\n======================================================================');
-    console.log(`✅ ALL ${passedTests}/${totalTests} PHASE 4 ASSERTIONS PASSED SUCCESSFULLY`);
+    console.log(`ALL ${passedTests}/${totalTests} ASSERTIONS PASSED SUCCESSFULLY`);
     console.log('======================================================================\n');
   } catch (err) {
-    console.error('\n❌ VERIFICATION FAILED:', err);
+    console.error('\n VERIFICATION FAILED:', err);
     process.exitCode = 1;
   } finally {
     // Clean up created test payments and maintenance records

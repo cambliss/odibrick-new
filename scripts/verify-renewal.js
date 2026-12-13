@@ -29,7 +29,7 @@ async function run() {
   if (initC1.status !== 'EXECUTED') throw new Error('Case 1 corrupted!');
   if (initC2.status !== 'QUEUED') throw new Error('Case 2 corrupted!');
   if (initC3.status !== 'EXECUTED') throw new Error('Case 3 corrupted!');
-  console.log('✓ Initial state verified. Tenancy 3 stage:', initT3.stage, 'Rent:', initT3.rent_amount);
+  console.log(' Initial state verified. Tenancy 3 stage:', initT3.stage, 'Rent:', initT3.rent_amount);
 
   // Negative Test 1: Unrelated user cannot propose renewal
   console.log('\n2. Negative Test: Unrelated user cannot propose renewal...');
@@ -37,7 +37,7 @@ async function run() {
     await rental.proposeRenewal(unrelatedUser, 3, { proposedRent: 52000 });
     throw new Error('FAILED: Unrelated user was able to propose renewal!');
   } catch (err) {
-    console.log('✓ Expected error received:', err.message);
+    console.log(' Expected error received:', err.message);
   }
 
   // Step 1: Tenant proposes renewal
@@ -49,11 +49,11 @@ async function run() {
     tenureMonths: 11,
     notes: 'Lease renewal at ₹52,000/mo for 11 months.',
   });
-  console.log('✓ Renewal proposal submitted:', proposeRes);
+  console.log(' Renewal proposal submitted:', proposeRes);
 
   const detailAfterPropose = await rental.tenancyDetail(tenantUser, 3);
-  console.log('✓ Tenancy Stage:', detailAfterPropose.tenancy.stage);
-  console.log('✓ Next Action:', detailAfterPropose.nextAction);
+  console.log(' Tenancy Stage:', detailAfterPropose.tenancy.stage);
+  console.log(' Next Action:', detailAfterPropose.nextAction);
   if (detailAfterPropose.tenancy.stage !== 'RENEWAL_DUE') throw new Error('Stage should be RENEWAL_DUE');
 
   // Negative Test 2: Tenant cannot confirm their own proposal
@@ -62,7 +62,7 @@ async function run() {
     await rental.confirmRenewal(tenantUser, 3, {});
     throw new Error('FAILED: Proposer was able to confirm their own proposal!');
   } catch (err) {
-    console.log('✓ Expected error received:', err.message);
+    console.log(' Expected error received:', err.message);
   }
 
   // Negative Test 3: Unrelated user cannot confirm proposal
@@ -71,17 +71,17 @@ async function run() {
     await rental.confirmRenewal(unrelatedUser, 3, {});
     throw new Error('FAILED: Unrelated user was able to confirm proposal!');
   } catch (err) {
-    console.log('✓ Expected error received:', err.message);
+    console.log(' Expected error received:', err.message);
   }
 
   // Step 2: Owner confirms renewal terms
   console.log('\n6. Owner (Tara Verma) confirms renewal terms...');
   const confirmRes = await rental.confirmRenewal(ownerUser, 3, { notes: 'Agreed to ₹52,000 renewal' });
-  console.log('✓ Renewal confirmed:', confirmRes);
+  console.log(' Renewal confirmed:', confirmRes);
 
   const detailAfterConfirm = await rental.tenancyDetail(ownerUser, 3);
-  console.log('✓ Renewal Legal Case Number:', confirmRes.caseNumber);
-  console.log('✓ Next Action after confirmation:', detailAfterConfirm.nextAction);
+  console.log(' Renewal Legal Case Number:', confirmRes.caseNumber);
+  console.log(' Next Action after confirmation:', detailAfterConfirm.nextAction);
 
   // Negative Test 4: Cannot propose another renewal while one is in progress
   console.log('\n7. Negative Test: Duplicate renewal request prevented...');
@@ -89,13 +89,13 @@ async function run() {
     await rental.proposeRenewal(ownerUser, 3, { proposedRent: 55000 });
     throw new Error('FAILED: Duplicate renewal proposal was allowed!');
   } catch (err) {
-    console.log('✓ Expected error received:', err.message);
+    console.log(' Expected error received:', err.message);
   }
 
   // Step 3: Legal Case Assignment
   console.log('\n8. Legal Team assigns advocate (Adv. Shalini Menon) to renewal case...');
   const assignRes = await legal.assign(legalUser, confirmRes.caseId, { assigneeId: legalUser.id, priority: 'NORMAL' });
-  console.log('✓ Case assigned:', assignRes);
+  console.log(' Case assigned:', assignRes);
 
   // Step 4: Legal Advocate Drafts Renewal Agreement
   console.log('\n9. Legal Advocate drafts renewal agreement with ₹52,000 rent...');
@@ -118,7 +118,7 @@ async function run() {
       { title: 'Monthly Rent', body: 'The monthly rent is INR {{rent_amount}} payable on the {{rent_due_day}}th of each month.' },
     ],
   });
-  console.log('✓ Renewal agreement drafted:', draftRes);
+  console.log(' Renewal agreement drafted:', draftRes);
 
   // Negative Test 5: Sign before approval prevented
   console.log('\n10. Negative Test: Sign before legal approval prevented...');
@@ -126,16 +126,16 @@ async function run() {
     await legal.sign(ownerUser, draftRes.agreementId, { consent: true });
     throw new Error('FAILED: Sign before approval was allowed!');
   } catch (err) {
-    console.log('✓ Expected error received:', err.message);
+    console.log(' Expected error received:', err.message);
   }
 
   // Step 5: Legal Approval
   console.log('\n11. Legal Advocate approves the renewal draft...');
   const approveRes = await legal.approve(legalUser, draftRes.agreementId, { version: 1 });
-  console.log('✓ Renewal draft approved:', approveRes);
+  console.log(' Renewal draft approved:', approveRes);
 
   const detailAfterApprove = await rental.tenancyDetail(ownerUser, 3);
-  console.log('✓ Next Action after approval:', detailAfterApprove.nextAction);
+  console.log(' Next Action after approval:', detailAfterApprove.nextAction);
 
   // Negative Test 6: Unrelated user cannot sign
   console.log('\n12. Negative Test: Unrelated user cannot sign renewal agreement...');
@@ -143,13 +143,13 @@ async function run() {
     await legal.sign(unrelatedUser, draftRes.agreementId, { consent: true });
     throw new Error('FAILED: Unrelated user was able to sign!');
   } catch (err) {
-    console.log('✓ Expected error received:', err.message);
+    console.log(' Expected error received:', err.message);
   }
 
   // Step 6: Owner Signs
   console.log('\n13. Owner (Tara Verma) signs renewal agreement...');
   const ownerSignRes = await legal.sign(ownerUser, draftRes.agreementId, { consent: true, consentText: 'I accept the renewal terms.' });
-  console.log('✓ Owner signed:', ownerSignRes);
+  console.log(' Owner signed:', ownerSignRes);
 
   // Negative Test 7: Owner cannot sign twice
   console.log('\n14. Negative Test: User cannot sign twice...');
@@ -157,13 +157,13 @@ async function run() {
     await legal.sign(ownerUser, draftRes.agreementId, { consent: true });
     throw new Error('FAILED: User was able to sign twice!');
   } catch (err) {
-    console.log('✓ Expected error received:', err.message);
+    console.log(' Expected error received:', err.message);
   }
 
   // Step 7: Tenant Signs & Executes Renewal
   console.log('\n15. Tenant (Priya Verma) signs renewal agreement (final signature)...');
   const tenantSignRes = await legal.sign(tenantUser, draftRes.agreementId, { consent: true, consentText: 'I accept the renewal terms.' });
-  console.log('✓ Tenant signed & executed:', tenantSignRes);
+  console.log(' Tenant signed & executed:', tenantSignRes);
 
   // Step 8: Verify Post-Renewal State
   console.log('\n16. Verifying Post-Renewal Tenancy State...');
@@ -186,9 +186,9 @@ async function run() {
   // Step 9: Verify Future Recurring Rent Generation uses renewed rent ₹52,000
   console.log('\n17. Testing future recurring rent generation...');
   const rentGenRes = await payments.generateMonthlyRent({ tenancyId: 3, year: 2027, month: 10 });
-  console.log('✓ Rent generation result:', rentGenRes);
+  console.log(' Rent generation result:', rentGenRes);
   const genPayment = await db.one('SELECT * FROM payments WHERE id = ?', [rentGenRes.results[0].paymentId]);
-  console.log('✓ Generated Payment:', {
+  console.log(' Generated Payment:', {
     reference_code: genPayment.reference_code,
     purpose: genPayment.purpose,
     total_amount: genPayment.total_amount,
@@ -207,7 +207,7 @@ async function run() {
   if (finalC2.status !== 'QUEUED') throw new Error('Case 2 altered!');
 
   console.log('\n======================================================');
-  console.log('🎉 ALL LEASE RENEWAL VERIFICATION TESTS PASSED SUCCESSFULLY! 🎉');
+  console.log(' ALL LEASE RENEWAL VERIFICATION TESTS PASSED SUCCESSFULLY! ');
   console.log('======================================================');
 
   await app.close();

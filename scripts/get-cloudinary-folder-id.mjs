@@ -1,14 +1,14 @@
 #!/usr/bin/env node
 /**
- * Odibrick — Retrieve Cloudinary Root Folder external_id
- *
- * Read-only lookup:
- * - Calls GET https://api.cloudinary.com/v1_1/<cloud_name>/folders
- * - Filters for exact root folder whose name and path are both 'odibrick-dev-test'.
- * - Prints only the matching folder's name, path, and external_id.
- * - Does not create, modify, or delete any resources.
- * - Never prints or commits secrets.
- */
+  * Odibrick - Retrieve Cloudinary Root Folder external_id
+  *
+  * Read-only lookup:
+  * Calls GET https://api.cloudinary.com/v1_1/<cloud_name>/folders
+  * Filters for exact root folder whose name and path are both 'odibrick-dev-test'.
+  * Prints only the matching folder's name, path, and external_id.
+  * Does not create, modify, or delete any resources.
+  * Never prints or commits secrets.
+  */
 
 const cloudName = process.env.CLOUDINARY_CLOUD_NAME || 'defxtdiis';
 const adminApiKey = process.env.CLOUDINARY_ADMIN_API_KEY;

@@ -60,7 +60,7 @@ export default async function NewPropertyPage({
 }) {
   const sp = await searchParams;
 
-  // Restricted partner portal (Phase 8C/8D.1): capability comes from trusted backend /auth/me.
+  // Restricted partner portal : capability comes from trusted backend /auth/me.
   if (resolveWebAccessMode() === 'PARTNER_ONBOARDING') {
     const me = await serverApi<{
       partnerOnboarding?: { accessMode?: string; authorized?: boolean; directPrivateListing?: boolean };
@@ -93,7 +93,7 @@ export default async function NewPropertyPage({
 
   // Listing requires a verified identity for regular providers (OWNER, AGENT, BUILDER).
   // Platform management (SUPER_ADMIN, ADMIN) creates and manages listings under platform authority.
-  // Phase 8B: Administrator-authorized AGENT/BUILDER partners operating in PARTNER_ONBOARDING mode
+  // Administrator-authorized AGENT/BUILDER partners operating in PARTNER_ONBOARDING mode
   // receive a narrowly scoped backend-evaluated KYC exception for private inventory listing only.
   const profile = await serverApi<{
     kyc?: { status: string } | null;

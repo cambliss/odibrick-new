@@ -1,8 +1,8 @@
-# ODIBRICK — PROPERTY PHOTOS & MEDIA MANAGEMENT IMPLEMENTATION REPORT
+# ODIBRICK - PROPERTY PHOTOS & MEDIA MANAGEMENT IMPLEMENTATION REPORT
 
-**Date:** October 6, 2026  
-**Status:** COMPLETED & VERIFIED (41/41 Automated Media Verifications Passed)  
-**Target Environments:** `@odibrick/api`, `@odibrick/web`, MySQL 8.0  
+**Date:** October 6, 2026
+**Status:** COMPLETED & VERIFIED (41/41 Automated Media Verifications Passed)
+**Target Environments:** `@odibrick/api`, `@odibrick/web`, MySQL 8.0
 
 ---
 
@@ -92,7 +92,7 @@ In `apps/web/app/dashboard/properties/new/listing-wizard.tsx`:
    - Instant local thumbnail previews (`URL.createObjectURL(file)`).
    - Filename, formatted file size (e.g. `2.4 MB`), and upload state chips (`Uploading…`, `Uploaded`, `Error`).
    - Dynamic publication requirement tracker:
-     `Photos: X / Minimum required: 4` with badges for `Requirement Satisfied ✓` vs `Need X more`.
+     `Photos: X / Minimum required: 4` with badges for `Requirement Satisfied ` vs `Need X more`.
    - In-step controls: **Set Cover Photo**, **Move Left/Right (Reorder)**, and **Delete Photograph**.
 
 ---
@@ -110,11 +110,11 @@ Route: /dashboard/properties/[id]
    - Displays all attached photos in a responsive grid (`grid-cols-2 sm:grid-cols-3 md:grid-cols-4`).
    - Prominent `COVER` badge on the primary listing photo.
    - Real-time photo counter: `Photos: X / 4 minimum photos` with status banner:
-     - `✓ Publication requirement satisfied` (Green)
-     - `⚠ Needs X more photo(s) to meet publication threshold` (Amber)
+     - ` Publication requirement satisfied` (Green)
+     - ` Needs X more photo(s) to meet publication threshold` (Amber)
 2. **Interactive Controls on Every Photo**:
    - **Set Cover**: Changes primary photo designation (`POST /api/properties/:id/images/:imageId/cover`).
-   - **Reorder (← / →)**: Updates display sequence (`POST /api/properties/:id/images/reorder`).
+   - **Reorder (<- / ->)**: Updates display sequence (`POST /api/properties/:id/images/reorder`).
    - **Delete (×)**: Removes photograph (`DELETE /api/properties/:id/images/:imageId`) and automatically reassigns cover to the first remaining photo if the deleted photo was the cover.
 3. **Multi-File Upload Zone**:
    - `[ + Add Photos ]` button and drag-and-drop zone.
@@ -129,23 +129,23 @@ Route: /dashboard/properties/[id]
 ## 5. STORAGE & SERVING ARCHITECTURE
 
 ```
-+------------------+         Multipart Upload          +----------------------+
++------------------+ Multipart Upload +----------------------+
 |  Frontend Client | --------------------------------> | POST /api/uploads    |
-+------------------+                                   +----------------------+
++------------------+ +----------------------+
         |                                                          |
         | JSON { storageKey }                                      | Writes file to disk/S3
         v                                                          v
-+-----------------------------+                        +----------------------+
++-----------------------------+ +----------------------+
 | POST /api/properties/:id/   |                        | Storage Driver       |
 | images                      |                        | (uploads/properties/) |
-+-----------------------------+                        +----------------------+
++-----------------------------+ +----------------------+
         |                                                          ^
         | Inserts row into `property_images`                       |
         v                                                          |
-+-----------------------------+                        +----------------------+
++-----------------------------+ +----------------------+
 | Public <img> Browser Render | ---------------------> | GET /api/storage/    |
 | /api/storage/properties/... |                        | properties/...       |
-+-----------------------------+                        +----------------------+
++-----------------------------+ +----------------------+
 ```
 
 ### Storage Driver Details:
@@ -235,7 +235,7 @@ Strict boundaries exist between public media and private documents:
 ### Existing Database Property Photo Inventory:
 - **Total Properties in Database**: 89
 - **Properties with 0 photos**: 40 (27 DRAFT, 13 ARCHIVED)
-- **Properties with 1–3 photos**: 17
+- **Properties with 1-3 photos**: 17
 - **Properties with $\ge 4$ photos**: 32 (All verified/active/pending listings)
 - **Active properties under 4 photos**: 11 (Legacy seed listings)
 - **Draft properties without photos**: 27 (In-progress listings)
@@ -249,69 +249,69 @@ Automated verification was executed via `node scripts/verify-property-media.js`:
 
 ```
 ========================================================================
-ODIBRICK — PROPERTY PHOTOS & MEDIA MANAGEMENT VERIFICATION TEST SUITE
+ODIBRICK - PROPERTY PHOTOS & MEDIA MANAGEMENT VERIFICATION TEST SUITE
 ========================================================================
 
 --- 1. File Upload & Validation (MIME / Extensions / Size) ---
-  ✓ PASS: Valid JPEG accepted and stored with storage key
-  ✓ PASS: Valid PNG accepted and stored with storage key
-  ✓ PASS: Valid WebP accepted and stored with storage key
-  ✓ PASS: Invalid file type (.exe) rejected by storage layer
-  ✓ PASS: Oversized photo (>10 MB) rejected by storage service
+   PASS: Valid JPEG accepted and stored with storage key
+   PASS: Valid PNG accepted and stored with storage key
+   PASS: Valid WebP accepted and stored with storage key
+   PASS: Invalid file type (.exe) rejected by storage layer
+   PASS: Oversized photo (>10 MB) rejected by storage service
 
 --- 2. Draft Property Creation & Photo Attachment ---
-  ✓ PASS: Created draft property #107
-  ✓ PASS: First attached image is automatically set as cover photo
-  ✓ PASS: Second attached image is not cover
-  ✓ PASS: Third attached image attached successfully
-  ✓ PASS: Retrieved 3 attached photos
+   PASS: Created draft property #107
+   PASS: First attached image is automatically set as cover photo
+   PASS: Second attached image is not cover
+   PASS: Third attached image attached successfully
+   PASS: Retrieved 3 attached photos
 
 --- 3. Four-Photo Minimum Rule Verification ---
-  ✓ PASS: Submission with 3 photos blocked with error: "Add at least 4 photographs before submitting."
-  ✓ PASS: Property submission blocked when fewer than 4 photos are attached
-  ✓ PASS: Property remains in DRAFT state
-  ✓ PASS: Fourth photograph attached successfully
-  ✓ PASS: Submission succeeds into PENDING_VERIFICATION with 4 photos
+   PASS: Submission with 3 photos blocked with error: "Add at least 4 photographs before submitting."
+   PASS: Property submission blocked when fewer than 4 photos are attached
+   PASS: Property remains in DRAFT state
+   PASS: Fourth photograph attached successfully
+   PASS: Submission succeeds into PENDING_VERIFICATION with 4 photos
 
 --- 4. Primary / Cover Image Management ---
-  ✓ PASS: Set Image #239 (Kitchen) as cover photo
-  ✓ PASS: Image #2 is now is_cover = 1
-  ✓ PASS: Image #1 is now is_cover = 0
+   PASS: Set Image #239 (Kitchen) as cover photo
+   PASS: Image #2 is now is_cover = 1
+   PASS: Image #1 is now is_cover = 0
 
 --- 5. Photo Reordering ---
-  ✓ PASS: Reordered photographs [img4, img3, img2, img1]
-  ✓ PASS: Image #4 has sort_order = 0
-  ✓ PASS: Image #1 has sort_order = 3
+   PASS: Reordered photographs [img4, img3, img2, img1]
+   PASS: Image #4 has sort_order = 0
+   PASS: Image #1 has sort_order = 3
 
 --- 6. Photo Deletion & Cover Auto-Reassignment ---
-  ✓ PASS: Photograph deleted; 3 photos remaining
-  ✓ PASS: Deleted photograph is removed from property_images
-  ✓ PASS: Cover automatically reassigned to Image #241
+   PASS: Photograph deleted; 3 photos remaining
+   PASS: Deleted photograph is removed from property_images
+   PASS: Cover automatically reassigned to Image #241
 
 --- 7. Security & IDOR Protection ---
-  ✓ PASS: Owner B cannot upload photos to Owner A property (IDOR blocked with 403)
-  ✓ PASS: Owner B cannot change cover image on Owner A property (IDOR blocked with 403)
-  ✓ PASS: Owner B cannot delete photos on Owner A property (IDOR blocked with 403)
+   PASS: Owner B cannot upload photos to Owner A property (IDOR blocked with 403)
+   PASS: Owner B cannot change cover image on Owner A property (IDOR blocked with 403)
+   PASS: Owner B cannot delete photos on Owner A property (IDOR blocked with 403)
 
 --- 8. Role Authorization (RBAC) ---
-  ✓ PASS: TENANT is blocked from modifying property photos (403)
-  ✓ PASS: LEGAL_TEAM is blocked from editing property photos (403)
-  ✓ PASS: KYC_TEAM is blocked from editing property photos (403)
-  ✓ PASS: ADMIN successfully manages property media
-  ✓ PASS: SUPER_ADMIN successfully sets cover image
-  ✓ PASS: AGENT successfully manages photos for their listed property
-  ✓ PASS: BUILDER successfully manages photos for their project inventory
+   PASS: TENANT is blocked from modifying property photos (403)
+   PASS: LEGAL_TEAM is blocked from editing property photos (403)
+   PASS: KYC_TEAM is blocked from editing property photos (403)
+   PASS: ADMIN successfully manages property media
+   PASS: SUPER_ADMIN successfully sets cover image
+   PASS: AGENT successfully manages photos for their listed property
+   PASS: BUILDER successfully manages photos for their project inventory
 
 --- 9. Public Listing & Media Isolation ---
-  ✓ PASS: Public property page includes 4 photos
-  ✓ PASS: Public photos use public properties/ storage path
-  ✓ PASS: Public property photograph is readable via storage driver
+   PASS: Public property page includes 4 photos
+   PASS: Public photos use public properties/ storage path
+   PASS: Public property photograph is readable via storage driver
 
 --- 10. Audit Logging Verification ---
-  ✓ PASS: Audit log recorded property.image_attached
-  ✓ PASS: Audit log recorded property.cover_image_set
-  ✓ PASS: Audit log recorded property.images_reordered
-  ✓ PASS: Audit log recorded property.image_removed
+   PASS: Audit log recorded property.image_attached
+   PASS: Audit log recorded property.cover_image_set
+   PASS: Audit log recorded property.images_reordered
+   PASS: Audit log recorded property.image_removed
 
 --- 11. Database Photo Inventory Analysis ---
   Total Properties in Database: 89
@@ -349,7 +349,7 @@ VERIFICATION SUMMARY: 41 PASSED, 0 FAILED
 2. **Client-Side Image Compression**:
    Adding Web Workers for client-side JPEG/WebP compression prior to upload can improve mobile upload speeds on low-bandwidth connections.
 3. **Legacy Active Seed Listings**:
-   11 pre-seeded active test listings have 1–3 photos. As owners edit their listings via `/dashboard/properties/[id]`, the UI encourages adding photos to reach $\ge 4$ and maximize their quality score to 100%.
+   11 pre-seeded active test listings have 1-3 photos. As owners edit their listings via `/dashboard/properties/[id]`, the UI encourages adding photos to reach $\ge 4$ and maximize their quality score to 100%.
 
 ---
 

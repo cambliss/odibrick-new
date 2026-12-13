@@ -19,7 +19,7 @@ async function itAsync(description, fn) {
   total++;
   try {
     await fn();
-    console.log(`  ✓ [TEST ${String(total).padStart(3, '0')}] ${description}`);
+    console.log(`   [TEST ${String(total).padStart(3, '0')}] ${description}`);
     passed++;
   } catch (err) {
     console.error(`  ✗ [FAIL ${String(total).padStart(3, '0')}] ${description}`);
@@ -30,7 +30,7 @@ async function itAsync(description, fn) {
 
 async function main() {
   console.log('======================================================================');
-  console.log('  ODIBRICK PHASE 16 ANALYTICS & BI ENGINE VERIFICATION SUITE');
+  console.log('ODIBRICK ANALYTICS & BI ENGINE VERIFICATION SUITE');
   console.log('======================================================================\n');
 
   app = await NestFactory.createApplicationContext(AppModule, { logger: ['error', 'warn'] });
@@ -73,16 +73,16 @@ async function main() {
   };
 
   try {
-    // -------------------------------------------------------------
+
     // SECTION 1: DATABASE SCHEMA & PERMISSIONS INTEGRITY (018)
-    // -------------------------------------------------------------
+
     console.log('--- SECTION 1: DATABASE SCHEMA & RBAC INTEGRITY ---');
 
     await itAsync('RBAC: Analytics permissions registered in permissions table', async () => {
       const perms = await db.query(
         `SELECT code FROM permissions WHERE code IN ('analytics.read', 'analytics.manage', 'reports.read', 'reports.export')`
       );
-      assert.strictEqual(perms.length, 4, 'All 4 Phase 16 permissions must exist in database');
+      assert.strictEqual(perms.length, 4, 'All 4 permissions must exist in database');
     });
 
     await itAsync('RBAC: SUPER_ADMIN and ADMIN have analytics.read and reports.export', async () => {
@@ -97,9 +97,8 @@ async function main() {
       assert(rolePerms.some((rp) => rp.role_code === 'ADMIN' && rp.perm_code === 'reports.export'));
     });
 
-    // -------------------------------------------------------------
     // SECTION 2: DATE FILTERING & RESOLUTION ENGINE
-    // -------------------------------------------------------------
+
     console.log('\n--- SECTION 2: DATE FILTERING & RESOLUTION ENGINE ---');
 
     await itAsync('Date Engine: TODAY range calculates bounds from midnight to now', async () => {
@@ -126,9 +125,8 @@ async function main() {
       assert.strictEqual(res.end.toISOString().slice(0, 10), '2026-06-30');
     });
 
-    // -------------------------------------------------------------
     // SECTION 3: MANAGEMENT OVERVIEW KPIS
-    // -------------------------------------------------------------
+
     console.log('\n--- SECTION 3: MANAGEMENT EXECUTIVE OVERVIEW KPIS ---');
 
     await itAsync('Overview KPIs: Returns complete platform metrics object', async () => {
@@ -141,9 +139,8 @@ async function main() {
       assert(typeof ov.openTasks === 'number');
     });
 
-    // -------------------------------------------------------------
     // SECTION 4: PROPERTY DEMAND FUNNEL & LISTING PERFORMANCE
-    // -------------------------------------------------------------
+
     console.log('\n--- SECTION 4: PROPERTY DEMAND FUNNEL & CONVERSION ---');
 
     await itAsync('Property Funnel: Computes conversion rates across lifecycle stages', async () => {
@@ -169,9 +166,8 @@ async function main() {
       }
     });
 
-    // -------------------------------------------------------------
     // SECTION 5: LEAD CONVERSION & SOURCE ANALYTICS
-    // -------------------------------------------------------------
+
     console.log('\n--- SECTION 5: LEAD ANALYTICS & SOURCES ---');
 
     await itAsync('Lead Analytics: Breaks down leads by status and acquisition source', async () => {
@@ -184,9 +180,8 @@ async function main() {
       assert(Array.isArray(leads.recentTrends));
     });
 
-    // -------------------------------------------------------------
     // SECTION 6: PROPERTY VISIT & HOST PERFORMANCE
-    // -------------------------------------------------------------
+
     console.log('\n--- SECTION 6: PROPERTY VISIT ANALYTICS ---');
 
     await itAsync('Visit Analytics: Calculates completion, no-show, and application conversion rates', async () => {
@@ -199,9 +194,8 @@ async function main() {
       assert(Array.isArray(visits.byHost));
     });
 
-    // -------------------------------------------------------------
     // SECTION 7: RENTAL APPLICATION PROCESSING
-    // -------------------------------------------------------------
+
     console.log('\n--- SECTION 7: RENTAL APPLICATION ANALYTICS ---');
 
     await itAsync('Application Analytics: Computes acceptance rate & processing duration', async () => {
@@ -212,9 +206,8 @@ async function main() {
       assert(typeof apps.averageProcessingHours === 'number');
     });
 
-    // -------------------------------------------------------------
     // SECTION 8: TENANCY LIFECYCLE & BOTTLENECKS
-    // -------------------------------------------------------------
+
     console.log('\n--- SECTION 8: TENANCY LIFECYCLE ANALYTICS ---');
 
     await itAsync('Tenancy Lifecycle: Measures active tenancies, renewals, and duration', async () => {
@@ -224,9 +217,8 @@ async function main() {
       assert(typeof tenancies.stageDistribution === 'object');
     });
 
-    // -------------------------------------------------------------
     // SECTION 9: LEGAL & AGREEMENT ANALYTICS
-    // -------------------------------------------------------------
+
     console.log('\n--- SECTION 9: LEGAL & AGREEMENT ANALYTICS ---');
 
     await itAsync('Legal Analytics: Tracks legal case stages and agreement execution speed', async () => {
@@ -236,9 +228,8 @@ async function main() {
       assert(typeof legal.averageResolutionDays === 'number');
     });
 
-    // -------------------------------------------------------------
     // SECTION 10: FINANCIAL ANALYTICS & REVENUE CLASSIFICATION
-    // -------------------------------------------------------------
+
     console.log('\n--- SECTION 10: FINANCIAL REVENUE CLASSIFICATION ---');
 
     await itAsync('Finance: Strictly separates Platform Revenue from Direct P2P Rent/Deposit', async () => {
@@ -282,9 +273,8 @@ async function main() {
       });
     });
 
-    // -------------------------------------------------------------
     // SECTION 11: PAYMENT PERFORMANCE & OVERDUE MONITORING
-    // -------------------------------------------------------------
+
     console.log('\n--- SECTION 11: PAYMENT PERFORMANCE & OVERDUE ---');
 
     await itAsync('Payment Performance: Calculates collection success and overdue rates', async () => {
@@ -296,9 +286,8 @@ async function main() {
       assert(Array.isArray(pay.purposeBreakdown));
     });
 
-    // -------------------------------------------------------------
     // SECTION 12: MAINTENANCE OPERATIONS & COST LIABILITIES
-    // -------------------------------------------------------------
+
     console.log('\n--- SECTION 12: MAINTENANCE OPERATIONS ANALYTICS ---');
 
     await itAsync('Maintenance Analytics: Computes ticket counts and owner/tenant cost split', async () => {
@@ -309,9 +298,8 @@ async function main() {
       assert(typeof maint.tenantBorneCost === 'number');
     });
 
-    // -------------------------------------------------------------
     // SECTION 13: DISPUTE RESOLUTION ANALYTICS
-    // -------------------------------------------------------------
+
     console.log('\n--- SECTION 13: DISPUTE RESOLUTION ANALYTICS ---');
 
     await itAsync('Dispute Analytics: Categorizes disputes by cause and tracks resolution times', async () => {
@@ -321,9 +309,8 @@ async function main() {
       assert(Array.isArray(disp.byCategory));
     });
 
-    // -------------------------------------------------------------
     // SECTION 14: COMPLIANCE & KYC PRIVACY-PRESERVING METRICS
-    // -------------------------------------------------------------
+
     console.log('\n--- SECTION 14: COMPLIANCE & KYC ANALYTICS ---');
 
     await itAsync('Compliance Analytics: Aggregates verification status without exposing raw PII', async () => {
@@ -335,9 +322,8 @@ async function main() {
       assert(typeof comp.documentsExpired === 'number');
     });
 
-    // -------------------------------------------------------------
-    // SECTION 15: OPERATIONS CONTROL TOWER INTEGRATION (PHASE 15)
-    // -------------------------------------------------------------
+    // SECTION 15: OPERATIONS CONTROL TOWER INTEGRATION
+
     console.log('\n--- SECTION 15: OPERATIONS CONTROL TOWER INTEGRATION ---');
 
     await itAsync('Operations Analytics: Aggregates operational tasks, team workload, and SLA status', async () => {
@@ -349,9 +335,8 @@ async function main() {
       assert(Array.isArray(ops.domainDistribution));
     });
 
-    // -------------------------------------------------------------
-    // SECTION 16: AUTOMATION ENGINE HEALTH (PHASE 14)
-    // -------------------------------------------------------------
+    // SECTION 16: AUTOMATION ENGINE HEALTH
+
     console.log('\n--- SECTION 16: AUTOMATION ENGINE HEALTH ---');
 
     await itAsync('Automation Analytics: Computes execution success rate and event volume breakdown', async () => {
@@ -362,9 +347,8 @@ async function main() {
       assert(Array.isArray(auto.eventsByType));
     });
 
-    // -------------------------------------------------------------
     // SECTION 17: TABULAR BUSINESS INTELLIGENCE REPORTS
-    // -------------------------------------------------------------
+
     console.log('\n--- SECTION 17: TABULAR BUSINESS INTELLIGENCE REPORTS ---');
 
     await itAsync('Reports Engine: Generates property performance tabular report', async () => {
@@ -398,9 +382,8 @@ async function main() {
       assert(threw, 'Should throw for invalid report type');
     });
 
-    // -------------------------------------------------------------
     // SECTION 18: CSV EXPORT & AUDIT TRAIL
-    // -------------------------------------------------------------
+
     console.log('\n--- SECTION 18: CSV EXPORT & AUDIT TRAIL ---');
 
     await itAsync('CSV Export: Generates RFC-4180 compliant CSV string with headers', async () => {
@@ -419,9 +402,8 @@ async function main() {
       assert.strictEqual(recentAudit[0].object_type, 'report');
     });
 
-    // -------------------------------------------------------------
     // SECTION 19: CONTROLLER LAYER & API ENDPOINTS
-    // -------------------------------------------------------------
+
     console.log('\n--- SECTION 19: CONTROLLER LAYER & API ENDPOINTS ---');
 
     await itAsync('Controller: getOverview returns full executive KPIs', async () => {
@@ -439,9 +421,8 @@ async function main() {
       assert.strictEqual(r.reportType, 'LEAD_FUNNEL');
     });
 
-    // -------------------------------------------------------------
     // SECTION 20: ZERO-DENOMINATOR & MATHEMATICAL SAFETY
-    // -------------------------------------------------------------
+
     console.log('\n--- SECTION 20: MATHEMATICAL & ISOLATION SAFETY ---');
 
     await itAsync('Math Safety: calcRate with 0 denominator returns 0% without NaN or Infinity', async () => {
@@ -461,7 +442,7 @@ async function main() {
     });
 
     console.log('\n======================================================================');
-    console.log(`  PHASE 16 VERIFICATION SUCCESS: ${passed}/${total} ASSERTIONS PASSED (100%)`);
+    console.log(`VERIFICATION SUCCESS: ${passed}/${total} ASSERTIONS PASSED (100%)`);
     console.log('======================================================================\n');
   } catch (err) {
     console.error('Test execution failed:', err);

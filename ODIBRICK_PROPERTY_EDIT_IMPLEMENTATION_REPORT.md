@@ -1,9 +1,9 @@
-# ODIBRICK — PROPERTY EDIT FUNCTIONALITY IMPLEMENTATION REPORT
+# ODIBRICK - PROPERTY EDIT FUNCTIONALITY IMPLEMENTATION REPORT
 
-**Document Status**: Production Complete & Verified  
-**Date**: October 2026  
-**System**: Odibrick Marketplace & Property Operations  
-**Test Suite Verification**: 48/48 Assertions Passed (100%)  
+**Document Status**: Production Complete & Verified
+**Date**: October 2026
+**System**: Odibrick Marketplace & Property Operations
+**Test Suite Verification**: 48/48 Assertions Passed (100%)
 **Regression Suites**: 100% Passed (Media Browser Delivery: 20/20, Media Suite: 41/41, E2E Journeys: 12/12)
 
 ---
@@ -109,27 +109,27 @@ Security is authoritatively enforced on the backend via `PropertiesService.asser
 private async assertCanEdit(user: AuthUser, id: number) {
   const row = await this.db.one<any>('SELECT * FROM properties WHERE id = ? AND deleted_at IS NULL', [id]);
   if (!row) throw new NotFoundException('Listing not found.');
-  
+
   const isStaff = user.permissions.includes('property.moderate');
   if (isStaff) {
     return row;
   }
-  
+
   if (!user.permissions.includes('property.update.own')) {
     throw new ForbiddenException('You do not have permission to update properties.');
   }
-  
+
   if (row.listed_by_user_id === user.id) {
     return row;
   }
-  
+
   const { ownerId, agentId, builderId } = await this.partyIds(user.id);
   if ((ownerId && row.owner_id === ownerId) ||
       (agentId && row.agent_id === agentId) ||
       (builderId && row.builder_id === builderId)) {
     return row;
   }
-  
+
   throw new ForbiddenException('This listing belongs to another account.');
 }
 ```
@@ -181,78 +181,78 @@ Executed against live MySQL and NestJS API:
 
 ```
 ========================================================================
-ODIBRICK — PROPERTY EDIT FUNCTIONALITY VERIFICATION SUITE
+ODIBRICK - PROPERTY EDIT FUNCTIONALITY VERIFICATION SUITE
 ========================================================================
 
 --- 1. Setting up isolated test properties ---
-  ✓ PASS: Owner A created property #123
-  ✓ PASS: Agent created property #124
-  ✓ PASS: Builder created property #125
+   PASS: Owner A created property #123
+   PASS: Agent created property #124
+   PASS: Builder created property #125
 
 --- 2. Owner Editing Permissions ---
-  ✓ PASS: Owner A successfully updated title
-  ✓ PASS: Owner A successfully updated rent to ₹38,000
-  ✓ PASS: Owner A successfully updated deposit to ₹1,20,000
-  ✓ PASS: Owner A successfully updated furnishing
-  ✓ PASS: Owner A amenities synced properly
-  ✓ PASS: Owner B blocked with 403 Forbidden when trying to edit Owner A property (IDOR protected)
+   PASS: Owner A successfully updated title
+   PASS: Owner A successfully updated rent to ₹38,000
+   PASS: Owner A successfully updated deposit to ₹1,20,000
+   PASS: Owner A successfully updated furnishing
+   PASS: Owner A amenities synced properly
+   PASS: Owner B blocked with 403 Forbidden when trying to edit Owner A property (IDOR protected)
 
 --- 3. Agent Editing Permissions ---
-  ✓ PASS: Agent successfully updated own listing
-  ✓ PASS: Agent updated rent amount to ₹90,000
-  ✓ PASS: Agent updated lock-in to 12 months
-  ✓ PASS: Agent B blocked with 403 when trying to edit Agent A property
+   PASS: Agent successfully updated own listing
+   PASS: Agent updated rent amount to ₹90,000
+   PASS: Agent updated lock-in to 12 months
+   PASS: Agent B blocked with 403 when trying to edit Agent A property
 
 --- 4. Builder Editing Permissions ---
-  ✓ PASS: Builder updated property title
-  ✓ PASS: Builder updated sale price to ₹1,90,00,000
-  ✓ PASS: Builder synced amenity MODULAR_KITCHEN
-  ✓ PASS: Builder B blocked with 403 when trying to edit Builder A property
+   PASS: Builder updated property title
+   PASS: Builder updated sale price to ₹1,90,00,000
+   PASS: Builder synced amenity MODULAR_KITCHEN
+   PASS: Builder B blocked with 403 when trying to edit Builder A property
 
 --- 5. Admin & Super Admin Editing ---
-  ✓ PASS: Admin successfully edited property content
-  ✓ PASS: Super Admin successfully edited property content
+   PASS: Admin successfully edited property content
+   PASS: Super Admin successfully edited property content
 
 --- 6. Negative Role Authorization (Tenant, Legal, KYC) ---
-  ✓ PASS: TENANT role blocked with 403 Forbidden on property edit
-  ✓ PASS: LEGAL_TEAM role blocked with 403 Forbidden on property edit
-  ✓ PASS: KYC_TEAM role blocked with 403 Forbidden on property edit
+   PASS: TENANT role blocked with 403 Forbidden on property edit
+   PASS: LEGAL_TEAM role blocked with 403 Forbidden on property edit
+   PASS: KYC_TEAM role blocked with 403 Forbidden on property edit
 
 --- 7. Specific Field Editing & Integrity ---
-  ✓ PASS: Bedrooms updated to 3
-  ✓ PASS: Bathrooms updated to 3
-  ✓ PASS: Balconies updated to 2
-  ✓ PASS: Floor number updated to 5
-  ✓ PASS: Total floors updated to 14
-  ✓ PASS: Carpet area updated to 1100 sqft
-  ✓ PASS: Built-up area updated to 1420 sqft
-  ✓ PASS: Maintenance amount updated to ₹4,500
-  ✓ PASS: Maintenance period updated to MONTHLY
-  ✓ PASS: Price negotiable flag updated to true
-  ✓ PASS: Available from date updated to 2026-11-01
-  ✓ PASS: Preferred tenants updated
-  ✓ PASS: Pets allowed updated to true
-  ✓ PASS: Non-veg allowed updated to true
-  ✓ PASS: House rules updated
+   PASS: Bedrooms updated to 3
+   PASS: Bathrooms updated to 3
+   PASS: Balconies updated to 2
+   PASS: Floor number updated to 5
+   PASS: Total floors updated to 14
+   PASS: Carpet area updated to 1100 sqft
+   PASS: Built-up area updated to 1420 sqft
+   PASS: Maintenance amount updated to ₹4,500
+   PASS: Maintenance period updated to MONTHLY
+   PASS: Price negotiable flag updated to true
+   PASS: Available from date updated to 2026-11-01
+   PASS: Preferred tenants updated
+   PASS: Pets allowed updated to true
+   PASS: Non-veg allowed updated to true
+   PASS: House rules updated
 
 --- 8. Photo Management Integration ---
-  ✓ PASS: Attached 4 test photographs
-  ✓ PASS: Master bedroom set as cover photograph
-  ✓ PASS: Reordered photographs successfully
-  ✓ PASS: Retrieved 4 images for property
+   PASS: Attached 4 test photographs
+   PASS: Master bedroom set as cover photograph
+   PASS: Reordered photographs successfully
+   PASS: Retrieved 4 images for property
 
 --- 9. System Fields Forgery Protection ---
-  ✓ PASS: owner_id cannot be altered through edit payload
-  ✓ PASS: listed_by_user_id cannot be altered through edit payload
-  ✓ PASS: status cannot be forged to ACTIVE through edit payload
+   PASS: owner_id cannot be altered through edit payload
+   PASS: listed_by_user_id cannot be altered through edit payload
+   PASS: status cannot be forged to ACTIVE through edit payload
 
 --- 10. Audit Trail Verification ---
-  ✓ PASS: Recorded 4 'property.updated' audit log event(s)
+   PASS: Recorded 4 'property.updated' audit log event(s)
 
 --- 11. Public Listing Fetch Verification ---
-  ✓ PASS: Public listing reflects updated title
-  ✓ PASS: Public listing reflects updated rent ₹39,000
-  ✓ PASS: Public listing reflects updated furnishing
+   PASS: Public listing reflects updated title
+   PASS: Public listing reflects updated rent ₹39,000
+   PASS: Public listing reflects updated furnishing
 
 --- Cleaning up test records ---
   Cleaned up temporary test properties.

@@ -7,7 +7,7 @@ const { DatabaseService } = require('../apps/api/dist/common/database/database.s
 
 async function run() {
   console.log('======================================================================');
-  console.log('ODIBRICK PAYMENT REMINDER & ESCALATION ENGINE — VERIFICATION SUITE');
+  console.log('ODIBRICK PAYMENT REMINDER & ESCALATION ENGINE - VERIFICATION SUITE');
   console.log('======================================================================\n');
 
   const app = await NestFactory.createApplicationContext(AppModule, { logger: false });
@@ -21,11 +21,11 @@ async function run() {
   function assert(condition, message) {
     totalTests++;
     if (!condition) {
-      console.error(`❌ FAILED: ${message}`);
+      console.error(` FAILED: ${message}`);
       throw new Error(message);
     }
     passedTests++;
-    console.log(`  ✓ ${message}`);
+    console.log(`   ${message}`);
   }
 
   // Get test user IDs
@@ -37,9 +37,9 @@ async function run() {
   const testPaymentIds = [];
 
   try {
-    // -------------------------------------------------------------------------
+
     // Helper to create controlled test payments
-    // -------------------------------------------------------------------------
+
     async function createTestPayment(opts) {
       const id = await paymentsService.createPayment({
         payerUserId: opts.payerUserId || tenantUser.id,
@@ -60,10 +60,9 @@ async function run() {
 
     const testDate = '2026-10-15';
 
-    // -------------------------------------------------------------------------
     // A. PRE-DUE REMINDERS (T-3, T-1)
-    // -------------------------------------------------------------------------
-    console.log('\n--- GROUP A: PRE-DUE REMINDERS (T-3, T-1) ---');
+
+    console.log('\n--- PRE-DUE REMINDERS (T-3, T-1) ---');
 
     // 1. Payment due in 3 days (due: 2026-10-18)
     const p3d = await createTestPayment({ dueDate: '2026-10-18', amount: 30000 });
@@ -91,10 +90,9 @@ async function run() {
     const p1dAuditAfterPaid = await reminderService.getPaymentReminders(p1d);
     assert(p1dAuditAfterPaid.length === 1, 'Settled PAID payment receives no further reminders');
 
-    // -------------------------------------------------------------------------
     // B. DUE DATE NOTIFICATIONS
-    // -------------------------------------------------------------------------
-    console.log('\n--- GROUP B: DUE DATE NOTIFICATIONS ---');
+
+    console.log('\n--- DUE DATE NOTIFICATIONS ---');
 
     // 5. Payment due today (due: 2026-10-15)
     const pDueToday = await createTestPayment({ dueDate: '2026-10-15', amount: 35000 });
@@ -113,10 +111,9 @@ async function run() {
     const pPaidDueTodayAudit = await reminderService.getPaymentReminders(pPaidDueToday);
     assert(pPaidDueTodayAudit.length === 0, 'Paid payment on due date is skipped');
 
-    // -------------------------------------------------------------------------
     // C. OVERDUE & ESCALATION POLICY (1d, 3d, 7d, 15d, 30d)
-    // -------------------------------------------------------------------------
-    console.log('\n--- GROUP C: OVERDUE & ESCALATION POLICY ---');
+
+    console.log('\n--- OVERDUE & ESCALATION POLICY ---');
 
     // 8. 1-day overdue (due: 2026-10-14)
     const pOverdue1 = await createTestPayment({ dueDate: '2026-10-14', amount: 40000 });
@@ -157,10 +154,9 @@ async function run() {
       '30-day overdue generates ESCALATION_30D critical Management financial alert',
     );
 
-    // -------------------------------------------------------------------------
     // D. DETERMINISTIC IDEMPOTENCY
-    // -------------------------------------------------------------------------
-    console.log('\n--- GROUP D: DETERMINISTIC IDEMPOTENCY ---');
+
+    console.log('\n--- DETERMINISTIC IDEMPOTENCY ---');
 
     // 13. Same job repeated on the exact same date
     const repeatStats = await reminderService.processDueReminders(testDate);
@@ -177,10 +173,9 @@ async function run() {
     const parsedMeta = typeof sampleAudit.metadata === 'string' ? JSON.parse(sampleAudit.metadata) : (sampleAudit.metadata || {});
     assert(parsedMeta.idempotencyKey && parsedMeta.idempotencyKey.includes(':'), 'Idempotency key is deterministic and properly structured');
 
-    // -------------------------------------------------------------------------
     // E. SETTLEMENT & RACE CONDITION PROTECTION
-    // -------------------------------------------------------------------------
-    console.log('\n--- GROUP E: SETTLEMENT & RACE PROTECTION ---');
+
+    console.log('\n--- SETTLEMENT & RACE PROTECTION ---');
 
     // 16. Payment paid before reminder is evaluated
     const pPaidBefore = await createTestPayment({ dueDate: '2026-10-18', amount: 20000, status: 'PAID' });
@@ -203,10 +198,9 @@ async function run() {
     const pRefundAudit = await reminderService.getPaymentReminders(pRefund);
     assert(pRefundAudit.length <= 1, 'Refund disbursements handled safely without corrupting reminder engine');
 
-    // -------------------------------------------------------------------------
     // F. PAYMENT STATUS ELIGIBILITY
-    // -------------------------------------------------------------------------
-    console.log('\n--- GROUP F: PAYMENT STATUS ELIGIBILITY ---');
+
+    console.log('\n--- PAYMENT STATUS ELIGIBILITY ---');
 
     // 19. DUE -> eligible
     const pDueEligible = await createTestPayment({ dueDate: '2026-10-18', status: 'DUE', amount: 10000 });
@@ -238,10 +232,9 @@ async function run() {
     const pZeroAudit = await reminderService.getPaymentReminders(pZero);
     assert(pZeroAudit.length === 0, 'Zero-value payment is ignored');
 
-    // -------------------------------------------------------------------------
     // G. RECIPIENT & NOTIFICATION RULES
-    // -------------------------------------------------------------------------
-    console.log('\n--- GROUP G: RECIPIENTS & NOTIFICATIONS ---');
+
+    console.log('\n--- RECIPIENTS & NOTIFICATIONS ---');
 
     // 24. Payer receives in-app notifications
     const payerNotifs = await db.query(
@@ -265,10 +258,9 @@ async function run() {
     );
     assert(tenantPermissions.length === 0, 'TENANT role is barred from payment.manage APIs');
 
-    // -------------------------------------------------------------------------
     // H. TENANCY ISOLATION
-    // -------------------------------------------------------------------------
-    console.log('\n--- GROUP H: TENANCY ISOLATION ---');
+
+    console.log('\n--- TENANCY ISOLATION ---');
 
     // 27 & 28. Tenant only sees their own payment reminders
     const tenantReminders = await reminderService.getPaymentReminders(p3d);
@@ -280,10 +272,9 @@ async function run() {
     const escWithTenancy = escalations.find((e) => e.id === pOverdue7);
     assert(escWithTenancy && escWithTenancy.escalationLevel === 'MEDIUM', 'Escalation item correctly formats tenancy and level');
 
-    // -------------------------------------------------------------------------
     // I. COMMISSION GRACE PERIOD
-    // -------------------------------------------------------------------------
-    console.log('\n--- GROUP I: COMMISSION GRACE PERIOD ---');
+
+    console.log('\n--- COMMISSION GRACE PERIOD ---');
 
     // 30 & 31. Commission with future grace_until date suppresses overdue escalation
     const pComm = await createTestPayment({
@@ -311,10 +302,9 @@ async function run() {
     const pCommAudit = await reminderService.getPaymentReminders(pComm);
     assert(pCommAudit.length === 0, 'Commission within grace period (grace_until in future) does not generate premature overdue escalation');
 
-    // -------------------------------------------------------------------------
     // J. NO FINANCIAL MUTATION (HARD REQUIREMENT)
-    // -------------------------------------------------------------------------
-    console.log('\n--- GROUP J: ZERO FINANCIAL MUTATION INVARIANCE ---');
+
+    console.log('\n--- ZERO FINANCIAL MUTATION INVARIANCE ---');
 
     // 32. Reminder execution does not create PENALTY payment
     const penaltyCount = await db.one("SELECT COUNT(*) AS c FROM payments WHERE purpose = 'PENALTY'");
@@ -328,10 +318,9 @@ async function run() {
     const tenancy1 = await db.one('SELECT stage FROM tenancies WHERE id = 1');
     assert(tenancy1.stage === 'ACTIVE', 'Tenancy stage is unaltered by payment reminders');
 
-    // -------------------------------------------------------------------------
     // K. EXISTING SYSTEM CONTINUITY
-    // -------------------------------------------------------------------------
-    console.log('\n--- GROUP K: EXISTING SYSTEM CONTINUITY ---');
+
+    console.log('\n--- EXISTING SYSTEM CONTINUITY ---');
 
     // 35 & 36. Existing payment ledger and transactions remain completely intact
     const ledger = await paymentsService.ledger(p3d, { id: adminUser.id, permissions: ['payment.manage'], roles: ['ADMIN'] });
@@ -342,7 +331,7 @@ async function run() {
     assert(escalationsCount > 0, 'Payment escalations integrate cleanly with Finance Centre data');
 
     console.log('\n======================================================================');
-    console.log(`✅ VERIFICATION COMPLETE: ${passedTests}/${totalTests} ASSERTIONS PASSED (100%)`);
+    console.log(` VERIFICATION COMPLETE: ${passedTests}/${totalTests} ASSERTIONS PASSED (100%)`);
     console.log('======================================================================');
   } finally {
     // Clean up test payments and notifications to maintain clean state

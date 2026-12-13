@@ -1,11 +1,11 @@
-# ODIBRICK — PRODUCTION DATABASE CUTOVER EXECUTION REPORT & RUNBOOK
+# ODIBRICK - PRODUCTION DATABASE CUTOVER EXECUTION REPORT & RUNBOOK
 
-**Document Identifier:** `ODIBRICK_FINAL_CUTOVER_AUTHORIZATION_CHECK.md`  
-**Execution Timestamp:** October 12, 2026  
-**Target Web Service:** Render Web Service `@odibrick/api` (`https://odibrick-new-backend.onrender.com`)  
-**Original Production Database:** `odibrick` (Verified Live, 100% Untouched, 0 Writes)  
-**Target Approved Database:** `odibrick_v2` (Imported Canonical Snapshot, 100 Tables, 12,718 Rows, 47 Users, 2 Views)  
-**Status:** **AUTHORIZATION RECEIVED — READY FOR OPERATOR DASHBOARD SWITCH**  
+**Document Identifier:** `ODIBRICK_FINAL_CUTOVER_AUTHORIZATION_CHECK.md`
+**Execution Timestamp:** October 12, 2026
+**Target Web Service:** Render Web Service `@odibrick/api` (`https://odibrick-new-backend.onrender.com`)
+**Original Production Database:** `odibrick` (Verified Live, 100% Untouched, 0 Writes)
+**Target Approved Database:** `odibrick_v2` (Imported Canonical Snapshot, 100 Tables, 12,718 Rows, 47 Users, 2 Views)
+**Status:** **AUTHORIZATION RECEIVED - READY FOR OPERATOR DASHBOARD SWITCH**
 
 ---
 
@@ -15,11 +15,11 @@ A pre-change verification was conducted against the live production Render backe
 
 | Check | Expected | Actual Measured Result | Status |
 | :--- | :--- | :--- | :---: |
-| **Backend Health** | HTTP 200, `database: "up"` | `{"status":"ok","database":"up","latencyMs":234,"timestamp":"..."}` | **VERIFIED ✓** |
-| **Current Live Database** | `odibrick` | Confirmed via live API: 46 users (`/api/admin/users`), 18 active properties (`/api/admin/kpis`), 1 active tenancy | **VERIFIED ✓** |
-| **Candidate Target Database** | `odibrick_v2` | Verified on Aiven MySQL: 47 users (`builder@demo...` included), 26 active properties, 3 active tenancies, 2 views | **VERIFIED ✓** |
-| **Configuration Preservation** | Preserve all other env vars | `DB_HOST`, `DB_PORT`, `DB_USER`, `DB_PASSWORD`, `DB_SSL`, `JWT_*`, `PASSWORD_PEPPER` intact | **VERIFIED ✓** |
-| **Original Database Protection** | 0 writes to `odibrick` | Verified: 0 drops, 0 truncates, 0 migrations, 0 seed scripts executed | **VERIFIED ✓** |
+| **Backend Health** | HTTP 200, `database: "up"` | `{"status":"ok","database":"up","latencyMs":234,"timestamp":"..."}` | **VERIFIED ** |
+| **Current Live Database** | `odibrick` | Confirmed via live API: 46 users (`/api/admin/users`), 18 active properties (`/api/admin/kpis`), 1 active tenancy | **VERIFIED ** |
+| **Candidate Target Database** | `odibrick_v2` | Verified on Aiven MySQL: 47 users (`builder@demo...` included), 26 active properties, 3 active tenancies, 2 views | **VERIFIED ** |
+| **Configuration Preservation** | Preserve all other env vars | `DB_HOST`, `DB_PORT`, `DB_USER`, `DB_PASSWORD`, `DB_SSL`, `JWT_*`, `PASSWORD_PEPPER` intact | **VERIFIED ** |
+| **Original Database Protection** | 0 writes to `odibrick` | Verified: 0 drops, 0 truncates, 0 migrations, 0 seed scripts executed | **VERIFIED ** |
 
 ---
 
@@ -28,7 +28,7 @@ A pre-change verification was conducted against the live production Render backe
 In accordance with strict safety governance:
 > *"If you do not have authorized access to change the Render environment, stop and provide the exact manual steps instead of claiming success."*
 
-Because no Render API key (`RENDER_API_KEY`) is injected into the local execution environment, automated agents cannot programmatically alter the cloud environment variables. The change must be made via the Render Dashboard.
+Because no Render API key (`RENDER_API_KEY`) is injected into the local execution environment, scripts cannot programmatically alter the cloud environment variables. The change must be made via the Render Dashboard.
 
 ### Exact Operator Steps to Apply the Change:
 1. Log in to the **[Render Dashboard](https://dashboard.render.com)**.
@@ -45,7 +45,7 @@ Because no Render API key (`RENDER_API_KEY`) is injected into the local executio
    ```
 6. **DO NOT** edit, reorder, or delete any other environment variables.
 7. Click **Save Changes**.
-8. Render will trigger an automatic, zero-downtime rolling deployment (typically 60–90 seconds).
+8. Render will trigger an automatic, zero-downtime rolling deployment (typically 60-90 seconds).
 
 ---
 

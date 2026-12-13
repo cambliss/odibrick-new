@@ -7,7 +7,7 @@ const { DatabaseService } = require('../apps/api/dist/common/database/database.s
 
 async function main() {
   console.log('========================================================================');
-  console.log('ODIBRICK — AUTHORITATIVE PROPERTY REMOVAL & ARCHIVE TEST SUITE');
+  console.log('ODIBRICK - AUTHORITATIVE PROPERTY REMOVAL & ARCHIVE TEST SUITE');
   console.log('========================================================================\n');
 
   const app = await NestFactory.createApplicationContext(AppModule, { logger: false });
@@ -20,7 +20,7 @@ async function main() {
 
   function assert(condition, message) {
     if (condition) {
-      console.log(`  ✓ PASS: ${message}`);
+      console.log(`   PASS: ${message}`);
       passed++;
     } else {
       console.error(`  ✗ FAIL: ${message}`);
@@ -128,9 +128,9 @@ async function main() {
   const createdProps = [];
 
   try {
-    // -------------------------------------------------------------------------
+
     // 1. ACTIVE Property with No Protected History -> Removal Succeeds
-    // -------------------------------------------------------------------------
+
     console.log('--- 1. ACTIVE Property with No Protected History ---');
     const activeNoHistory = await propertiesService.create(ownerA, {
       title: 'Active Property With No History',
@@ -170,9 +170,8 @@ async function main() {
     const dbCheckDeleted = await db.one('SELECT * FROM properties WHERE id = ?', [activeNoHistory.id]);
     assert(!dbCheckDeleted, 'Property row deleted permanently from database');
 
-    // -------------------------------------------------------------------------
     // 2. ACTIVE Property with Customer Enquiries -> Archival Removal
-    // -------------------------------------------------------------------------
+
     console.log('\n--- 2. ACTIVE Property with Enquiries ---');
     const activeWithEnquiry = await propertiesService.create(ownerA, {
       title: 'Active Property With Enquiries',
@@ -216,9 +215,8 @@ async function main() {
     const enquiryCheck = await db.one('SELECT * FROM enquiries WHERE property_id = ?', [activeWithEnquiry.id]);
     assert(enquiryCheck !== null, 'Enquiry records preserved completely in database');
 
-    // -------------------------------------------------------------------------
     // 3. ACTIVE Property with Rental Applications -> Archival Removal
-    // -------------------------------------------------------------------------
+
     console.log('\n--- 3. ACTIVE Property with Rental Applications ---');
     const activeWithApp = await propertiesService.create(ownerA, {
       title: 'Active Property With Applications',
@@ -259,9 +257,8 @@ async function main() {
     const appCheck = await db.one('SELECT * FROM applications WHERE property_id = ?', [activeWithApp.id]);
     assert(appCheck !== null, 'Application record preserved');
 
-    // -------------------------------------------------------------------------
     // 4. ACTIVE Property with Agreements, Tenancy, Payments, Disputes
-    // -------------------------------------------------------------------------
+
     console.log('\n--- 4. Properties with Tenancies, Agreements, Payments, Disputes ---');
     const propProtected = await propertiesService.create(ownerA, {
       title: 'Full Lifecycle Protected Property',
@@ -343,9 +340,8 @@ async function main() {
     const dispRow = await db.one('SELECT * FROM disputes WHERE tenancy_id = ?', [tenancyId]);
     assert(tenRow && payRow && agrRow && dispRow, 'All tenancies, agreements, payments, and disputes preserved 100%');
 
-    // -------------------------------------------------------------------------
     // 5. RENTED Property Removal / Archival
-    // -------------------------------------------------------------------------
+
     console.log('\n--- 5. RENTED Property Removal ---');
     const rentedProp = await propertiesService.create(ownerA, {
       title: 'Currently Rented Property',
@@ -370,9 +366,8 @@ async function main() {
     const removeRentedRes = await propertiesService.removeProperty(ownerA, rentedProp.id, 'De-listing rented property');
     assert(removeRentedRes.status === 'ARCHIVED', 'RENTED property successfully removed & archived');
 
-    // -------------------------------------------------------------------------
     // 6. Role Authorization & Scoping
-    // -------------------------------------------------------------------------
+
     console.log('\n--- 6. Role Permissions & Scoping ---');
 
     // Agent property
@@ -494,9 +489,8 @@ async function main() {
     }
     assert(ownerIDOR403, 'Owner B blocked with 403 Forbidden from removing Owner A property (IDOR protected)');
 
-    // -------------------------------------------------------------------------
     // 7. Audit Logging & Notification Integrity
-    // -------------------------------------------------------------------------
+
     console.log('\n--- 7. Audit & Timeline Tracking ---');
     const auditLogs = await db.query(
       "SELECT action, object_id, metadata FROM audit_logs WHERE action IN ('property.deleted', 'property.archived') ORDER BY id DESC LIMIT 10",

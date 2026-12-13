@@ -68,7 +68,7 @@ test('isUpstreamPartnerModeVerified requires explicit PARTNER_ONBOARDING attesta
   assert.equal(isUpstreamPartnerModeVerified(undefined), false);
 });
 
-test('validateAndNormalizeProxySubpath rejects encoded traversal, decoded slashes, and dot segments (SEC-8F3F-01)', () => {
+test('validateAndNormalizeProxySubpath rejects encoded traversal, decoded slashes, and dot segments', () => {
   assert.equal(
     validateAndNormalizeProxySubpath(
       'http://localhost:3101/api/storage/private-properties/usr_1/2026-12/a.png',
@@ -103,7 +103,7 @@ test('validateAndNormalizeProxySubpath rejects encoded traversal, decoded slashe
   );
 });
 
-test('shouldForwardFullModeRequestHeader preserves webhook signatures while stripping hop-by-hop and internal headers (SEC-8F3F-02)', () => {
+test('shouldForwardFullModeRequestHeader preserves webhook signatures while stripping hop-by-hop and internal headers', () => {
   assert.equal(shouldForwardFullModeRequestHeader('x-razorpay-signature'), true);
   assert.equal(shouldForwardFullModeRequestHeader('x-provider-signature'), true);
   assert.equal(shouldForwardFullModeRequestHeader('x-custom-webhook-token'), true);
@@ -119,7 +119,7 @@ test('shouldForwardFullModeRequestHeader preserves webhook signatures while stri
   assert.equal(shouldForwardFullModeRequestHeader('content-length'), false);
 });
 
-test('Phase 9B: partner-onboarding API endpoints are blocked by default and narrowly allowed only when publicOnboardingEnabled=true', () => {
+test('partner-onboarding API endpoints are blocked by default and narrowly allowed only when publicOnboardingEnabled=true', () => {
   const onboardingEndpoints = [
     ['POST', 'partner-onboarding/sessions'],
     ['GET', 'partner-onboarding/sessions/current'],

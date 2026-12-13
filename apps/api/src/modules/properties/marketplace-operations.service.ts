@@ -78,9 +78,8 @@ export class MarketplaceOperationsService {
     );
   }
 
-  // =========================================================================
-  // 1. MARKETPLACE OVERVIEW & EXECUTIVE ANALYTICS
-  // =========================================================================
+  // Marketplace overview & executive analytics
+
   async getMarketplaceOverview(user: AuthUser) {
     if (!this.isManagement(user)) {
       throw new ForbiddenException('Only Odibrick Management can access the Marketplace Overview.');
@@ -186,9 +185,8 @@ export class MarketplaceOperationsService {
     };
   }
 
-  // =========================================================================
-  // 2. LISTINGS OPERATIONS & MANAGEMENT
-  // =========================================================================
+  // Listings operations & management
+
   async listMarketplaceListings(user: AuthUser, query: MarketplaceListingsQueryDto): Promise<Paginated<any>> {
     const { page, perPage, offset } = pageParams(query.page, query.perPage, 25);
     const whereClauses: string[] = ['p.deleted_at IS NULL'];
@@ -384,9 +382,8 @@ export class MarketplaceOperationsService {
     };
   }
 
-  // =========================================================================
-  // 3. MODERATION WORKFLOWS & MANAGEMENT AUTHORITY
-  // =========================================================================
+  // Moderation workflows & management authority
+
   async moderateListing(user: AuthUser, id: number, dto: ModerateListingDto, req?: Request) {
     if (!this.isManagement(user)) {
       throw new ForbiddenException('Only Management can moderate marketplace listings.');
@@ -638,9 +635,8 @@ export class MarketplaceOperationsService {
     }
   }
 
-  // =========================================================================
-  // 4. DETERMINISTIC QUALITY & DUPLICATE CONTROL
-  // =========================================================================
+  // Deterministic quality & duplicate control
+
   checkListingQuality(property: any) {
     const missingFields: string[] = [];
     let score = 100;
@@ -741,9 +737,8 @@ export class MarketplaceOperationsService {
     };
   }
 
-  // =========================================================================
-  // 5. PACKAGES & PROMOTION MONETIZATION (PHASE 8 COMMERCIAL INTEGRATION)
-  // =========================================================================
+  // Packages & promotion monetization
+
   async listPackages(audience?: string) {
     const params: any[] = [];
     let clause = 'WHERE is_active = 1';
@@ -841,7 +836,7 @@ export class MarketplaceOperationsService {
       ? 'PROMOTED'
       : 'FEATURED';
 
-    // 1. Create or retrieve commercial obligation (idempotent via Phase 8 CommercialOperationsService)
+    // 1. Create or retrieve commercial obligation (idempotent via CommercialOperationsService)
     // We use a composite source reference or marketing order sequence
     const promoSeq = await this.db.nextSequence('PRM');
     const promotionCode = formatReference('PRM', promoSeq);
@@ -910,9 +905,7 @@ export class MarketplaceOperationsService {
     };
   }
 
-  /**
-   * Activate promotion upon payment settlement
-   */
+  // Activate promotion upon payment settlement
   async activatePromotion(paymentId: number, req?: Request) {
     const promotion = await this.db.one<any>(
       'SELECT * FROM listing_promotions WHERE payment_id = ?',
@@ -1027,9 +1020,8 @@ export class MarketplaceOperationsService {
     );
   }
 
-  // =========================================================================
-  // 6. PROMOTION EXPIRY & AUTOMATED CLEANUP
-  // =========================================================================
+  // Promotion expiry & automated cleanup
+
   async processExpiredPromotions() {
     const expiredList = await this.db.query<any>(
       `SELECT * FROM listing_promotions WHERE status = 'ACTIVE' AND ends_at <= NOW()`,
@@ -1083,9 +1075,8 @@ export class MarketplaceOperationsService {
     };
   }
 
-  // =========================================================================
-  // 7. MANAGEMENT PROMOTION OVERRIDE
-  // =========================================================================
+  // Management promotion override
+
   async managementOverridePromotion(
     user: AuthUser,
     listingId: number,
@@ -1173,9 +1164,8 @@ export class MarketplaceOperationsService {
     };
   }
 
-  // =========================================================================
-  // 8. CUSTOMER MARKETPLACE EXPERIENCE (SAVED, ENQUIRIES & DASHBOARD)
-  // =========================================================================
+  // Customer marketplace experience (saved, enquiries & dashboard)
+
   async listCustomerSavedProperties(user: AuthUser) {
     const rows = await this.db.query<any>(
       `SELECT p.id, p.public_id, p.slug, p.title, p.property_type, p.bedrooms, p.bathrooms,
@@ -1379,9 +1369,8 @@ export class MarketplaceOperationsService {
     };
   }
 
-  // =========================================================================
-  // 9. PROVIDER / OWNER / AGENT LEAD MANAGEMENT INBOX
-  // =========================================================================
+  // Provider / owner / agent lead management inbox
+
   async listProviderLeads(user: AuthUser, query: ProviderLeadsQueryDto): Promise<Paginated<any>> {
     const { page, perPage, offset } = pageParams(query.page, query.perPage, 25);
     const whereClauses: string[] = [
@@ -1668,9 +1657,8 @@ export class MarketplaceOperationsService {
     };
   }
 
-  // =========================================================================
-  // 10. LEAD LIFECYCLE MUTATIONS
-  // =========================================================================
+  // Lead lifecycle mutations
+
   async acknowledgeLead(user: AuthUser, leadId: number, req?: Request) {
     const detail = await this.getProviderLeadDetail(user, leadId);
     const now = new Date();
@@ -1975,9 +1963,8 @@ export class MarketplaceOperationsService {
     return { id: leadId, status: 'CLOSED' };
   }
 
-  // =========================================================================
-  // 11. MANAGEMENT LEAD CONTROL CENTRE & GOVERNANCE
-  // =========================================================================
+  // Management lead control centre & governance
+
   async listAdminLeads(user: AuthUser, query: AdminLeadsQueryDto): Promise<Paginated<any>> {
     if (!this.isManagement(user)) {
       throw new ForbiddenException('Only Odibrick Management can access the Admin Leads Control Centre.');
@@ -2465,9 +2452,8 @@ export class MarketplaceOperationsService {
     };
   }
 
-  // =========================================================================
-  // 12. ADVANCED RECORD LEAD (WITH DUPLICATE & SPAM HEURISTICS)
-  // =========================================================================
+  // Advanced record lead (with duplicate & spam heuristics)
+
   async recordLead(user: AuthUser, dto: RecordLeadDto, req?: Request) {
     const property = await this.db.one<any>('SELECT * FROM properties WHERE id = ? AND deleted_at IS NULL', [dto.propertyId]);
     if (!property) throw new NotFoundException('Property listing not found.');
@@ -2628,9 +2614,7 @@ export class MarketplaceOperationsService {
     };
   }
 
-  // =========================================================================
-  // 12. PHASE 11: PROPERTY VISIT SCHEDULING & CONVERSION OPERATIONS
-  // =========================================================================
+  // 12. PROPERTY VISIT SCHEDULING & CONVERSION OPERATIONS
 
   private validateVisitTimes(startStr: string, endStr?: string, allowPast = false): { start: Date; end: Date } {
     const start = new Date(startStr);
@@ -2710,7 +2694,7 @@ export class MarketplaceOperationsService {
     }
   }
 
-  // --- Customer Visit Operations ---
+  // Customer Visit Operations ---
 
   async requestVisit(user: AuthUser, dto: RequestVisitDto, req?: Request) {
     const property = await this.db.one<any>(
@@ -3154,7 +3138,7 @@ export class MarketplaceOperationsService {
     return { id: visitId, status: 'REQUESTED', scheduledStart: start, scheduledEnd: end };
   }
 
-  // --- Provider Visit Operations ---
+  // Provider Visit Operations ---
 
   async listProviderVisits(user: AuthUser, query: ProviderVisitsQueryDto): Promise<Paginated<any>> {
     const { page, perPage, offset } = pageParams(query.page, query.perPage, 20);
@@ -3724,7 +3708,7 @@ export class MarketplaceOperationsService {
     };
   }
 
-  // --- Admin Visit Operations ---
+  // Admin Visit Operations ---
 
   async listAdminVisits(user: AuthUser, query: AdminVisitsQueryDto): Promise<Paginated<any>> {
     if (!this.isManagement(user)) {
@@ -4233,5 +4217,4 @@ export class MarketplaceOperationsService {
     };
   }
 }
-
 

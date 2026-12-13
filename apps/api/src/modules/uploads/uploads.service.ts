@@ -47,7 +47,7 @@ export class UploadsService {
     const randomSuffix = crypto.randomBytes(4).toString('hex');
     const sanitizedName = path.basename(file.originalname, ext).replace(/[^a-zA-Z0-9_-]/g, '_');
     const relativeKey = `${sanitizedFolder}/${Date.now()}_${randomSuffix}_${sanitizedName}${ext}`;
-    
+
     const targetPath = path.join(this.storageRoot, relativeKey);
     const targetDir = path.dirname(targetPath);
     if (!fs.existsSync(targetDir)) {

@@ -23,12 +23,12 @@ g.toc([
     "Edge cases",
 ])
 
-# ------------------------------------------------------------------ stakes
+# stakes
 g.h2("1. Why this role matters more than it looks")
 
 g.p("A renter filters for <em>Documents verified</em> and sees eleven listings "
     "instead of forty. They then treat those eleven as safe. That inference is only "
-    "sound if the badge means what it claims — and the badge means whatever your "
+    "sound if the badge means what it claims - and the badge means whatever your "
     "team decides it means, applied one submission at a time.")
 
 g.p("The system supports you in two specific ways.")
@@ -44,7 +44,7 @@ g.table(
       "a gap the reader might mistake for approval. You never have to approve "
       "something marginal to avoid an ambiguous display."],
      ["Rejections require a reason",
-      "The system will not accept a rejection without one. This is a feature — it "
+      "The system will not accept a rejection without one. This is a feature - it "
       "forces the reason to exist and be communicable."],
      ["Every decision is audited",
       "Actor, timestamp, IP and object. If a decision is ever questioned, the record "
@@ -55,29 +55,27 @@ g.note("You are not judging whether someone seems trustworthy. You are confirmin
        "paperwork describe this property. Keep the question narrow and the decisions "
        "stay consistent.", kind="tip")
 
-# ------------------------------------------------------------------- queue
+# queue
 g.pagebreak()
 g.h2("2. The identity queue")
 
 s = Screen()
 s.appbar("Verification Desk")
 
-
 def body(b):
     b.gap(10)
     b.h1("Identity queue", 15)
-    b.para("18 submissions awaiting review · oldest first")
+    b.para("18 submissions awaiting review | oldest first")
     b.gap(6)
     b.badges([("Submitted", "seal"), ("In review", "neutral"), ("Rejected", "neutral")])
-    b.card("Priya Sharma · Tenant",
-           ["Aadhaar ending 4821 · submitted 2 days ago",
-            "Account created 10 Jun 2026 · applying for a property in Gachibowli"],
+    b.card("Priya Sharma | Tenant",
+           ["Aadhaar ending 4821 | submitted 2 days ago",
+            "Account created 10 Jun 2026 | applying for a property in Gachibowli"],
            tone="ochre", note="SUBMITTED")
-    b.card("Ramesh Reddy · Owner",
-           ["PAN ending 1729 · submitted 3 days ago",
-            "Account created 02 Jun 2026 · 1 draft listing pending"],
+    b.card("Ramesh Reddy | Owner",
+           ["PAN ending 1729 | submitted 3 days ago",
+            "Account created 02 Jun 2026 | 1 draft listing pending"],
            tone="ochre", note="SUBMITTED")
-
 
 s.sidebar_page(NAV_KYC, "Identity queue", body)
 g.mock(s, "The identity review queue")
@@ -86,7 +84,7 @@ g.p("The queue is ordered oldest first. People are blocked from applying or list
     "until you have decided, so age in the queue is real friction for a real "
     "person.")
 
-# ------------------------------------------------------------------ review
+# review
 g.h2("3. Reviewing an identity submission")
 
 g.step(1, "Open the submission and the document",
@@ -96,7 +94,7 @@ g.step(1, "Open the submission and the document",
 g.step(2, "Check the name against the document, character by character",
        "<p>This is the whole job. <em>Priya S Sharma</em> on the document and "
        "<em>Priya Sharma</em> on the form is a mismatch. It is usually innocent, and "
-       "it is still a mismatch — reject with a clear reason and they will resubmit "
+       "it is still a mismatch - reject with a clear reason and they will resubmit "
        "in a minute.</p>")
 
 g.step(3, "Check the document is legible and complete",
@@ -106,7 +104,7 @@ g.step(3, "Check the document is legible and complete",
 g.step(4, "Check for obvious tampering",
        "<p>Mismatched fonts, misaligned text, inconsistent background texture, a "
        "photograph that does not sit naturally in the layout. You are not a forensic "
-       "examiner — but obvious edits are obvious.</p>")
+       "examiner - but obvious edits are obvious.</p>")
 
 g.step(5, "Decide",
        "<p>Approve or reject. A rejection needs a reason, and the reason reaches the "
@@ -122,16 +120,16 @@ s.datarows([("Declared legal name", "Priya Sharma"),
             ("Submitted", "12 Jun 2026, 09:14"),
             ("Account role", "Tenant"),
             ("Account created", "10 Jun 2026")], title="Submission")
-s.photo("Uploaded document — opens from the vault", h=64)
+s.photo("Uploaded document - opens from the vault", h=64)
 s.buttons([("Approve", "primary"), ("Reject", "danger"), ("Request a better scan", "secondary")])
 g.mock(s, "An identity submission under review")
 
 g.note("The full document number is never shown to you, or to anyone. It is "
        "encrypted at rest and only the last four digits are ever displayed. You "
-       "verify against the scan, not against a stored number — which is the correct "
+       "verify against the scan, not against a stored number - which is the correct "
        "way round.", kind="warn")
 
-# ------------------------------------------------------------------ wording
+# wording
 g.pagebreak()
 g.h2("4. Approving and rejecting")
 
@@ -157,7 +155,7 @@ g.table(
 g.h3("When to approve")
 g.p("Approve when the name matches, the document is a valid accepted type, the scan "
     "is legible and complete, and nothing about it looks edited. That is the whole "
-    "test. Do not add conditions of your own — an inconsistent bar is worse than a "
+    "test. Do not add conditions of your own - an inconsistent bar is worse than a "
     "low one, because nobody can predict it.")
 
 g.h3("When you are unsure")
@@ -165,12 +163,11 @@ g.p("Use <strong>Request a better scan</strong> rather than approving on balance
     "keeps the submission open, costs the user two minutes, and avoids you carrying "
     "a decision you were not comfortable with.")
 
-# ------------------------------------------------------------- moderation
+# moderation
 g.h2("5. The listing moderation queue")
 
 s = Screen()
 s.appbar("Verification Desk")
-
 
 def body2(b):
     b.gap(10)
@@ -178,26 +175,25 @@ def body2(b):
     b.para("7 listings awaiting review")
     b.gap(6)
     b.card("2 BHK apartment in Gachibowli",
-           ["Listed by Ramesh Reddy (Owner) · identity verified 04 Jun",
-            "Gachibowli, Hyderabad 500032 · ₹28,000/month · 9 photographs",
-            "Submitted 2 days ago · completeness 92%"],
+           ["Listed by Ramesh Reddy (Owner) | identity verified 04 Jun",
+            "Gachibowli, Hyderabad 500032 | ₹28,000/month | 9 photographs",
+            "Submitted 2 days ago | completeness 92%"],
            tone="ochre", note="PENDING VERIFICATION")
     b.card("3 BHK apartment in Kondapur",
-           ["Listed by Skyline Realty (Agent) · RERA TS/RERA/AG/1004",
-            "Kondapur, Hyderabad 500084 · ₹34,000/month · 6 photographs",
-            "Submitted 4 days ago · completeness 88%"],
-           tone="ochre", note="PENDING VERIFICATION · DUPLICATE ADDRESS FLAG")
-
+           ["Listed by Skyline Realty (Agent) | RERA TS/RERA/AG/1004",
+            "Kondapur, Hyderabad 500084 | ₹34,000/month | 6 photographs",
+            "Submitted 4 days ago | completeness 88%"],
+           tone="ochre", note="PENDING VERIFICATION | DUPLICATE ADDRESS FLAG")
 
 s.sidebar_page(NAV_KYC, "Verification queue", body2)
 g.mock(s, "The listing moderation queue")
 
-# ------------------------------------------------------------- verify prop
+# verify prop
 g.pagebreak()
 g.h2("6. Verifying a property")
 
 g.p("Four checks, each recorded separately. A listing can be published with some "
-    "checks passed and others not — the property page shows exactly which, so "
+    "checks passed and others not - the property page shows exactly which, so "
     "partial verification is an honest outcome rather than a failure.")
 
 g.table(
@@ -218,7 +214,7 @@ g.h3("Checking the photographs")
 g.ul([
     "Do they show the property described? A 2 BHK listing with photographs of a "
     "single room is not complete.",
-    "Are they consistent with each other — same flooring, same fittings, same "
+    "Are they consistent with each other - same flooring, same fittings, same "
     "building?",
     "Do they look like stock photography or estate-agent catalogue images? Reverse "
     "image search if something feels too polished.",
@@ -231,7 +227,7 @@ g.step(1, "Approve or reject the listing",
 
 g.step(2, "Record each check separately",
        "<p>This is the step that creates the seals. Approving the listing and "
-       "recording the checks are different actions — a published listing with no "
+       "recording the checks are different actions - a published listing with no "
        "recorded checks shows no badges at all, which is correct but rarely what you "
        "intended.</p>")
 
@@ -249,12 +245,12 @@ s.buttons([("Save checks", "primary"), ("Approve and publish", "primary")])
 g.mock(s, "Recording individual verification checks")
 
 g.note("Record only what you actually checked. If the ownership document was not "
-       "supplied, leave that check unrecorded — the property page will say the check "
+       "supplied, leave that check unrecorded - the property page will say the check "
        "was not completed, and that sentence is the honest one. Recording a check "
        "you did not perform is the single most damaging thing anyone in this role "
        "can do.", kind="warn")
 
-# ---------------------------------------------------------------- fraud
+# fraud
 g.h2("7. Fraud signals")
 
 g.p("The platform surfaces three heuristics for a human to look at. None of them is "
@@ -264,13 +260,13 @@ s = Screen()
 s.gap(10)
 s.h1("Fraud signals", 15)
 s.card("Duplicate addresses",
-       ["Plot 42, Sunrise Residency, 500084 — 2 active listings",
+       ["Plot 42, Sunrise Residency, 500084 - 2 active listings",
         "Properties #118 and #204, different listers"], tone="alert", h=52)
 s.card("Rapid listing creation",
-       ["Skyline Realty — 22 listings created in the last 24 hours"],
+       ["Skyline Realty - 22 listings created in the last 24 hours"],
        tone="ochre", h=40)
 s.card("Pricing far below the locality average",
-       ["3 BHK in Jubilee Hills at ₹12,000 · locality average ₹64,000"],
+       ["3 BHK in Jubilee Hills at ₹12,000 | locality average ₹64,000"],
        tone="alert", h=40)
 g.mock(s, "Fraud signals awaiting human review")
 
@@ -284,7 +280,7 @@ g.table(
       "A legitimate agency onboarding its book.",
       "Whether the listings have real photographs and distinct addresses."],
      ["Price far below locality",
-      "A genuinely distressed or unusual property, or a typo — ₹12,000 instead of "
+      "A genuinely distressed or unusual property, or a typo - ₹12,000 instead of "
       "₹1,20,000.",
       "Almost always worth one message to the lister before anything else."]])
 
@@ -292,7 +288,7 @@ g.note("A signal is a prompt to look, not a verdict. Suspending an account is a 
        "serious action with real consequences for someone's livelihood, and it is "
        "audited against your name. Ask first.")
 
-# ------------------------------------------------------------------- data
+# data
 g.pagebreak()
 g.h2("8. Handling data properly")
 
@@ -300,7 +296,7 @@ g.p("You have access to other people's identity documents. A few rules follow fr
     "that, and they are not negotiable.")
 
 g.ul([
-    "<strong>Every document you open is logged</strong> — who, what, when. This is "
+    "<strong>Every document you open is logged</strong> - who, what, when. This is "
     "not surveillance of you; it is the protection users are promised, and it "
     "protects you too if an access is ever questioned.",
     "<strong>Open only what you need.</strong> Browsing documents unrelated to a "
@@ -308,7 +304,7 @@ g.ul([
     "<strong>Never download, screenshot, photograph or forward a document.</strong> "
     "The vault exists so these files stay in one controlled place.",
     "<strong>Never share a document number</strong> in a ticket, an email or a "
-    "message. The system deliberately shows you only the last four digits — do not "
+    "message. The system deliberately shows you only the last four digits - do not "
     "defeat that by transcribing what you can see on the scan.",
     "<strong>Aadhaar carries specific legal obligations in India.</strong> Treat it "
     "with more care than the others, not less.",
@@ -318,13 +314,13 @@ g.note("If a colleague asks you to look up someone's document for a reason outsi
        "your queue, decline and raise it. That request is either a mistake or "
        "something worse, and either way the answer is the same.", kind="warn")
 
-# ------------------------------------------------------------------ edges
+# edges
 g.h2("9. Edge cases")
 
 g.faq([
     ("The name differs only by an initial or a middle name.",
      "Reject with a specific reason. It is a two-minute fix for the user and it "
-     "keeps the standard consistent. Do not exercise discretion here — an "
+     "keeps the standard consistent. Do not exercise discretion here - an "
      "unpredictable bar is worse than a strict one."),
     ("The document is valid but the photograph is of a screen.",
      "Request a better scan. A photograph of a monitor showing a document is not a "
@@ -332,7 +328,7 @@ g.faq([
     ("An agent is listing a property they do not own.",
      "That is what agent accounts are for. Verify the agent's own identity and their "
      "RERA registration. The owner-identity check should reflect what you could "
-     "actually confirm — if you could not confirm the owner, do not record that "
+     "actually confirm - if you could not confirm the owner, do not record that "
      "check."),
     ("A builder is listing units in an unbuilt project.",
      "Legitimate. Check the RERA project registration rather than a sale deed, and "
@@ -357,5 +353,5 @@ g.p("Ambiguous submissions go to your supervisor before a decision, not after. "
     "Platform problems go through a support ticket. When in doubt on an identity "
     "document, requesting a better scan is always available and always defensible.")
 
-g.build("/home/claude/guides/out/Odibrick-Verification-Team-Guide.pdf")
+g.build("./out/Odibrick-Verification-Team-Guide.pdf")
 print("verification guide built")

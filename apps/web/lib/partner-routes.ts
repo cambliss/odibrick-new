@@ -1,12 +1,4 @@
-/**
- * PARTNER_ONBOARDING (restricted private partner portal) — pure routing and UI policy helpers.
- *
- * This module has NO imports on purpose: it is used by the Next.js middleware (edge runtime),
- * by server layouts/pages, by client components, and is executed directly by node:test.
- *
- * Nothing here is an authorization decision. The API (PartnerPortalGuard) is authoritative; these
- * helpers only decide where an already-identified browser should be sent and what the UI shows.
- */
+/* Pure routing and UI policy helpers for PARTNER_ONBOARDING (no imports so edge middleware and node:test can share it). */
 
 export const PARTNER_HOME = '/dashboard/properties';
 export const PARTNER_LOGIN = '/login';
@@ -14,9 +6,9 @@ export const PARTNER_LOGIN = '/login';
 export const PARTNER_PATH_HEADER = 'x-odb-pathname';
 
 /**
- * Phase 9A public partner onboarding routes. Accessible in `PARTNER_ONBOARDING` mode
- * ONLY when `PARTNER_PUBLIC_ONBOARDING_ENABLED=true` (fail-closed default: `false`).
- */
+  * public partner onboarding routes. Accessible in `PARTNER_ONBOARDING` mode
+  * ONLY when `PARTNER_PUBLIC_ONBOARDING_ENABLED=true` (fail-closed default: `false`).
+  */
 export const PARTNER_PUBLIC_ONBOARDING_PATHS: ReadonlySet<string> = new Set([
   '/',
   '/agent',
@@ -31,11 +23,11 @@ export function isPartnerPublicOnboardingPath(pathname: string): boolean {
 }
 
 /**
- * Phase 8G.3A.1 (FINDING-3): Identifies image-optimization / CDN rewrite paths
- * (`/_next/image`, `/.netlify/images`, `/_ipx`) that MUST be rejected in
- * `PARTNER_ONBOARDING` mode so private property photographs can never be fetched
- * or cached through Next.js or Netlify image optimization layers.
- */
+  * Identifies image-optimization / CDN rewrite paths
+  * (`/_next/image`, `/.netlify/images`, `/_ipx`) that MUST be rejected in
+  * `PARTNER_ONBOARDING` mode so private property photographs can never be fetched
+  * or cached through Next.js or Netlify image optimization layers.
+  */
 export function isBlockedPartnerImageOptimizerPath(pathname: string): boolean {
   const raw = (pathname || '').trim();
   if (!raw) return false;
@@ -82,10 +74,10 @@ export function isPartnerAllowedPath(pathname: string): boolean {
 }
 
 /**
- * Validates a post-login `next` target. Only same-origin partner property pages are accepted;
- * anything else (absolute URLs, protocol-relative, backslashes, control characters, marketplace
- * pages, admin pages, encoded tricks) collapses to My Properties. Query strings are dropped.
- */
+  * Validates a post-login `next` target. Only same-origin partner property pages are accepted;
+  * anything else (absolute URLs, protocol-relative, backslashes, control characters, marketplace
+  * pages, admin pages, encoded tricks) collapses to My Properties. Query strings are dropped.
+  */
 export function sanitizePartnerNext(next?: string | null): string {
   if (typeof next !== 'string' || !next) return PARTNER_HOME;
   if (next.length > 200) return PARTNER_HOME;
@@ -118,9 +110,9 @@ export function needsSessionCheck(pathname: string, publicOnboardingEnabled = fa
 export function decidePartnerRoute(input: {
   pathname: string;
   hasSessionCookie: boolean;
-  /** Result of a backend /auth/me check; only meaningful when needsSessionCheck() is true. */
+  /** Result of a backend /auth/me check; only meaningful when needsSessionCheck is true. */
   session: PartnerSessionState;
-  /** Phase 9A fail-closed gate: defaults to false (invitation-only portal). */
+  /** fail-closed gate: defaults to false (invitation-only portal). */
   publicOnboardingEnabled?: boolean;
 }): PartnerRouteDecision {
   const p = normalizePath(input.pathname);
@@ -172,7 +164,7 @@ export function isPartnerSessionAuthorized(
   );
 }
 
-/* ----------------------------------------------------------------- UI policy */
+/* UI policy */
 
 const FULL_STATUS_LABELS: Record<string, string> = {};
 const PARTNER_STATUS_LABELS: Record<string, string> = {

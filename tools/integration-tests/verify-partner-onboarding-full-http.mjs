@@ -1,10 +1,10 @@
 #!/usr/bin/env node
 /**
- * Reproducible Disposable Integration Test:
- * Full Agent & Builder HTTP acceptance against disposable MySQL 8.4, S3-compatible storage,
- * ClamAV daemon, Firebase Auth Emulator, shared NestJS API (PARTNER_KYC_ENFORCEMENT_MODE=ENFORCED),
- * outbound-only scan worker, Staff TOTP MFA, and coordinated encrypted S3 + DB backup/DR restore.
- */
+  * Reproducible Disposable Integration Test:
+  * Full Agent & Builder HTTP acceptance against disposable MySQL 8.4, S3-compatible storage,
+  * ClamAV daemon, Firebase Auth Emulator, shared NestJS API (PARTNER_KYC_ENFORCEMENT_MODE=ENFORCED),
+  * outbound-only scan worker, Staff TOTP MFA, and coordinated encrypted S3 + DB backup/DR restore.
+  */
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';

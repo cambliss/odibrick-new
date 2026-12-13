@@ -1,6 +1,4 @@
--- =====================================================================
--- ODIBRICK · 012 · Customer Experience, Lead Management & Conversion Operations
--- =====================================================================
+-- Customer Experience, Lead Management & Conversion Operations
 SET NAMES utf8mb4;
 
 -- 1. Register Lead Management RBAC Permissions

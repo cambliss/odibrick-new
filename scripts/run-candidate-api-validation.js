@@ -51,8 +51,8 @@ async function prepareCandidateDatabase() {
   });
 
   await candidateConn.query(`
-    CREATE OR REPLACE SQL SECURITY INVOKER VIEW \`v_admin_kpis\` AS 
-    SELECT 
+    CREATE OR REPLACE SQL SECURITY INVOKER VIEW \`v_admin_kpis\` AS
+    SELECT
       (SELECT COUNT(0) FROM \`users\` WHERE (\`users\`.\`deleted_at\` IS NULL)) AS \`total_users\`,
       (SELECT COUNT(0) FROM \`properties\` WHERE (\`properties\`.\`status\` = 'ACTIVE')) AS \`active_properties\`,
       (SELECT COUNT(0) FROM \`properties\` WHERE (\`properties\`.\`status\` = 'PENDING_VERIFICATION')) AS \`properties_pending\`,
@@ -68,8 +68,8 @@ async function prepareCandidateDatabase() {
   `);
 
   await candidateConn.query(`
-    CREATE OR REPLACE SQL SECURITY INVOKER VIEW \`v_property_cards\` AS 
-    SELECT 
+    CREATE OR REPLACE SQL SECURITY INVOKER VIEW \`v_property_cards\` AS
+    SELECT
       \`p\`.\`id\` AS \`id\`,
       \`p\`.\`public_id\` AS \`public_id\`,
       \`p\`.\`slug\` AS \`slug\`,
@@ -95,12 +95,12 @@ async function prepareCandidateDatabase() {
       \`p\`.\`view_count\` AS \`view_count\`,
       \`p\`.\`published_at\` AS \`published_at\`,
       (SELECT \`pi\`.\`storage_key\` FROM \`property_images\` \`pi\` WHERE (\`pi\`.\`property_id\` = \`p\`.\`id\`) ORDER BY \`pi\`.\`is_cover\` DESC, \`pi\`.\`sort_order\` LIMIT 1) AS \`cover_key\`,
-      (SELECT COUNT(0) FROM \`property_verifications\` \`pv\` WHERE ((\`pv\`.\`property_id\` = \`p\`.\`id\`) AND (\`pv\`.\`status\` = 'VERIFIED'))) AS \`verified_checks\` 
-    FROM \`properties\` \`p\` 
+      (SELECT COUNT(0) FROM \`property_verifications\` \`pv\` WHERE ((\`pv\`.\`property_id\` = \`p\`.\`id\`) AND (\`pv\`.\`status\` = 'VERIFIED'))) AS \`verified_checks\`
+    FROM \`properties\` \`p\`
     WHERE (\`p\`.\`deleted_at\` IS NULL);
   `);
 
-  console.log('✓ Snapshot and views restored cleanly in candidate database.');
+  console.log(' Snapshot and views restored cleanly in candidate database.');
   await candidateConn.end();
   await rootConn.end();
 }
@@ -109,7 +109,7 @@ async function runApiValidation() {
   await prepareCandidateDatabase();
 
   console.log('\n--- 2. STARTING ISOLATED NESTJS API ON PORT ' + TEST_API_PORT + ' (DB: ' + CANDIDATE_DB + ') ---');
-  
+
   const env = {
     ...process.env,
     API_PORT: String(TEST_API_PORT),
@@ -161,7 +161,7 @@ async function runApiValidation() {
     apiProc.kill();
     throw new Error('Candidate API server failed to start within timeout.');
   }
-  console.log('✓ Candidate API server successfully listening on port ' + TEST_API_PORT);
+  console.log(' Candidate API server successfully listening on port ' + TEST_API_PORT);
 
   const testResults = [];
   const testWrites = [];
@@ -190,7 +190,7 @@ async function runApiValidation() {
       name: 'Backend Health Check',
       route: 'GET /api/health',
       httpStatus: res.status,
-      result: res.status === 200 && data.status === 'ok' && data.database === 'up' ? 'PASSED ✓' : 'FAILED ✗',
+      result: res.status === 200 && data.status === 'ok' && data.database === 'up' ? 'PASSED ' : 'FAILED ✗',
       responseSummary: `status: ${data.status}, database: ${data.database}, latency: ${data.latencyMs}ms`,
     });
   } catch (e) {
@@ -209,7 +209,7 @@ async function runApiValidation() {
       name: 'Public Marketplace Search',
       route: 'GET /api/properties?perPage=20',
       httpStatus: res.status,
-      result: isOk ? 'PASSED ✓' : 'FAILED ✗',
+      result: isOk ? 'PASSED ' : 'FAILED ✗',
       responseSummary: `total: ${data.meta?.total}, returned: ${data.data?.length}, page: ${data.meta?.page}`,
     });
   } catch (e) {
@@ -227,7 +227,7 @@ async function runApiValidation() {
       name: 'Property Details Lookup',
       route: `GET /api/properties/${propSlug}`,
       httpStatus: res.status,
-      result: isOk ? 'PASSED ✓' : 'FAILED ✗',
+      result: isOk ? 'PASSED ' : 'FAILED ✗',
       responseSummary: `id: ${data.id}, publicId: ${data.publicId}, title: "${data.title}"`,
     });
     testWrites.push('GET /api/properties/:identifier: Inserted 1 view record into `property_views` for telemetry');
@@ -267,7 +267,7 @@ async function runApiValidation() {
       name: 'Super Admin Login & User Directory',
       route: 'POST /api/auth/login + GET /api/admin/users',
       httpStatus: res.status,
-      result: res.status === 200 && data.meta?.total === 47 ? 'PASSED ✓' : 'FAILED ✗',
+      result: res.status === 200 && data.meta?.total === 47 ? 'PASSED ' : 'FAILED ✗',
       responseSummary: `Auth: SUCCESS (SUPER_ADMIN), Users in DB: ${data.meta?.total}`,
     });
   } else {
@@ -286,7 +286,7 @@ async function runApiValidation() {
       name: 'Tenant1 Login & My Applications',
       route: 'POST /api/auth/login + GET /api/applications/mine',
       httpStatus: res.status,
-      result: res.status === 200 && Array.isArray(data.data) && data.data.length === 9 ? 'PASSED ✓' : 'FAILED ✗',
+      result: res.status === 200 && Array.isArray(data.data) && data.data.length === 9 ? 'PASSED ' : 'FAILED ✗',
       responseSummary: `Auth: SUCCESS (TENANT), Applications count: ${data.data?.length}`,
     });
   } else {
@@ -305,7 +305,7 @@ async function runApiValidation() {
       name: 'Owner1 Login & My Properties',
       route: 'POST /api/auth/login + GET /api/properties/mine',
       httpStatus: res.status,
-      result: res.status === 200 && data.meta?.total === 28 ? 'PASSED ✓' : 'FAILED ✗',
+      result: res.status === 200 && data.meta?.total === 28 ? 'PASSED ' : 'FAILED ✗',
       responseSummary: `Auth: SUCCESS (OWNER), Owned Properties: ${data.meta?.total}`,
     });
   } else {
@@ -324,7 +324,7 @@ async function runApiValidation() {
       name: 'Legal Team Login & Case Workspace',
       route: 'POST /api/auth/login + GET /api/legal/cases',
       httpStatus: res.status,
-      result: res.status === 200 && data.meta?.total === 27 ? 'PASSED ✓' : 'FAILED ✗',
+      result: res.status === 200 && data.meta?.total === 27 ? 'PASSED ' : 'FAILED ✗',
       responseSummary: `Auth: SUCCESS (LEGAL_TEAM), Total Cases: ${data.meta?.total}`,
     });
   } else {
@@ -344,7 +344,7 @@ async function runApiValidation() {
       name: 'Admin Platform KPIs View Query (v_admin_kpis)',
       route: 'GET /api/admin/kpis',
       httpStatus: res.status,
-      result: isOk ? 'PASSED ✓' : 'FAILED ✗',
+      result: isOk ? 'PASSED ' : 'FAILED ✗',
       responseSummary: `Active Props: ${totals.active_properties}, Total Users: ${totals.total_users}, Active Tenancies: ${totals.active_tenancies}`,
     });
   }
@@ -362,7 +362,7 @@ async function runApiValidation() {
       name: 'Public Storage Media Delivery',
       route: `GET /api/storage/:key`,
       httpStatus: res.status,
-      result: isOk ? 'PASSED ✓' : 'FAILED ✗',
+      result: isOk ? 'PASSED ' : 'FAILED ✗',
       responseSummary: `Status: HTTP ${res.status}, Content-Type: ${contentType}, Size: ${contentLength} bytes`,
     });
   } catch (e) {
@@ -376,7 +376,7 @@ async function runApiValidation() {
     name: 'Builder Authentication (builder@demo.odibrick.test)',
     route: 'POST /api/auth/login',
     httpStatus: builderLogin.status,
-    result: builderLogin.ok ? 'PASSED ✓' : 'FAILED ✗',
+    result: builderLogin.ok ? 'PASSED ' : 'FAILED ✗',
     responseSummary: `Auth: SUCCESS, Name: "${builderLogin.user?.fullName || 'Demo Builder'}", Role: ${builderLogin.user?.roles?.join(', ')}`,
   });
 
@@ -415,7 +415,7 @@ async function runApiValidation() {
     JSON.stringify(output, null, 2),
     'utf8'
   );
-  console.log('✓ Wrote ODIBRICK_CANDIDATE_API_VALIDATION.json');
+  console.log(' Wrote ODIBRICK_CANDIDATE_API_VALIDATION.json');
 }
 
 runApiValidation().catch(console.error);

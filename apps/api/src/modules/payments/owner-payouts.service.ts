@@ -31,9 +31,7 @@ export class OwnerPayoutsService {
     private readonly audit: AuditService,
   ) {}
 
-  /**
-   * Determine if the actor is platform management.
-   */
+  // Determine if the actor is platform management.
   private isManagement(user: AuthUser): boolean {
     const roles = user.roles || [];
     return (
@@ -47,9 +45,7 @@ export class OwnerPayoutsService {
     );
   }
 
-  /**
-   * Deterministic sequential payout number generation (e.g. ODB-PAYO-2026-000001).
-   */
+  // Deterministic sequential payout number generation (e.g. ODB-PAYO-2026-000001).
   private async generateNextPayoutNumber(prefix = 'ODB'): Promise<string> {
     const year = new Date().getFullYear();
     const nextSeq = await this.db.nextSequence('PAYO');
@@ -57,9 +53,7 @@ export class OwnerPayoutsService {
     return `${prefix}-PAYO-${year}-${padded}`;
   }
 
-  /**
-   * Mask sensitive banking numbers (e.g. show only last 4 digits).
-   */
+  // Mask sensitive banking numbers (e.g. show only last 4 digits).
   private maskAccountNumber(accountNum?: string | null): string {
     if (!accountNum) return '••••';
     const clean = accountNum.trim();
@@ -67,9 +61,7 @@ export class OwnerPayoutsService {
     return `••••${clean.slice(-4)}`;
   }
 
-  /**
-   * Calculate and preview owner payable balance dynamically from existing payments.
-   */
+  // Calculate and preview owner payable balance dynamically from existing payments.
   async previewOwnerPayable(user: AuthUser, dto: PreviewPayoutDto) {
     const ownerId = Number(dto.ownerUserId);
     if (!this.isManagement(user) && user.id !== ownerId) {
@@ -306,9 +298,7 @@ export class OwnerPayoutsService {
     };
   }
 
-  /**
-   * Create an Owner Payout proposal for Management Review.
-   */
+  // Create an Owner Payout proposal for Management Review.
   async createPayout(user: AuthUser, dto: CreatePayoutDto, req?: Request) {
     if (!this.isManagement(user)) {
       throw new ForbiddenException('Only Odibrick Management can create owner payout proposals.');
@@ -471,9 +461,7 @@ export class OwnerPayoutsService {
     return this.getPayout(user, payoutId);
   }
 
-  /**
-   * Get single payout with authorization.
-   */
+  // Get single payout with authorization.
   async getPayout(user: AuthUser, id: number) {
     const payout = await this.db.one<any>(
       `SELECT op.*,
@@ -545,9 +533,7 @@ export class OwnerPayoutsService {
     };
   }
 
-  /**
-   * List payouts for Finance Control Centre or Owner Dashboard.
-   */
+  // List payouts for Finance Control Centre or Owner Dashboard.
   async listPayouts(user: AuthUser, query: PayoutQueryDto) {
     const page = Math.max(1, Number(query.page || 1));
     const pageSize = Math.min(100, Math.max(1, Number(query.pageSize || 20)));
@@ -630,9 +616,7 @@ export class OwnerPayoutsService {
     };
   }
 
-  /**
-   * Approve Payout (Management only).
-   */
+  // Approve Payout (Management only).
   async approvePayout(user: AuthUser, id: number, dto?: ApprovePayoutDto, req?: Request) {
     if (!this.isManagement(user)) {
       throw new ForbiddenException('Only Odibrick Management can approve owner payouts.');
@@ -664,9 +648,7 @@ export class OwnerPayoutsService {
     return this.getPayout(user, id);
   }
 
-  /**
-   * Reject Payout (Management only).
-   */
+  // Reject Payout (Management only).
   async rejectPayout(user: AuthUser, id: number, dto: RejectPayoutDto, req?: Request) {
     if (!this.isManagement(user)) {
       throw new ForbiddenException('Only Odibrick Management can reject owner payouts.');
@@ -698,9 +680,7 @@ export class OwnerPayoutsService {
     return this.getPayout(user, id);
   }
 
-  /**
-   * Put Payout on Hold (Management only).
-   */
+  // Put Payout on Hold (Management only).
   async holdPayout(user: AuthUser, id: number, dto: HoldPayoutDto, req?: Request) {
     if (!this.isManagement(user)) {
       throw new ForbiddenException('Only Odibrick Management can place payouts on hold.');
@@ -730,9 +710,7 @@ export class OwnerPayoutsService {
     return this.getPayout(user, id);
   }
 
-  /**
-   * Mark Payout as Processing (Management only).
-   */
+  // Mark Payout as Processing (Management only).
   async processPayout(user: AuthUser, id: number, dto: ProcessPayoutDto, req?: Request) {
     if (!this.isManagement(user)) {
       throw new ForbiddenException('Only Odibrick Management can process owner payouts.');
@@ -764,9 +742,7 @@ export class OwnerPayoutsService {
     return this.getPayout(user, id);
   }
 
-  /**
-   * Record External Settlement & Perform Financial Reconciliation (Management only).
-   */
+  // Record External Settlement & Perform Financial Reconciliation (Management only).
   async recordPayoutPayment(
     user: AuthUser,
     id: number,
@@ -887,9 +863,7 @@ export class OwnerPayoutsService {
     return this.getPayout(user, id);
   }
 
-  /**
-   * Standalone Reconciliation Action (Management only).
-   */
+  // Standalone Reconciliation Action (Management only).
   async reconcilePayout(user: AuthUser, id: number, dto: ReconcilePayoutDto, req?: Request) {
     if (!this.isManagement(user)) {
       throw new ForbiddenException('Only Odibrick Management can reconcile payouts.');

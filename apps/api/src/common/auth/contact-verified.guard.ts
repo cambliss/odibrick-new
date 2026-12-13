@@ -78,7 +78,7 @@ export class ContactVerifiedGuard implements CanActivate {
       return true;
     }
 
-    // Narrowly scoped Phase 8B exception: only on explicitly marked private property
+    // Narrowly scoped exception: only on explicitly marked private property
     // inventory operations, only in PARTNER_ONBOARDING mode, and only for active
     // AGENT/BUILDER accounts with a non-revoked administrator grant in DB.
     const partnerOnboardingExempt = this.reflector.getAllAndOverride<boolean>(

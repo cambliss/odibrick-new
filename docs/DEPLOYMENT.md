@@ -53,11 +53,11 @@ sudo chmod 600 apps/api/.env apps/web/.env
 Generate every secret freshly. Do not reuse anything from an example file:
 
 ```bash
-openssl rand -hex 32   # JWT_ACCESS_SECRET
-openssl rand -hex 32   # JWT_REFRESH_SECRET
-openssl rand -hex 32   # ENCRYPTION_KEY   ← losing this loses your KYC ciphertexts
-openssl rand -hex 32   # PASSWORD_PEPPER  ← changing this invalidates every password
-openssl rand -hex 32   # STORAGE_SIGNING_KEY
+openssl rand -hex 32 # JWT_ACCESS_SECRET
+openssl rand -hex 32 # JWT_REFRESH_SECRET
+openssl rand -hex 32 # ENCRYPTION_KEY <- losing this loses your KYC ciphertexts
+openssl rand -hex 32 # PASSWORD_PEPPER <- changing this invalidates every password
+openssl rand -hex 32 # STORAGE_SIGNING_KEY
 ```
 
 Key settings in `apps/api/.env`:
@@ -136,7 +136,7 @@ Certbot installs its own renewal timer. Verify it with
 
 The supplied config includes HSTS with preload, a Content-Security-Policy,
 `frame-ancestors 'none'`, a 25 MB body limit for inspection photos and KYC scans, and
-two rate-limit zones — a strict one on `/api/auth/*` and a looser backstop on the
+two rate-limit zones - a strict one on `/api/auth/*` and a looser backstop on the
 rest of the API.
 
 ## 8. Log rotation and backups
@@ -163,23 +163,23 @@ deploy and treat any failure as expected rather than surprising.
 
 ```bash
 # Schema
-npm run db:status                      # every migration applied
+npm run db:status # every migration applied
 
 # API
-curl -s localhost:4000/api/health      # {"status":"ok","database":"up",...}
-curl -s localhost:4000/api/properties  # paginated envelope
+curl -s localhost:4000/api/health # {"status":"ok","database":"up",...}
+curl -s localhost:4000/api/properties # paginated envelope
 
 # Tests
-npm test                               # API unit tests
+npm test # API unit tests
 
 # Through Nginx
-curl -sI https://odibrick.com          # 200, HSTS present
-curl -s  https://odibrick.com/api/health
+curl -sI https://odibrick.com # 200, HSTS present
+curl -s https://odibrick.com/api/health
 ```
 
 Then exercise the whole path by hand, because that is the only way to know it works:
-register → verify KYC → list a property → approve it → apply as a tenant → accept →
-draft, approve and sign the agreement → record the payment → file the Day-1 condition
+register -> verify KYC -> list a property -> approve it -> apply as a tenant -> accept ->
+draft, approve and sign the agreement -> record the payment -> file the Day-1 condition
 report. That sequence touches every module and every state transition.
 
 ---
@@ -192,7 +192,7 @@ sudo -u odibrick git checkout <previous-tag>
 sudo -u odibrick bash scripts/deploy.sh
 ```
 
-Note that **migrations do not roll back**. The runner is forward-only by design —
+Note that **migrations do not roll back**. The runner is forward-only by design -
 automatic down-migrations are the most reliable way to lose production data. If a
 migration was destructive, restore from the nightly dump. Write migrations additively
 (new column, backfill, switch reads, drop later) so this rarely matters.
@@ -222,5 +222,5 @@ do first:
 - **The audit log is evidence.** Give `audit.read` sparingly and never grant delete
   rights on `audit_logs` to the application user.
 - **Before enabling the payment gateway**, confirm the webhook secret is set and test
-  a signature failure — the adapter should reject it, and you want to have seen that
+  a signature failure - the adapter should reject it, and you want to have seen that
   happen.

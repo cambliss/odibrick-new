@@ -1,8 +1,8 @@
-# Odibrick Platform — Release Operations & Production Runbook
+# Odibrick Platform - Release Operations & Production Runbook
 
-**Document Version:** 1.0.0 (Phase 4, Batch C Baseline)  
-**Classification:** Confidential — Engineering & Operations  
-**Platform Owner:** Cambliss Pvt. Ltd.  
+**Document Version:** 1.0.0 (, Batch C Baseline)
+**Classification:** Confidential - Engineering & Operations
+**Platform Owner:** Cambliss Pvt. Ltd.
 **Target Release Branch:** `main` (Local Pre-Release Stage)
 
 ---

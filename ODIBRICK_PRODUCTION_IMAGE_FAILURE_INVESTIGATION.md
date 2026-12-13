@@ -1,10 +1,10 @@
-# ODIBRICK — PRODUCTION PROPERTY IMAGE FAILURE INVESTIGATION REPORT
+# ODIBRICK - PRODUCTION PROPERTY IMAGE FAILURE INVESTIGATION REPORT
 
-**Document Identifier:** `ODIBRICK_PRODUCTION_IMAGE_FAILURE_INVESTIGATION.md`  
-**Investigation Date:** October 15, 2026  
-**Target Systems:** Vercel Frontend (`https://odibrick-new-web.vercel.app`), Render Backend (`https://odibrick-new-backend.onrender.com`), Aiven MySQL Database  
-**Sample Property:** Property ID `56` — *Phase 9 Sea-Facing Luxury Apartment in Bandra West* (`india/mumbai/bandra-west/3bhk-apartment-rmmmydss`)  
-**Investigation Scope:** Read-only inspection and empirical live network tracing (zero modifications to production code, database, or cloud settings)  
+**Document Identifier:** `ODIBRICK_PRODUCTION_IMAGE_FAILURE_INVESTIGATION.md`
+**Investigation Date:** October 15, 2026
+**Target Systems:** Vercel Frontend (`https://odibrick-new-web.vercel.app`), Render Backend (`https://odibrick-new-backend.onrender.com`), Aiven MySQL Database
+**Sample Property:** Property ID `56` - *Sea-Facing Luxury Apartment in Bandra West* (`india/mumbai/bandra-west/3bhk-apartment-rmmmydss`)
+**Investigation Scope:** Read-only inspection and empirical live network tracing (zero modifications to production code, database, or cloud settings)
 
 ---
 
@@ -14,23 +14,23 @@ The investigation has conclusively identified **two compounding root causes** th
 
 ```
 ┌────────────────────────────────────────────────────────────────────────────────────────┐
-│                                ROOT CAUSE ARCHITECTURE                                  │
+│ ROOT CAUSE ARCHITECTURE │
 ├─────────────────────────────────────────┬──────────────────────────────────────────────┤
-│ PRIMARY CAUSE (Infrastructure):         │ SECONDARY CAUSE (Application / Decoder):     │
-│ Render Ephemeral Filesystem Data Loss   │ Fatal XML Syntax Error in Fallback SVG        │
+│ PRIMARY CAUSE (Infrastructure): │ SECONDARY CAUSE (Application / Decoder): │
+│ Render Ephemeral Filesystem Data Loss │ Fatal XML Syntax Error in Fallback SVG │
 ├─────────────────────────────────────────┼──────────────────────────────────────────────┤
-│ 1. `storage/` is in `.gitignore`        │ 1. LocalDriver catches missing file (ENOENT) │
-│ 2. Render container starts with no files│ 2. Generates fallback SVG for missing photo  │
-│ 3. Uploads write to ephemeral container │ 3. Default title: "Living Room & Lounge"     │
+│ 1. `storage/` is in `.gitignore` │ 1. LocalDriver catches missing file (ENOENT) │
+│ 2. Render container starts with no files│ 2. Generates fallback SVG for missing photo │
+│ 3. Uploads write to ephemeral container │ 3. Default title: "Living Room & Lounge" │
 │ 4. On idle spin-down (15 min) or deploy,│ 4. Unescaped literal "&" breaks XML 1.0 spec │
-│    container resets -> FILES DISAPPEAR! │ 5. Chromium/WebKit decoder halts -> BROKEN!  │
+│ container resets -> FILES DISAPPEAR! │ 5. Chromium/WebKit decoder halts -> BROKEN! │
 └─────────────────────────────────────────┴──────────────────────────────────────────────┘
 ```
 
-1. **Primary Root Cause (Infrastructure — Ephemeral Storage Destruction):**  
+1. **Primary Root Cause (Infrastructure - Ephemeral Storage Destruction):**
    The backend on Render is running with `STORAGE_DRIVER=LOCAL`. Render web services run in ephemeral Docker containers. The root `.gitignore` excludes `/storage/`, `apps/api/storage/`, and `/uploads/`, so no image assets are bundled into Git. When Render spins down after 15 minutes of inactivity (free-tier idle timeout) or redeploys, **the container filesystem is completely wiped and reset to the bare Git commit**. All uploaded property photos stored on local disk vanish, leaving the database referencing keys that no longer exist on disk. On `localhost`, files are written to the developer's persistent workstation drive (`apps/api/storage`), where 304+ demo and uploaded photos persist indefinitely.
 
-2. **Secondary Root Cause (Application Code — Fatal XML Syntax Error in SVG Fallback):**  
+2. **Secondary Root Cause (Application Code - Fatal XML Syntax Error in SVG Fallback):**
    The developers built a dynamic SVG fallback mechanism in `apps/api/src/modules/storage/storage.service.ts` to display an architectural placeholder graphic whenever a physical property photo is missing from disk. However, the default fallback title is hardcoded as:
    ```typescript
    title = 'Living Room & Lounge';
@@ -104,15 +104,15 @@ sequenceDiagram
 ### 4.1 Live Visual Evidence (Screenshot)
 An automated browser session was executed against `https://odibrick-new-web.vercel.app/india/mumbai/bandra-west/3bhk-apartment-rmmmydss`:
 - **Captured Artifact:** `property_page_gallery_1792046258910.png`
-- **Observed Result:** All four gallery boxes render standard browser **broken-image icons** alongside the listing's `alt` text ("Phase 9 Sea-Facing Luxury Apartment in Bandra West", "Photo 2", "Photo 3", "Photo 4").
+- **Observed Result:** All four gallery boxes render standard browser **broken-image icons** alongside the listing's `alt` text ("Sea-Facing Luxury Apartment in Bandra West", "Photo 2", "Photo 3", "Photo 4").
 
 ### 4.2 Browser DOM Node Inspection
 Inspection of the DOM elements on the live Vercel page:
 ```javascript
 img.src: "https://odibrick-new-web.vercel.app/api/storage/properties/832FD65C84FDA385716B873A76/2026-10/a50bdb9c-b3fc-4052-84ba-e21d707df99c.jpg"
 img.complete: true
-img.naturalWidth: 0      // FAILED TO DECODE
-img.naturalHeight: 0     // FAILED TO DECODE
+img.naturalWidth: 0 // FAILED TO DECODE
+img.naturalHeight: 0 // FAILED TO DECODE
 ```
 
 ### 4.3 Direct HTTP Inspection & Header Capture

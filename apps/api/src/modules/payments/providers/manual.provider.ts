@@ -3,12 +3,12 @@ import { randomUUID } from 'crypto';
 import { CollectionOrder, PaymentProvider, RefundResult, VerifiedPayment } from './payment-provider.interface';
 
 /**
- * Default adapter for pre-integration operation.
- *
- * It generates a reference the payer quotes on a direct bank/UPI transfer.
- * It never reports SUCCESS on its own — an operator with payment.manage must
- * confirm receipt against the bank statement, and that action is audited.
- */
+  * Default adapter for pre-integration operation.
+  *
+  * It generates a reference the payer quotes on a direct bank/UPI transfer.
+  * It never reports SUCCESS on its own - an operator with payment.manage must
+  * confirm receipt against the bank statement, and that action is audited.
+  */
 @Injectable()
 export class ManualPaymentProvider implements PaymentProvider {
   readonly key = 'manual';

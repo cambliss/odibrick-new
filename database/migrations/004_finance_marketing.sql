@@ -1,7 +1,5 @@
--- =====================================================================
--- ODIBRICK · 004 · Payments, commissions, invoices, Cambliss marketing
+-- Payments, commissions, invoices, Cambliss marketing
 -- No wallet / no unlicensed escrow: settlement is recorded, not custodied.
--- =====================================================================
 SET NAMES utf8mb4;
 
 CREATE TABLE IF NOT EXISTS payment_accounts (
@@ -178,9 +176,7 @@ CREATE TABLE IF NOT EXISTS commissions (
   CONSTRAINT fk_comm_invoice FOREIGN KEY (invoice_id) REFERENCES invoices (id) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
--- ---------------------------------------------------------------------
 -- Cambliss marketing marketplace
--- ---------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS marketing_packages (
   id              INT UNSIGNED    NOT NULL AUTO_INCREMENT,
   code            VARCHAR(48)     NOT NULL,       -- STARTER / GROWTH / PREMIUM / BUILDER_ENTERPRISE

@@ -16,7 +16,7 @@ const testUser: AuthUser = {
   permissions: ['conversation.read', 'conversation.send'],
 };
 
-describe('CommunicationsService - D-21 contextType & Concurrency Safety', () => {
+describe('CommunicationsService - contextType & Concurrency Safety', () => {
   let service: CommunicationsService;
   let db: jest.Mocked<Partial<DatabaseService>>;
 

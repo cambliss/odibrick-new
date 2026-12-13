@@ -47,9 +47,8 @@ import {
 import { CurrentUser, Public, RequirePermissions, Roles } from '../../common/auth/decorators';
 import { AuthUser } from '../../common/auth/auth.types';
 
-// =============================================================================
 // ADMIN MARKETPLACE & LISTINGS GOVERNANCE
-// =============================================================================
+
 @Controller('admin/marketplace')
 export class AdminMarketplaceController {
   constructor(private readonly marketplace: MarketplaceOperationsService) {}
@@ -141,9 +140,8 @@ export class AdminMarketplaceController {
   }
 }
 
-// =============================================================================
-// ADMIN LEAD CONTROL CENTRE (PHASE 10)
-// =============================================================================
+// ADMIN LEAD CONTROL CENTRE
+
 @Controller('admin/leads')
 export class AdminLeadsController {
   constructor(private readonly marketplace: MarketplaceOperationsService) {}
@@ -242,9 +240,8 @@ export class AdminLeadsController {
   }
 }
 
-// =============================================================================
-// PROVIDER / OWNER / AGENT LEAD MANAGEMENT INBOX (PHASE 10)
-// =============================================================================
+// PROVIDER / OWNER / AGENT LEAD MANAGEMENT INBOX
+
 @Controller('provider/leads')
 export class ProviderLeadsController {
   constructor(private readonly marketplace: MarketplaceOperationsService) {}
@@ -339,9 +336,8 @@ export class ProviderLeadsController {
   }
 }
 
-// =============================================================================
-// CUSTOMER MARKETPLACE EXPERIENCE (PHASE 10)
-// =============================================================================
+// CUSTOMER MARKETPLACE EXPERIENCE
+
 @Controller('customer')
 export class CustomerMarketplaceController {
   constructor(private readonly marketplace: MarketplaceOperationsService) {}
@@ -442,9 +438,8 @@ export class CustomerMarketplaceController {
   }
 }
 
-// =============================================================================
-// PROVIDER VISITS CONTROLLER (PHASE 11)
-// =============================================================================
+// PROVIDER VISITS CONTROLLER
+
 @Controller('provider/visits')
 export class ProviderVisitsController {
   constructor(private readonly marketplace: MarketplaceOperationsService) {}
@@ -536,9 +531,8 @@ export class ProviderVisitsController {
   }
 }
 
-// =============================================================================
-// ADMIN VISITS CONTROL CENTRE (PHASE 11)
-// =============================================================================
+// ADMIN VISITS CONTROL CENTRE
+
 @Controller('admin/visits')
 export class AdminVisitsController {
   constructor(private readonly marketplace: MarketplaceOperationsService) {}
@@ -604,9 +598,8 @@ export class AdminVisitsController {
   }
 }
 
-// =============================================================================
 // PUBLIC & LISTER MARKETPLACE CONTROLLER
-// =============================================================================
+
 @Controller('marketplace')
 export class MarketplaceController {
   constructor(private readonly marketplace: MarketplaceOperationsService) {}

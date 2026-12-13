@@ -274,7 +274,7 @@ export function LeadsInboxClient() {
                 : 'bg-red-50 text-red-700 hover:bg-red-100'
             }`}
           >
-            ⚠ Stale SLA Alerts
+            Stale SLA Alerts
           </button>
         </div>
 
@@ -375,7 +375,7 @@ export function LeadsInboxClient() {
                         </span>
                         {lead.isStale && (
                           <span className="text-[10px] font-bold text-red-600 bg-red-100 px-1.5 py-0.2 rounded animate-pulse">
-                            ⚠ Stale SLA Breach
+                            Stale SLA Breach
                           </span>
                         )}
                       </div>

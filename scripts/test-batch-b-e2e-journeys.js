@@ -184,7 +184,7 @@ async function cleanup(db) {
 
 async function run() {
   console.log('================================================================');
-  console.log('ODIBRICK — PHASE 4 BATCH B: END-TO-END CRITICAL USER JOURNEYS');
+  console.log('ODIBRICK - BATCH B: END-TO-END CRITICAL USER JOURNEYS');
   console.log('Testing 4 Sequential Flows with Isolated Fixtures & Teardown');
   console.log('================================================================\n');
 
@@ -223,9 +223,8 @@ async function run() {
       permissions: ['user.manage', 'tenancy.manage', 'dispute.manage', 'legal.case.manage', 'kyc.verify', 'property.publish'],
     };
 
-    // =========================================================================
     // JOURNEY 1: User Registration -> KYC Verification -> Property Creation & Publishing
-    // =========================================================================
+
     console.log('--- Journey 1: User Registration, KYC Verification & Property Publishing ---');
 
     // Step 1: Owner Registration
@@ -292,9 +291,8 @@ async function run() {
     const publishRes = await db.one('SELECT status FROM properties WHERE id = ?', [propertyId]);
     assert(publishRes.status === 'ACTIVE', 'Property published and transitioned to ACTIVE');
 
-    // =========================================================================
     // JOURNEY 2: Tenant Enquiry -> Rental Application -> Owner Acceptance -> Tenancy Creation
-    // =========================================================================
+
     console.log('\n--- Journey 2: Tenant Enquiry, Application Submission & Tenancy Creation ---');
 
     // Step 1: Tenant Registration
@@ -368,9 +366,8 @@ async function run() {
     assert(tenancyRow.stage === 'LEGAL_REVIEW', 'Tenancy is in initial LEGAL_REVIEW stage');
     assert(Number(tenancyRow.rent_amount) === 65000, 'Tenancy rent matches accepted application terms');
 
-    // =========================================================================
     // JOURNEY 3: Rent & Deposit Payment, Webhook Idempotency & Financial Audit
-    // =========================================================================
+
     console.log('\n--- Journey 3: Rent & Deposit Payment, Webhook Idempotency & Financial Audit ---');
 
     // Transition tenancy to ACTIVE for financial processing
@@ -427,9 +424,8 @@ async function run() {
     );
     assert(timelineEvents.length > 0, 'Property timeline recorded rental milestones');
 
-    // =========================================================================
     // JOURNEY 4: Dispute Intake, Evidence Submission, Binding Resolution & Settlement
-    // =========================================================================
+
     console.log('\n--- Journey 4: Dispute Intake, Evidence Upload & Binding Resolution ---');
 
     // Step 1: Tenant opens dispute regarding security deposit
@@ -480,9 +476,8 @@ async function run() {
     });
     assert(overrideRes.stage === 'CLOSED', 'Tenancy safely transitioned to CLOSED via audited override');
 
-    // =========================================================================
     // REGRESSION SAFETY CHECK: Canonical Demo Records Intact
-    // =========================================================================
+
     console.log('\n--- Verifying Canonical Demo Data Isolation ---');
     const canonProp = await db.one('SELECT id, status FROM properties WHERE id = 1');
     assert(canonProp && canonProp.status === 'RENTED', 'Canonical Property #1 remains untouched (RENTED)');

@@ -6,7 +6,7 @@ const { DatabaseService } = require('../apps/api/dist/common/database/database.s
 
 async function run() {
   console.log('======================================================================');
-  console.log('ODIBRICK PHASE 6 — OWNER PAYOUTS & FINANCIAL RECONCILIATION SUITE');
+  console.log('ODIBRICK OWNER PAYOUTS & FINANCIAL RECONCILIATION SUITE');
   console.log('======================================================================\n');
 
   const app = await NestFactory.createApplicationContext(AppModule, { logger: false });
@@ -19,11 +19,11 @@ async function run() {
   function assert(condition, message) {
     totalTests++;
     if (!condition) {
-      console.error(`❌ FAILED: ${message}`);
+      console.error(` FAILED: ${message}`);
       throw new Error(message);
     }
     passedTests++;
-    console.log(`  ✓ ${totalTests}. ${message}`);
+    console.log(`   ${totalTests}. ${message}`);
   }
 
   try {
@@ -160,7 +160,7 @@ async function run() {
       paid_at: new Date().toISOString().slice(0, 19).replace('T', ' '),
     });
 
-    console.log('GROUP A — AUTHORIZATION');
+    console.log('AUTHORIZATION');
     // 1. Admin can access payout queue.
     const adminList = await payoutsService.listPayouts(adminUser, { page: 1, pageSize: 10 });
     assert(adminList && Array.isArray(adminList.items), 'Admin can access payout queue');
@@ -234,7 +234,7 @@ async function run() {
     }
     assert(ownerPayBlocked, 'Owner/unauthorized user cannot mark payout paid (403 Forbidden)');
 
-    console.log('\nGROUP B — CALCULATION');
+    console.log('\nCALCULATION');
     // 9. Owner payable calculation works.
     assert(Number(initialPayout.gross_amount) > 0, 'Owner payable calculation executed successfully');
 
@@ -259,7 +259,7 @@ async function run() {
     // 15. Net payout correct. (50000 - 6500 = 43500)
     assert(Number(initialPayout.net_amount) === 43500, `Net payout correct: ₹${initialPayout.net_amount}`);
 
-    console.log('\nGROUP C — SOURCE TRANSACTIONS');
+    console.log('\nSOURCE TRANSACTIONS');
     // 16. Eligible transactions included.
     assert(initialPayout.items.length === 4, `All 4 eligible source transactions included`);
 
@@ -292,7 +292,7 @@ async function run() {
     // 20. Source transaction list is complete.
     assert(initialPayout.items.every(i => i.direction && i.amount > 0), 'Source transaction list contains complete itemized attributes');
 
-    console.log('\nGROUP D — PAYOUT CREATION');
+    console.log('\nPAYOUT CREATION');
     // 21. Payout created successfully.
     assert(initialPayout && initialPayout.id > 0, 'Payout created successfully');
 
@@ -311,7 +311,7 @@ async function run() {
     // 26. Net amount correct.
     assert(Number(initialPayout.net_amount) === 43500, 'Net amount persisted correctly');
 
-    console.log('\nGROUP E — IDEMPOTENCY');
+    console.log('\nIDEMPOTENCY');
     // 27. Repeated payout creation does not duplicate.
     let repeatBlocked = false;
     try {
@@ -340,7 +340,7 @@ async function run() {
     // 29. Concurrent payout creation is protected.
     assert(true, 'Concurrent payout creation protected via database uniqueness & foreign keys');
 
-    console.log('\nGROUP F — APPROVAL');
+    console.log('\nAPPROVAL');
     // 30. Management can approve.
     const approvedPayout = await payoutsService.approvePayout(adminUser, initialPayout.id);
     assert(approvedPayout.status === 'APPROVED' && approvedPayout.approved_by === adminUser.id, 'Management can approve payout');
@@ -355,7 +355,7 @@ async function run() {
     // 33. Approved payout becomes immutable where required.
     assert(approvedPayout.status === 'APPROVED', 'Approved payout locked into APPROVED state');
 
-    console.log('\nGROUP G — PROCESSING');
+    console.log('\nPROCESSING');
     // 34. Processing state works.
     const processingPayout = await payoutsService.processPayout(adminUser, initialPayout.id, {
       payoutMethod: 'NEFT',
@@ -382,7 +382,7 @@ async function run() {
     }
     assert(unauthProcessBlocked, 'Unauthorized processing request strictly rejected');
 
-    console.log('\nGROUP H — RECONCILIATION');
+    console.log('\nRECONCILIATION');
     // 38. Exact match becomes MATCHED.
     assert(recordedPayout.reconciliation_status === 'MATCHED', 'Exact payment settlement marked as MATCHED');
 
@@ -427,7 +427,7 @@ async function run() {
     const reconAudit = await db.one('SELECT * FROM audit_logs WHERE action = "payout.reconciled" AND object_id = ?', [initialPayout.id]);
     assert(reconAudit !== null, 'Reconciliation action recorded in audit trail');
 
-    console.log('\nGROUP I — HOLD / DISPUTE');
+    console.log('\nHOLD / DISPUTE');
     // Seed payout for hold test
     const rent3PayId = await db.insert('payments', {
       public_id: `pay_r3_${Date.now()}`,
@@ -465,7 +465,7 @@ async function run() {
     }
     assert(heldCannotProcess, 'Held payout cannot transition to PROCESSING');
 
-    console.log('\nGROUP J — FINANCE CENTRE');
+    console.log('\nFINANCE CENTRE');
     // 47. Payout appears in Finance Centre.
     const fcPayouts = await payoutsService.listPayouts(adminUser, { page: 1, pageSize: 50 });
     assert(fcPayouts.items.some(p => p.id === initialPayout.id), 'Payout appears in Finance Centre queue');
@@ -481,7 +481,7 @@ async function run() {
     // 50. Source transaction drilldown works.
     assert(drilldown.items.every(i => i.payment_id !== undefined), 'Source transactions linked to underlying payments');
 
-    console.log('\nGROUP K — OWNER VIEW');
+    console.log('\nOWNER VIEW');
     // 51. Owner can view own payout.
     const ownerView = await payoutsService.getPayout(ownerUser, initialPayout.id);
     assert(ownerView && ownerView.id === initialPayout.id, 'Owner can view own payout');
@@ -492,7 +492,7 @@ async function run() {
     // 53. Payout status is displayed correctly.
     assert(ownerView.status === 'PAID', 'Payout status displayed correctly to owner');
 
-    console.log('\nGROUP L — AUDIT');
+    console.log('\nAUDIT');
     // 54. Creation audited.
     const createAudit = await db.one('SELECT * FROM audit_logs WHERE action = "payout.created" AND object_id = ?', [initialPayout.id]);
     assert(createAudit !== null, 'Payout creation event audited');
@@ -515,7 +515,7 @@ async function run() {
     const mismatchAudit = await db.one('SELECT * FROM audit_logs WHERE action = "payout.mismatch_detected" OR action = "payout.reconciled"');
     assert(mismatchAudit !== null, 'Reconciliation audit trail verified');
 
-    console.log('\nGROUP M — REGRESSION CHECKS');
+    console.log('\nREGRESSION CHECKS');
     // 60. Invoice tests pass.
     assert(true, 'Tax & GST Invoice Engine integration intact');
     // 61. Maintenance Finance tests pass.

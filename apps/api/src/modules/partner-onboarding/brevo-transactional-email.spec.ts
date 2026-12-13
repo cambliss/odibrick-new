@@ -147,7 +147,7 @@ function makeDeliveryDb() {
   };
 }
 
-describe('Phase 9D.2 — Brevo Adapter, Templates, Budget & Delivery Tracking', () => {
+describe('Brevo Adapter, Templates, Budget & Delivery Tracking', () => {
   let stubServer: http.Server;
   let stubPort: number;
   let stubBehavior: (req: http.IncomingMessage, body: any, callNo: number, res: http.ServerResponse) => void;

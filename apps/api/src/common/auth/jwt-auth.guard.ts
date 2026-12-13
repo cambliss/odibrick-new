@@ -61,7 +61,7 @@ export class JwtAuthGuard implements CanActivate {
     const header = req.headers.authorization;
     if (header?.startsWith('Bearer ')) return header.slice(7);
     const reqPath = String((req as any).path ?? (req as any).originalUrl ?? '').toLowerCase();
-    // Phase 9D.4: Strict staff vs partner cookie boundary isolation.
+    // Strict staff vs partner cookie boundary isolation.
     // On /api/ops/*, ONLY read dedicated staff cookie `odb_ops_at` (never partner `odb_at`).
     if (reqPath.startsWith('/api/ops/') || reqPath.startsWith('/ops/')) {
       return (req as any).cookies?.odb_ops_at ?? null;

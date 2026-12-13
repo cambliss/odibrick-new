@@ -1,17 +1,17 @@
 #!/usr/bin/env node
 /**
- * Odibrick — Cloudinary API Access Verification & Isolated Local Test Runner
- *
- * Safety Boundaries:
- * 1. Read-only dry run by default; live cloud calls require explicit `--execute`.
- * 2. Constrained exclusively to dedicated folder: `odibrick-dev-test/`.
- * 3. Uses only 1 designated public sample image (apps/api/storage/demo/properties/.../photo-1.jpg).
- * 4. Never touches or uploads private KYC PDFs or agreements.
- * 5. Overwrite protection: `overwrite: false` to ensure existing assets are never replaced.
- * 6. Zero leakage: API secret is read from local environment, never printed or committed.
- * 7. Scoped cleanup: cleanup requires explicit `--cleanup` and deletes only the test asset.
- * 8. Zero production impact: does not alter Render, Vercel, Aiven, or active storage driver.
- */
+  * Odibrick - Cloudinary API Access Verification & Isolated Local Test Runner
+  *
+  * Safety Boundaries:
+  * 1. Read-only dry run by default; live cloud calls require explicit `--execute`.
+  * 2. Constrained exclusively to dedicated folder: `odibrick-dev-test/`.
+  * 3. Uses only 1 designated public sample image (apps/api/storage/demo/properties/.../photo-1.jpg).
+  * 4. Never touches or uploads private KYC PDFs or agreements.
+  * 5. Overwrite protection: `overwrite: false` to ensure existing assets are never replaced.
+  * 6. Zero leakage: API secret is read from local environment, never printed or committed.
+  * 7. Scoped cleanup: cleanup requires explicit `--cleanup` and deletes only the test asset.
+  * 8. Zero production impact: does not alter Render, Vercel, Aiven, or active storage driver.
+  */
 
 import fs from 'fs';
 import path from 'path';
@@ -84,7 +84,7 @@ function generateCloudinarySignature(params, secret) {
 
 export async function runCloudinaryAccessTest() {
   console.log('===============================================================');
-  console.log('ODIBRICK — CLOUDINARY API ACCESS & ISOLATED LOCAL TEST');
+  console.log('ODIBRICK - CLOUDINARY API ACCESS & ISOLATED LOCAL TEST');
   console.log('===============================================================');
   console.log(`Execution Mode : ${isExecute ? 'LIVE CLOUD TEST (--execute)' : 'DRY RUN (Read Only)'}`);
   console.log(`Cloud Name     : ${cloudName}`);
@@ -109,7 +109,7 @@ export async function runCloudinaryAccessTest() {
     process.exit(1);
   }
 
-  // Safety Gate 2: Validate sample file exists and is strictly a public asset
+  // Safety Gate 2: Validate sample file exists and is a public asset
   if (!fs.existsSync(designatedImagePath)) {
     console.error(`[SAFETY BLOCKER] Designated sample file not found: ${designatedImagePath}`);
     process.exit(1);
@@ -137,11 +137,11 @@ export async function runCloudinaryAccessTest() {
   // Step 1: Dry run verification
   if (isDryRun) {
     console.log('--- PREFLIGHT VALIDATION (DRY RUN) ---');
-    console.log('  ✓ Verified designated public sample image exists on disk.');
-    console.log(`  ✓ Target folder strictly constrained to "${targetFolder}/".`);
-    console.log('  ✓ Overwrite protection set to false (no existing assets will be modified).');
-    console.log('  ✓ Zero private KYC / agreement files included.');
-    console.log('  ✓ No production databases, endpoints, or environment variables modified.');
+    console.log('   Verified designated public sample image exists on disk.');
+    console.log(`   Target folder strictly constrained to "${targetFolder}/".`);
+    console.log('   Overwrite protection set to false (no existing assets will be modified).');
+    console.log('   Zero private KYC / agreement files included.');
+    console.log('   No production databases, endpoints, or environment variables modified.');
     console.log('\nDry run complete. No remote network calls were dispatched.');
     console.log('To execute the live test once approved, run with: --execute\n');
     return { dryRun: true };
@@ -175,7 +175,7 @@ export async function runCloudinaryAccessTest() {
       const data = await res.json();
       console.log('  Response:', data);
       if (data.result === 'ok' || data.result === 'not found') {
-        console.log(`  ✓ Cleanup completed successfully: ${data.result}`);
+        console.log(`   Cleanup completed successfully: ${data.result}`);
       } else {
         console.warn(`  ! Cleanup response: ${JSON.stringify(data)}`);
       }
@@ -270,7 +270,7 @@ export async function runCloudinaryAccessTest() {
     }
 
     console.log('\n===============================================================');
-    console.log('✓ CLOUDINARY UPLOAD API SUCCESS');
+    console.log(' CLOUDINARY UPLOAD API SUCCESS');
     console.log('===============================================================');
     console.log(`Public ID      : ${result.public_id}`);
     console.log(`Format         : ${result.format}`);
@@ -281,8 +281,8 @@ export async function runCloudinaryAccessTest() {
     console.log(`Created At     : ${result.created_at}`);
     console.log('---------------------------------------------------------------');
     console.log('Access Control Verification:');
-    console.log('  ✓ Server-side Upload API access is confirmed active.');
-    console.log('  ✓ Upload to dedicated test folder succeeded without overwriting existing assets.');
+    console.log('   Server-side Upload API access is confirmed active.');
+    console.log('   Upload to dedicated test folder succeeded without overwriting existing assets.');
     console.log('---------------------------------------------------------------');
     console.log('Cleanup Command (to be executed separately after review):');
     console.log(`  node scripts/test-cloudinary-access.mjs --execute --cleanup`);

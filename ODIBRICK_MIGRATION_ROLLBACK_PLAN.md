@@ -1,8 +1,8 @@
-# ODIBRICK — PRODUCTION DATABASE MIGRATION ROLLBACK PLAN & DISASTER RECOVERY SPECIFICATION
+# ODIBRICK - PRODUCTION DATABASE MIGRATION ROLLBACK PLAN & DISASTER RECOVERY SPECIFICATION
 
-**Document Version:** 2.0 (Post-Staging Validation Updated)  
-**Effective Date:** October 9, 2026  
-**Status:** ACTIVE & MANDATORY  
+**Document Version:** 2.0 (Post-Staging Validation Updated)
+**Effective Date:** October 9, 2026
+**Status:** ACTIVE & MANDATORY
 **Target Systems:** Aiven Cloud MySQL, Render Backend (`@odibrick/api`), Vercel Frontend (`@odibrick/web`)
 
 ---
@@ -50,7 +50,7 @@ Immediate rollback to the pre-migration state is **MANDATORY** if any of the fol
 ## 4. Step-by-Step Rollback Procedures
 
 ### Scenario A: Rollback via Pre-Migration Logical Dump
-If the migration fails during Phase 6 import or early smoke tests:
+If the migration fails during import or early smoke tests:
 
 1. **Pause Application Traffic:**
    - Put backend in maintenance mode or set Render concurrency to 0 to prevent incoming writes.

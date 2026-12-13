@@ -24,7 +24,7 @@ export class PaymentsService {
     @Inject(PAYMENT_PROVIDER) private readonly provider: PaymentProvider,
   ) {}
 
-  // ------------------------------------------------------------- creation
+  // creation
   /** Called when an agreement is signed: deposit + first month + Odibrick fee invoice. */
   async raiseMoveInDues(tenancy: any): Promise<void> {
     const existing = await this.db.one<{ c: number }>(
@@ -60,9 +60,9 @@ export class PaymentsService {
   }
 
   /**
-   * Generates a traceable GST invoice and payment obligation for the Odibrick service fee.
-   * Idempotent: Skips if a fee payment or invoice already exists for the tenancy.
-   */
+    * Generates a traceable GST invoice and payment obligation for the Odibrick service fee.
+    * Idempotent: Skips if a fee payment or invoice already exists for the tenancy.
+    */
   async raiseOdibrickFeeInvoice(tenancy: any, dueDate?: string): Promise<number | null> {
     const existingFee = await this.db.one<any>(
       "SELECT id, status, invoice_id FROM payments WHERE tenancy_id = ? AND purpose IN ('SERVICE_FEE','COMMISSION') LIMIT 1",
@@ -203,9 +203,9 @@ export class PaymentsService {
   }
 
   /**
-   * Generates recurring monthly rent for active tenancies for a target period (e.g. year: 2026, month: 10).
-   * Idempotent: Skips if a MONTHLY_RENT payment already exists for that tenancy & period.
-   */
+    * Generates recurring monthly rent for active tenancies for a target period (e.g. year: 2026, month: 10).
+    * Idempotent: Skips if a MONTHLY_RENT payment already exists for that tenancy & period.
+    */
   async generateMonthlyRent(input?: { tenancyId?: number; year?: number; month?: number; req?: Request }) {
     const where: string[] = ["t.stage = 'ACTIVE'"];
     const params: unknown[] = [];
@@ -355,7 +355,7 @@ export class PaymentsService {
     return id;
   }
 
-  // ------------------------------------------------------------- checkout
+  // checkout
   async startCheckout(user: AuthUser, paymentId: number) {
     const payment = await this.assertPayer(user, paymentId);
     if (payment.status === 'PAID') throw new BadRequestException('This payment is already settled.');
@@ -700,9 +700,9 @@ export class PaymentsService {
   }
 
   /**
-   * Operator confirmation for off-platform transfers. Requires payment.manage
-   * and a bank reference, and is written to the audit log with the actor.
-   */
+    * Operator confirmation for off-platform transfers. Requires payment.manage
+    * and a bank reference, and is written to the audit log with the actor.
+    */
   async recordOfflinePayment(user: AuthUser, paymentId: number, dto: RecordPaymentDto, req?: Request) {
     const payment = await this.db.one<any>('SELECT * FROM payments WHERE id = ?', [paymentId]);
     if (!payment) throw new NotFoundException('Payment not found.');
@@ -1110,7 +1110,7 @@ export class PaymentsService {
     }
   }
 
-  // ------------------------------------------------------------- listings
+  // listings
   async myPayments(user: AuthUser, role: 'PAYER' | 'PAYEE' | 'ALL' = 'ALL', status?: string, page?: number) {
     const { page: p, perPage: pp, offset } = pageParams(page, 25);
     const where: string[] = [];
@@ -1212,7 +1212,7 @@ export class PaymentsService {
     return { id: paymentId, refunded: amount, status };
   }
 
-  // ---------------------------------------------------------- commissions
+  // commissions
   /** Annual model: one commission row per tenancy year, generated on execution. */
   async scheduleAnnualCommission(tenancy: any) {
     const rule = await this.db.one<any>(
@@ -1313,7 +1313,7 @@ export class PaymentsService {
     return paginate(rows, total?.total ?? 0, p, pp);
   }
 
-  // ------------------------------------------------------------ internals
+  // internals
   private async assertPayer(user: AuthUser, paymentId: number) {
     const payment = await this.db.one<any>('SELECT * FROM payments WHERE id = ?', [paymentId]);
     if (!payment) throw new NotFoundException('Payment not found.');

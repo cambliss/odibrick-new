@@ -1,4 +1,4 @@
-# Odibrick Coordinated Encrypted Backup — Windows Task Scheduler Registration (Phase 9D.5)
+# Odibrick Coordinated Encrypted Backup - Windows Task Scheduler Registration
 # DO NOT RUN until production backup keys, credentials, and retention policy are approved.
 # Schedules a SINGLE coordinated DB + R2 backup job daily at 02:00 AM Asia/Kolkata.
 

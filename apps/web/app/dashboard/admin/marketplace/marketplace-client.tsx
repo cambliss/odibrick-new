@@ -238,7 +238,7 @@ export function MarketplaceClient() {
         <div>
           <div className="flex items-center gap-2">
             <span className="font-mono text-xs font-semibold uppercase tracking-wider text-seal bg-seal-soft/50 px-2 py-0.5 rounded border border-seal-soft">
-              Phase 9 Operations
+              Marketplace Operations
             </span>
             <h1 className="font-display text-2xl font-bold text-ink sm:text-3xl">
               Marketplace Operations & Monetization
@@ -996,7 +996,7 @@ export function MarketplaceClient() {
             {/* Duplicate Check Alert */}
             {detailModal.propertyDetail.duplicateCheck?.isDuplicateSuspected && (
               <div className="rounded-card bg-rose-50 border border-rose-200 p-3 text-xs text-rose-800 space-y-1">
-                <p className="font-bold">⚠️ Duplicate Listing Suspected</p>
+                <p className="font-bold">Duplicate Listing Suspected</p>
                 <p>Matches Property #{detailModal.propertyDetail.duplicateCheck.matchedPropertyId}: {detailModal.propertyDetail.duplicateCheck.matchedTitle}</p>
               </div>
             )}

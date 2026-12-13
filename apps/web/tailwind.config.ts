@@ -1,13 +1,13 @@
 import type { Config } from 'tailwindcss';
 
 /**
- * Odibrick design tokens.
- *
- * The palette comes from the subject: Indian stamp paper and the registrar's
- * office — deep ledger green, a single ochre used only for verification seals,
- * and a cool paper white. Ochre is never decorative; if it appears, something
- * has actually been verified.
- */
+  * Odibrick design tokens.
+  *
+  * The palette comes from the subject: Indian stamp paper and the registrar's
+  * office - deep ledger green, a single ochre used only for verification seals,
+  * and a cool paper white. Ochre is never decorative; if it appears, something
+  * has actually been verified.
+  */
 const config: Config = {
   content: ['./app/**/*.{ts,tsx}', './components/**/*.{ts,tsx}'],
   theme: {

@@ -5,10 +5,10 @@ import { ConfigService } from '@nestjs/config';
 const KEY_VERSION = 1;
 
 /**
- * Dedicated encryption & keyed-hashing helper for Staff TOTP secrets and recovery codes.
- * Enforces key separation from JWT secrets, PASSWORD_PEPPER, FIELD_ENCRYPTION_KEY,
- * KYC_ENCRYPTION_KEY, and OTP_HMAC_KEY.
- */
+  * Dedicated encryption & keyed-hashing helper for Staff TOTP secrets and recovery codes.
+  * Enforces key separation from JWT secrets, PASSWORD_PEPPER, FIELD_ENCRYPTION_KEY,
+  * KYC_ENCRYPTION_KEY, and OTP_HMAC_KEY.
+  */
 @Injectable()
 export class StaffMfaCryptoService {
   constructor(private readonly config: ConfigService) {}

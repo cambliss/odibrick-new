@@ -197,7 +197,7 @@ export class AdminService {
     return paginate(rows, total?.total ?? 0, p, pp);
   }
 
-  /** Simple, explainable heuristics — flagged for a human, never auto-enforced. */
+  /** Simple, explainable heuristics - flagged for a human, never auto-enforced. */
   async fraudSignals() {
     const [duplicates, rapidListings, mismatchedPricing] = await Promise.all([
       this.db.query(
@@ -360,7 +360,7 @@ export class AdminService {
         marketingRevenue: number;
         serviceRevenue: number;
       }>(
-        `SELECT 
+        `SELECT
            COALESCE(SUM(CASE WHEN created_at BETWEEN ? AND ? THEN total_amount ELSE 0 END), 0) AS grossPaymentVolume,
            COALESCE(SUM(CASE WHEN status = 'PAID' AND paid_at BETWEEN ? AND ? THEN total_amount ELSE 0 END), 0) AS totalCollected,
            COALESCE(SUM(CASE WHEN status IN ('DUE', 'INITIATED', 'PROCESSING') THEN total_amount ELSE 0 END), 0) AS totalOutstanding,
@@ -372,9 +372,9 @@ export class AdminService {
         [from, to, from, to, from, to, from, to, from, to],
       ),
       this.db.one<{ totalRefunded: number }>(
-        `SELECT COALESCE(SUM(total_amount), 0) AS totalRefunded 
-           FROM payments 
-          WHERE (purpose = 'REFUND' OR status IN ('REFUNDED', 'PARTIALLY_REFUNDED')) 
+        `SELECT COALESCE(SUM(total_amount), 0) AS totalRefunded
+           FROM payments
+          WHERE (purpose = 'REFUND' OR status IN ('REFUNDED', 'PARTIALLY_REFUNDED'))
             AND status = 'PAID' AND paid_at BETWEEN ? AND ?`,
         [from, to],
       ),
@@ -646,8 +646,8 @@ export class AdminService {
     );
 
     const total = await this.db.one<{ total: number }>(
-      `SELECT COUNT(*) AS total 
-         FROM payments p 
+      `SELECT COUNT(*) AS total
+         FROM payments p
          JOIN users payer ON payer.id = p.payer_user_id
          LEFT JOIN users payee ON payee.id = p.payee_user_id
         WHERE ${clause}`,

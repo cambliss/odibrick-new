@@ -1211,7 +1211,7 @@ export function FinanceControlCentreClient({ initialOverview }: { initialOvervie
                           )}
                           {p.reconciliation_status === 'MISMATCHED' && (
                             <span className="rounded bg-rose-100 text-rose-800 font-mono text-[10px] px-1.5 py-0.5 font-bold">
-                              ⚠ MISMATCH
+                              MISMATCH
                             </span>
                           )}
                           {p.reconciliation_status === 'PARTIALLY_MATCHED' && (

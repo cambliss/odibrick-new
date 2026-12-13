@@ -1,7 +1,7 @@
-# ODIBRICK — CLOUDFLARE R2 MIGRATION PRE-FLIGHT REVIEW
+# ODIBRICK - CLOUDFLARE R2 MIGRATION PRE-FLIGHT REVIEW
 
-**Date:** 2026-10-15  
-**Scope:** Pre-flight review of migration utility (`scripts/migrate-local-media-to-r2.mjs`), inventory audit (`scripts/audit-media-inventory.js`), runbook (`ODIBRICK_R2_MEDIA_MIGRATION_RUNBOOK.md`), storage drivers (`apps/api/src/modules/storage/storage.service.ts`), and security boundaries.  
+**Date:** 2026-10-15
+**Scope:** Pre-flight review of migration utility (`scripts/migrate-local-media-to-r2.mjs`), inventory audit (`scripts/audit-media-inventory.js`), runbook (`ODIBRICK_R2_MEDIA_MIGRATION_RUNBOOK.md`), storage drivers (`apps/api/src/modules/storage/storage.service.ts`), and security boundaries.
 **Mode:** Strict Read-Only Review & Post-Fix Validation.
 
 ---

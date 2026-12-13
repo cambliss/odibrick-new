@@ -30,32 +30,18 @@ interface AuthoritativePartnerRow {
 }
 
 export interface PartnerSessionCheckOptions {
-  /** Monotonic session version extracted from the verified access token (`sv`). */
+  /** session version extracted from the verified access token (`sv`). */
   sessionVersion?: number;
   /**
-   * When true (every authenticated partner HTTP request), a missing, non-integer,
-   * or mismatched `sessionVersion` fails closed immediately.
-   */
+    * When true (every authenticated partner HTTP request), a missing, non-integer,
+    * or mismatched `sessionVersion` fails closed immediately.
+    */
   requireSessionVersion?: boolean;
-  /** Legacy JWT `iat` (epoch seconds) kept as defense-in-depth alongside sessionVersion. */
+  /** Legacy JWT `iat` (epoch seconds) kept as extra check alongside sessionVersion. */
   tokenIssuedAtSec?: number;
 }
 
-/**
- * Authoritative server-side evaluator for private partner onboarding access.
- *
- * Security invariants:
- * - Always queries live database state (`users`, `user_roles`, `roles`,
- *   `partner_onboarding_grants`) so account suspension, disablement, role
- *   removal, or grant revocation takes effect immediately without waiting for
- *   JWT expiration.
- * - Never trusts client-supplied or JWT-cached partner flags.
- * - Only AGENT and BUILDER accounts with status = 'ACTIVE', a current matching
- *   role in `user_roles`, and an ACTIVE row in `partner_onboarding_grants`
- *   qualify.
- * - Verification exceptions (KYC & contact OTP) and direct private listing
- *   ONLY activate when APP_ACCESS_MODE === 'PARTNER_ONBOARDING'.
- */
+/* Evaluates partner portal access from live DB grants and session_version. */
 @Injectable()
 export class PartnerOnboardingAuthService {
   constructor(
@@ -95,12 +81,12 @@ export class PartnerOnboardingAuthService {
   }
 
   /**
-   * Authoritative eligibility for the restricted partner portal (Phase 8C).
-   * Requires: PARTNER_ONBOARDING mode, active account, active matching grant, AND every role
-   * currently held by the account to be AGENT or BUILDER. An account that also holds any other
-   * role (OWNER, TENANT or any staff/admin role) is rejected outright, so elevated privileges
-   * can never be exercised through the restricted portal.
-   */
+    * eligibility for the restricted partner portal .
+    * Requires: PARTNER_ONBOARDING mode, active account, active matching grant, AND every role
+    * currently held by the account to be AGENT or BUILDER. An account that also holds any other
+    * role (OWNER, TENANT or any staff/admin role) is rejected outright, so elevated privileges
+    * can never be exercised through the restricted portal.
+    */
   async evaluatePortalEligibility(
     userId: number,
     sessionCheck?: PartnerSessionCheckOptions | number,
@@ -156,7 +142,7 @@ export class PartnerOnboardingAuthService {
       return this.deniedCapability(accessMode);
     }
 
-    // Authoritative monotonic session_version check (Phase 8F.1B):
+    // session_version check :
     // Eliminates JWT `iat` 1-second precision races, same-second password resets,
     // and pre-suspension tokens becoming valid again after reactivation.
     const dbSessionVersion =
@@ -177,7 +163,7 @@ export class PartnerOnboardingAuthService {
       }
     }
 
-    // Defense-in-depth timestamp check alongside monotonic session_version.
+    // Defense-in-depth timestamp check alongside session_version.
     if (opts.tokenIssuedAtSec !== undefined && row.password_changed_at) {
       const changedMs = new Date(row.password_changed_at).getTime();
       if (Number.isFinite(changedMs) && opts.tokenIssuedAtSec * 1000 < changedMs) {

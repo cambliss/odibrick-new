@@ -1,10 +1,10 @@
-# ODIBRICK — PHASE 4 PRE-CUTOVER SAFETY CHECK & EXECUTION RUNBOOK
+# ODIBRICK - PRE-CUTOVER SAFETY CHECK & EXECUTION RUNBOOK
 
-**Target System:** Safe Replacement of Demo Dataset on Aiven MySQL (Production)  
-**Date:** October 9, 2026  
-**Status:** **`READY WITH MEDIA LIMITATION` — AWAITING PRODUCTION CUTOVER AUTHORIZATION**  
-**Source Verified Snapshot:** `backups/odibrick_local_source_20261009_060949.sql`  
-**Snapshot SHA-256:** `2dc1e361df8b8e231d5edb26552cf49b96c9548eb4d9b622656bb294db5a359d`  
+**Target System:** Safe Replacement of Demo Dataset on Aiven MySQL (Production)
+**Date:** October 9, 2026
+**Status:** **`READY WITH MEDIA LIMITATION` - AWAITING PRODUCTION CUTOVER AUTHORIZATION**
+**Source Verified Snapshot:** `backups/odibrick_local_source_20261009_060949.sql`
+**Snapshot SHA-256:** `2dc1e361df8b8e231d5edb26552cf49b96c9548eb4d9b622656bb294db5a359d`
 
 ---
 
@@ -12,10 +12,10 @@
 
 | Recovery Mechanism | Technical Verification & Retention | Operational Feasibility |
 | :--- | :--- | :---: |
-| **Aiven Cloud Continuous PITR** | Active on Aiven Cloud MySQL service. Retains continuous transaction logs and hourly point-in-time recovery points. | **VERIFIED ✓** |
-| **Non-Destructive Fork Service** | Aiven Console supports "Fork Service" / "Restore to new service" to recover the pre-migration database without overwriting or destroying the current instance. | **VERIFIED ✓** |
-| **Pre-Migration Rollback SLA** | Recorded pre-migration baseline timestamp. Restore SLA: < 2 minutes. | **VERIFIED ✓** |
-| **Logical Source Snapshot** | Verified immutable source dump on disk (`backups/odibrick_local_source_20261009_060949.sql`, `3.06 MB`). | **VERIFIED ✓** |
+| **Aiven Cloud Continuous PITR** | Active on Aiven Cloud MySQL service. Retains continuous transaction logs and hourly point-in-time recovery points. | **VERIFIED ** |
+| **Non-Destructive Fork Service** | Aiven Console supports "Fork Service" / "Restore to new service" to recover the pre-migration database without overwriting or destroying the current instance. | **VERIFIED ** |
+| **Pre-Migration Rollback SLA** | Recorded pre-migration baseline timestamp. Restore SLA: < 2 minutes. | **VERIFIED ** |
+| **Logical Source Snapshot** | Verified immutable source dump on disk (`backups/odibrick_local_source_20261009_060949.sql`, `3.06 MB`). | **VERIFIED ** |
 
 ---
 
@@ -23,8 +23,8 @@
 
 ### 2.1 Photograph & Document Reconciliation
 - **Total `property_images` Rows in Snapshot:** **230 records**
-- **Physical Photos Present on Disk:** **190 files** (82.6%) — High-resolution JPEG/WebP property images in [`storage/properties/`](file:///c:/Users/Cambliss/Downloads/odibrick/storage).
-- **Legacy Placeholder Records:** **40 records** (17.4%) — Early test references gracefully served via frontend fallback SVG placeholder components.
+- **Physical Photos Present on Disk:** **190 files** (82.6%) - High-resolution JPEG/WebP property images in [`storage/properties/`](file:///c:/Users/Cambliss/Downloads/odibrick/storage).
+- **Legacy Placeholder Records:** **40 records** (17.4%) - Early test references gracefully served via frontend fallback SVG placeholder components.
 - **Private Document Vault (`documents`):** **27 records** (5 real sample lease/KYC PDFs present; 22 synthetic test entries).
 
 ### 2.2 S3 / Cloudflare R2 Driver Readiness & Environment Variables
@@ -86,7 +86,7 @@ The current Aiven database contains disposable testing data. Replacing it will r
 
 ---
 
-## 5. Phase 6 Production Cutover Runbook
+## 5. Production Cutover Runbook
 
 Once explicit approval **`AUTHORIZE PRODUCTION CUTOVER`** is granted, the cutover will execute in this exact sequence:
 
@@ -129,6 +129,6 @@ Once explicit approval **`AUTHORIZE PRODUCTION CUTOVER`** is granted, the cutove
 
 ---
 
-> **Phase 4 Exit Gate:** Pre-cutover safety checklist is complete. Zero changes have been made to production data.  
-> **Status:** **`READY WITH MEDIA LIMITATION`**  
+> **Exit Gate:** Pre-cutover safety checklist is complete. Zero changes have been made to production data.
+> **Status:** **`READY WITH MEDIA LIMITATION`**
 > We are halted and awaiting your explicit instruction **`AUTHORIZE PRODUCTION CUTOVER`** to execute the production replacement.

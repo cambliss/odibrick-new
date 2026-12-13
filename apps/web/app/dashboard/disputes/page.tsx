@@ -119,7 +119,7 @@ export default async function DisputesPage({
         {/* Filters */}
         <div className="flex flex-wrap items-center gap-2 border-b border-line bg-paper/50 px-5 py-3 text-sm">
           <span className="font-mono text-xs uppercase tracking-wider text-muted mr-1">Filter:</span>
-          
+
           {/* Status Tabs */}
           {[
             { label: 'All Cases', value: 'ALL' },

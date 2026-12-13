@@ -6,7 +6,7 @@ const { DatabaseService } = require('../apps/api/dist/common/database/database.s
 
 async function run() {
   console.log('======================================================================');
-  console.log('ODIBRICK FINANCE CONTROL CENTRE — AUTOMATED VERIFICATION SUITE');
+  console.log('ODIBRICK FINANCE CONTROL CENTRE - AUTOMATED VERIFICATION SUITE');
   console.log('======================================================================\n');
 
   const app = await NestFactory.createApplicationContext(AppModule, { logger: false });
@@ -19,19 +19,19 @@ async function run() {
   function assert(condition, message) {
     totalTests++;
     if (!condition) {
-      console.error(`❌ FAILED: ${message}`);
+      console.error(` FAILED: ${message}`);
       throw new Error(message);
     }
     passedTests++;
-    console.log(`  ✓ ${message}`);
+    console.log(`   ${message}`);
   }
 
   try {
-    // -------------------------------------------------------------------------
+
     // TEST 1: Role Permissions & Access Control Verification
-    // -------------------------------------------------------------------------
+
     console.log('1. RBAC & PERMISSIONS VERIFICATION');
-    
+
     // Check permission mapping in DB for roles
     const adminPerms = await db.query(
       `SELECT p.code FROM role_permissions rp
@@ -57,9 +57,8 @@ async function run() {
     );
     assert(ownerPerms.length === 0, 'OWNER does NOT have payment.manage permission');
 
-    // -------------------------------------------------------------------------
     // TEST 2: Financial Overview Endpoint Structure & Dynamic Periods
-    // -------------------------------------------------------------------------
+
     console.log('\n2. FINANCIAL OVERVIEW STRUCTURE & PERIOD FILTERING');
 
     const overviewThisMonth = await adminService.financeOverview({ period: 'this_month' });
@@ -86,9 +85,8 @@ async function run() {
     assert(overviewCustom.period.from.startsWith('2026-01-01'), 'Custom period from date properly parsed');
     assert(overviewCustom.period.to.startsWith('2026-12-31'), 'Custom period to date properly parsed');
 
-    // -------------------------------------------------------------------------
     // TEST 3: Strict Revenue Classification Rules
-    // -------------------------------------------------------------------------
+
     console.log('\n3. REVENUE CLASSIFICATION VERIFICATION');
 
     const commRev = overviewCustom.summary.commissionRevenue;
@@ -116,9 +114,8 @@ async function run() {
       );
     }
 
-    // -------------------------------------------------------------------------
     // TEST 4: Master Financial Ledger & Pagination
-    // -------------------------------------------------------------------------
+
     console.log('\n4. MASTER FINANCIAL LEDGER & PAGINATION');
 
     const ledgerPage1 = await adminService.financeLedger({}, 1, 10);
@@ -162,9 +159,8 @@ async function run() {
       );
     }
 
-    // -------------------------------------------------------------------------
     // TEST 5: Overdue Payments Detection
-    // -------------------------------------------------------------------------
+
     console.log('\n5. OVERDUE PAYMENTS QUEUE');
 
     const overdueList = overviewThisMonth.overduePayments;
@@ -182,9 +178,8 @@ async function run() {
       assert(true, 'Overdue queue safely returns empty array when all payments are current');
     }
 
-    // -------------------------------------------------------------------------
     // TEST 6: Commission Queue Verification
-    // -------------------------------------------------------------------------
+
     console.log('\n6. COMMISSION QUEUE');
 
     const commList = overviewThisMonth.commissionQueue;
@@ -196,9 +191,8 @@ async function run() {
     }
     assert(Array.isArray(commList), 'Commission queue properly loaded');
 
-    // -------------------------------------------------------------------------
     // TEST 7: Move-Out Financial Settlements
-    // -------------------------------------------------------------------------
+
     console.log('\n7. MOVE-OUT SETTLEMENTS QUEUE');
 
     const moveOutList = overviewThisMonth.activeMoveOutSettlements;
@@ -208,9 +202,8 @@ async function run() {
       assert(moveOutList[0].stage !== undefined, 'Move-out settlement item contains stage');
     }
 
-    // -------------------------------------------------------------------------
     // TEST 8: Financial Disputes Queue
-    // -------------------------------------------------------------------------
+
     console.log('\n8. FINANCIAL DISPUTES QUEUE');
 
     const disputeList = overviewThisMonth.openFinancialDisputes;
@@ -220,9 +213,8 @@ async function run() {
       assert(disputeList[0].category !== undefined, 'Dispute contains category');
     }
 
-    // -------------------------------------------------------------------------
     // TEST 9: Manual Reconciliation View
-    // -------------------------------------------------------------------------
+
     console.log('\n9. MANUAL RECONCILIATION & OFFLINE PAYMENTS');
 
     const reconList = overviewThisMonth.manualReconciliation;
@@ -232,9 +224,8 @@ async function run() {
       assert(reconList[0].settlement_mode !== undefined, 'Reconciliation item contains settlement_mode');
     }
 
-    // -------------------------------------------------------------------------
     // TEST 10: Zero Data Mutation & DB Integrity
-    // -------------------------------------------------------------------------
+
     console.log('\n10. DATA INTEGRITY & AUDIT SAFETY');
 
     // Ensure no demo records were corrupted or altered
@@ -253,6 +244,6 @@ async function run() {
 }
 
 run().catch((err) => {
-  console.error('\n❌ Verification Failed:', err);
+  console.error('\n Verification Failed:', err);
   process.exit(1);
 });

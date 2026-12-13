@@ -30,6 +30,7 @@ export function isFirebaseWebConfigured(): boolean {
 }
 
 let emulatorConnected = false;
+let activeRecaptchaVerifier: RecaptchaVerifier | null = null;
 
 function getFirebaseClientAuth(): Auth {
   if (!isFirebaseWebConfigured()) {
@@ -80,11 +81,29 @@ export async function requestFirebasePhoneOtp(
     throw new Error('Enter a valid Indian (+91) 10-digit mobile number.');
   }
   const auth = getFirebaseClientAuth();
+  if (activeRecaptchaVerifier) {
+    try {
+      activeRecaptchaVerifier.clear();
+    } catch {
+      // ignore cleanup error
+    }
+    activeRecaptchaVerifier = null;
+  }
+  if (typeof document !== 'undefined') {
+    const host = document.getElementById(recaptchaContainerId);
+    if (host) host.innerHTML = '';
+  }
   const verifier = new RecaptchaVerifier(auth, recaptchaContainerId, { size: 'invisible' });
+  activeRecaptchaVerifier = verifier;
   try {
     return await signInWithPhoneNumber(auth, e164, verifier);
   } catch (err) {
-    verifier.clear();
+    try {
+      verifier.clear();
+    } catch {
+      // ignore cleanup error
+    }
+    if (activeRecaptchaVerifier === verifier) activeRecaptchaVerifier = null;
     throw new Error(mapFirebasePhoneError(err));
   }
 }

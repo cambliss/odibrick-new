@@ -103,7 +103,7 @@ export function AdminRiskClient({
         <div>
           <div className="flex items-center gap-2">
             <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-red-500/10 text-red-400 border border-red-500/20">
-              PHASE 17 GOVERNANCE
+              Risk &amp; Governance
             </span>
             <span className="text-xs text-slate-500">Security & Trust Engine</span>
           </div>

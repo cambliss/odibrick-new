@@ -9,10 +9,10 @@ mkdir -p out
 for f in guide_*.py; do python3 "$f"; done
 ```
 
-- `mockup.py` — the SVG mockup engine. Design tokens are copied from
+- `mockup.py` - the SVG mockup engine. Design tokens are copied from
   `apps/web/tailwind.config.ts`; keep them in sync if the palette changes.
-- `builder.py` — page CSS and the HTML→PDF step.
-- `guide_*.py` — one file per role guide.
+- `builder.py` - page CSS and the HTML->PDF step.
+- `guide_*.py` - one file per role guide.
 
 ## Replacing mockups with screenshots
 

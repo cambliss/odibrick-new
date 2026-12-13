@@ -16,7 +16,7 @@ import { DatabaseService } from '../../common/database/database.service';
 import { AuditService } from '../../common/audit/audit.service';
 import { AuthUser } from '../../common/auth/auth.types';
 
-describe('AuthService & Phase 1 Contact OTP Verification', () => {
+describe('AuthService & Contact OTP Verification', () => {
   let service: AuthService;
   let db: jest.Mocked<Partial<DatabaseService>>;
   let audit: jest.Mocked<Partial<AuditService>>;
@@ -77,7 +77,7 @@ describe('AuthService & Phase 1 Contact OTP Verification', () => {
     service = moduleRef.get(AuthService);
   });
 
-  // ------------------------------------------------------------------ DTO & Registration Validation
+  // DTO & Registration Validation
   describe('Registration validation & terms consent', () => {
     it('validates RegisterDto: requires phone and termsAccepted === true', async () => {
       const missingPhoneAndTerms = plainToInstance(RegisterDto, {
@@ -239,7 +239,7 @@ describe('AuthService & Phase 1 Contact OTP Verification', () => {
     });
   });
 
-  // ------------------------------------------------------------------ OTP Verification, Separation & Lifecycle
+  // OTP Verification, Separation & Lifecycle
   describe('OTP verification: separation of EMAIL and SMS, expiry, retry limits, and replay prevention', () => {
     it('verifies EMAIL OTP without marking phone_verified_at or activating account prematurely', async () => {
       const validCode = '482910';
@@ -455,7 +455,7 @@ describe('AuthService & Phase 1 Contact OTP Verification', () => {
     });
   });
 
-  // ------------------------------------------------------------------ Resend Cooldown & Rate Limiting
+  // Resend Cooldown & Rate Limiting
   describe('OTP resend cooldown and rate limiting', () => {
     it('enforces a 60-second cooldown between OTP resends for the same channel', async () => {
       (db.one as jest.Mock)
@@ -533,7 +533,7 @@ describe('AuthService & Phase 1 Contact OTP Verification', () => {
     });
   });
 
-  // ------------------------------------------------------------------ Staging Sandbox Isolation
+  // Staging Sandbox Isolation
   describe('Controlled staging-only OTP sandbox (fail-closed)', () => {
     it('blocks sandbox OTP retrieval when database is production (odibrick_v2), even if OTP_SANDBOX_ENABLED=true', async () => {
       process.env.OTP_SANDBOX_ENABLED = 'true';
@@ -637,7 +637,7 @@ describe('AuthService & Phase 1 Contact OTP Verification', () => {
     });
   });
 
-  // ------------------------------------------------------------------ Login & Refresh Security
+  // Login & Refresh Security
   describe('Login and token refresh security', () => {
     it('gives the same error for an unknown email as for a wrong password', async () => {
       (db.one as jest.Mock).mockResolvedValue(null);
@@ -659,7 +659,7 @@ describe('AuthService & Phase 1 Contact OTP Verification', () => {
     });
   });
 
-  // ------------------------------------------------------------------ Google OAuth
+  // Google OAuth
   describe('Google OAuth Security Integration', () => {
     const originalFetch = global.fetch;
 

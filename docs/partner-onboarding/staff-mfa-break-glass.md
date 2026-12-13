@@ -1,4 +1,4 @@
-# Odibrick Partner Operations — Staff MFA Break-Glass & Deployment Architecture Notes
+# Odibrick Partner Operations - Staff MFA Break-Glass & Deployment Architecture Notes
 
 ## 1. Controlled Initial MFA Enrollment Authorization
 
@@ -28,7 +28,7 @@ A compromised staff password alone **cannot** enroll an unauthorized authenticat
 4. Deliver the one-time Enrollment Authorization Code out-of-band to the `SUPER_ADMIN`.
 5. The `SUPER_ADMIN` signs in at `/ops/login`, supplies the authorization code, scans the locally generated QR code, confirms the 6-digit TOTP code, and stores the 10 fresh recovery codes offline.
 
-## 3. Unresolved Deployment Architecture Concern — Dedicated Ops Frontend Host (`ops.odibrick.com`)
+## 3. Unresolved Deployment Architecture Concern - Dedicated Ops Frontend Host (`ops.odibrick.com`)
 
 > [!WARNING]
 > **Unresolved Deployment Architecture Concern:** Running a separate Netlify site for `ops.odibrick.com` with `APP_ACCESS_MODE=FULL` + `PARTNER_OPS_STAFF_SURFACE_ENABLED=true` is **NOT** sufficient on its own for strict production isolation, because `APP_ACCESS_MODE=FULL` allows public marketplace routes (`/`, `/properties`, `/register`, `/api/*`) on that hostname unless strict route and API allowlisting is enforced.

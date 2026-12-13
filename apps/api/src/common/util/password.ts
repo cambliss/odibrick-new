@@ -2,10 +2,10 @@ import * as argon2 from 'argon2';
 import { randomInt } from 'crypto';
 
 /**
- * Canonical Odibrick Argon2id password hashing parameters.
- * Shared between AuthService and administrative partner provisioning/reset CLI
- * so hashes are 100% compatible with zero algorithm duplication.
- */
+  * Canonical Odibrick Argon2id password hashing parameters.
+  * Shared between AuthService and administrative partner provisioning/reset CLI
+  * so hashes are 100% compatible with zero algorithm duplication.
+  */
 export const ODIBRICK_ARGON2_OPTIONS = {
   type: argon2.argon2id,
   memoryCost: 19456,
@@ -36,10 +36,10 @@ const SYMBOLS = '!@#$%^&*-_=+';
 const ALL_CHARS = UPPER + LOWER + DIGITS + SYMBOLS;
 
 /**
- * Generates a cryptographically secure partner password (default 18 chars)
- * guaranteed to include uppercase, lowercase, digits and symbols, with no
- * ambiguous lookalike characters (0/O, 1/l/I).
- */
+  * Generates a cryptographically secure partner password (default 18 chars)
+  * guaranteed to include uppercase, lowercase, digits and symbols, with no
+  * ambiguous lookalike characters (0/O, 1/l/I).
+  */
 export function generateSecurePartnerPassword(length = 18): string {
   if (length < 14) {
     throw new Error('Generated partner password length must be at least 14 characters.');

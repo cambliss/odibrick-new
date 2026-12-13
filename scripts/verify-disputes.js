@@ -27,7 +27,7 @@ async function cleanupTestFixtures(db) {
 
 async function run() {
   console.log('============================================================');
-  console.log('ODIBRICK — DISPUTE & RESOLUTION MANAGEMENT LIFECYCLE E2E TEST');
+  console.log('ODIBRICK - DISPUTE & RESOLUTION MANAGEMENT LIFECYCLE E2E TEST');
   console.log('============================================================');
 
   const app = await NestFactory.createApplicationContext(AppModule, { logger: false });
@@ -90,7 +90,7 @@ async function run() {
     if (c1.status !== 'EXECUTED' || c2.status !== 'QUEUED' || c3.status !== 'EXECUTED') {
       throw new Error(`Baseline legal cases corrupted: C1=${c1.status}, C2=${c2.status}, C3=${c3.status}`);
     }
-    console.log('✓ Baseline canonical cases verified: Case 1 EXECUTED, Case 2 QUEUED, Case 3 EXECUTED');
+    console.log(' Baseline canonical cases verified: Case 1 EXECUTED, Case 2 QUEUED, Case 3 EXECUTED');
 
     // Setting up isolated test property & tenancy for dispute testing
     console.log(`\n--- Setting up isolated Test Property #${TEST_PROPERTY_ID} & Tenancy #${TEST_TENANCY_ID} ---`);
@@ -120,7 +120,7 @@ async function run() {
       )`,
       [TEST_TENANCY_ID, TEST_TENANCY_PUBLIC_ID, TEST_PROPERTY_ID, ownerUser.id, tenantUser.id]
     );
-    console.log(`✓ Tenancy #${TEST_TENANCY_ID} created on dedicated Property #${TEST_PROPERTY_ID} (ACTIVE, Rent: 60,000, Deposit: 120,000)`);
+    console.log(` Tenancy #${TEST_TENANCY_ID} created on dedicated Property #${TEST_PROPERTY_ID} (ACTIVE, Rent: 60,000, Deposit: 120,000)`);
 
     // 1. Tenant creates dispute
     console.log(`\n1. Test: Tenant creates dispute on Tenancy #${TEST_TENANCY_ID}`);
@@ -134,7 +134,7 @@ async function run() {
     if (!tenantDispute.id || tenantDispute.status !== 'OPEN') {
       throw new Error(`Failed to create tenant dispute: ${JSON.stringify(tenantDispute)}`);
     }
-    console.log(`✓ Tenant dispute created successfully: Case ID=${tenantDispute.id}, CaseNumber=${tenantDispute.caseNumber}, Status=${tenantDispute.status}`);
+    console.log(` Tenant dispute created successfully: Case ID=${tenantDispute.id}, CaseNumber=${tenantDispute.caseNumber}, Status=${tenantDispute.status}`);
 
     // 2. Owner creates dispute
     console.log(`\n2. Test: Owner creates dispute on Tenancy #${TEST_TENANCY_ID}`);
@@ -148,7 +148,7 @@ async function run() {
     if (!ownerDispute.id || ownerDispute.status !== 'OPEN') {
       throw new Error(`Failed to create owner dispute: ${JSON.stringify(ownerDispute)}`);
     }
-    console.log(`✓ Owner dispute created successfully: Case ID=${ownerDispute.id}, CaseNumber=${ownerDispute.caseNumber}, Status=${ownerDispute.status}`);
+    console.log(` Owner dispute created successfully: Case ID=${ownerDispute.id}, CaseNumber=${ownerDispute.caseNumber}, Status=${ownerDispute.status}`);
 
     // 3. Unauthorized user cannot create dispute for unrelated tenancy
     console.log('\n3. Test: Unauthorized user cannot create dispute for unrelated tenancy');
@@ -161,7 +161,7 @@ async function run() {
       });
     } catch (err) {
       unauthCreatePassed = true;
-      console.log(`✓ Unauthorized dispute creation rejected as expected: ${err.message}`);
+      console.log(` Unauthorized dispute creation rejected as expected: ${err.message}`);
     }
     if (!unauthCreatePassed) throw new Error('Security violation: Unrelated user was able to create dispute for another tenancy!');
 
@@ -171,7 +171,7 @@ async function run() {
     if (!Array.isArray(mgmtList) || mgmtList.length < 2) {
       throw new Error('Management dispute list should contain at least the 2 test disputes');
     }
-    console.log(`✓ Management listed ${mgmtList.length} total disputes.`);
+    console.log(` Management listed ${mgmtList.length} total disputes.`);
 
     // 5. Party sees only authorized disputes
     console.log('\n5. Test: Party sees only their authorized disputes');
@@ -180,7 +180,7 @@ async function run() {
     if (unrelatedList.some((d) => d.tenancy_id === TEST_TENANCY_ID)) {
       throw new Error(`Party isolation failed: unrelated user can see Tenancy #${TEST_TENANCY_ID} disputes!`);
     }
-    console.log(`✓ Party isolation verified: Tenant sees ${tenantList.length} disputes, unrelated user sees ${unrelatedList.length} disputes.`);
+    console.log(` Party isolation verified: Tenant sees ${tenantList.length} disputes, unrelated user sees ${unrelatedList.length} disputes.`);
 
     // 6. Evidence submission works
     console.log('\n6. Test: Evidence submission by Tenant');
@@ -191,7 +191,7 @@ async function run() {
     if (!ev1.id || ev1.status !== 'EVIDENCE_SUBMITTED') {
       throw new Error(`Evidence submission failed or status not updated: ${JSON.stringify(ev1)}`);
     }
-    console.log(`✓ Evidence submitted successfully: Evidence ID=${ev1.id}, Dispute Status updated to ${ev1.status}`);
+    console.log(` Evidence submitted successfully: Evidence ID=${ev1.id}, Dispute Status updated to ${ev1.status}`);
 
     // 7. Unauthorized evidence submission fails
     console.log('\n7. Test: Unauthorized user cannot submit evidence to unrelated dispute');
@@ -203,7 +203,7 @@ async function run() {
       });
     } catch (err) {
       unauthEvPassed = true;
-      console.log(`✓ Unauthorized evidence submission rejected: ${err.message}`);
+      console.log(` Unauthorized evidence submission rejected: ${err.message}`);
     }
     if (!unauthEvPassed) throw new Error('Security violation: Unrelated user submitted evidence!');
 
@@ -213,7 +213,7 @@ async function run() {
     if (!detail.dispute || !Array.isArray(detail.evidence) || detail.evidence.length === 0) {
       throw new Error('Dispute detail missing evidence list');
     }
-    console.log(`✓ Detail verified: Case ${detail.dispute.case_number} has ${detail.evidence.length} evidence items.`);
+    console.log(` Detail verified: Case ${detail.dispute.case_number} has ${detail.evidence.length} evidence items.`);
 
     // 9. Assignment works
     console.log('\n9. Test: Dispute Assignment by Management');
@@ -223,7 +223,7 @@ async function run() {
     if (assignRes.assignedTo !== legalLeadUser.id || assignRes.status !== 'UNDER_REVIEW') {
       throw new Error(`Assignment failed or status not UNDER_REVIEW: ${JSON.stringify(assignRes)}`);
     }
-    console.log(`✓ Dispute assigned to User #${assignRes.assignedTo} (Adv. Shalini Menon), Status=${assignRes.status}`);
+    console.log(` Dispute assigned to User #${assignRes.assignedTo} (Adv. Shalini Menon), Status=${assignRes.status}`);
 
     // 10. Unauthorized assignment fails
     console.log('\n10. Test: Unauthorized assignment by Tenant fails');
@@ -232,7 +232,7 @@ async function run() {
       await ops.assignDispute(tenantUser, tenantDispute.id, { assignedTo: tenantUser.id });
     } catch (err) {
       unauthAssignPassed = true;
-      console.log(`✓ Unauthorized assignment rejected: ${err.message}`);
+      console.log(` Unauthorized assignment rejected: ${err.message}`);
     }
     if (!unauthAssignPassed) throw new Error('Security violation: Tenant was able to assign dispute!');
 
@@ -241,7 +241,7 @@ async function run() {
     const reassignRes = await ops.assignDispute(adminUser, tenantDispute.id, {
       assignedTo: adminUser.id,
     });
-    console.log(`✓ Dispute reassigned to User #${reassignRes.assignedTo} (Super Admin)`);
+    console.log(` Dispute reassigned to User #${reassignRes.assignedTo} (Super Admin)`);
 
     // 12. Evidence request works
     console.log('\n12. Test: Management issues formal Evidence Request message');
@@ -251,7 +251,7 @@ async function run() {
       requestType: 'INSPECTION_REPORT',
     });
     if (!evReq.id) throw new Error('Evidence request message creation failed');
-    console.log(`✓ Evidence request sent: Message ID=${evReq.id}`);
+    console.log(` Evidence request sent: Message ID=${evReq.id}`);
 
     // 13. Counterparty response works
     console.log('\n13. Test: Counterparty responds in dispute thread');
@@ -259,12 +259,12 @@ async function run() {
       body: 'I have attached the Day-1 condition report photos and owner sign-off notes.',
     });
     if (!replyRes.id) throw new Error('Party message response failed');
-    console.log(`✓ Tenant response registered: Message ID=${replyRes.id}`);
+    console.log(` Tenant response registered: Message ID=${replyRes.id}`);
 
     // 14. Status transitions validate correctly
     console.log('\n14. Test: Valid status transition by disputes team');
     await ops.updateDispute(adminUser, tenantDispute.id, 'UNDER_REVIEW', 'Investigation underway');
-    console.log('✓ Status transition to UNDER_REVIEW validated');
+    console.log(' Status transition to UNDER_REVIEW validated');
 
     // 15 & 16. Legal Escalation & legal_case_id linkage
     console.log('\n15 & 16. Test: Legal Escalation and Legal Case linkage');
@@ -282,11 +282,11 @@ async function run() {
     if (dispCheck.legal_case_id !== legalCaseCheck.id || legalCaseCheck.case_type !== 'DISPUTE') {
       throw new Error('Legal case linkage verification failed');
     }
-    console.log(`✓ Legal Escalation verified: Dispute linked to Legal Case ${legalCaseCheck.case_number} (CaseType: ${legalCaseCheck.case_type}, Assigned: ${legalCaseCheck.assigned_to})`);
+    console.log(` Legal Escalation verified: Dispute linked to Legal Case ${legalCaseCheck.case_number} (CaseType: ${legalCaseCheck.case_type}, Assigned: ${legalCaseCheck.assigned_to})`);
 
     // 17. Management resolution with Financial adjustment
     console.log('\n17, 18, 19, 20 & 21. Test: Management Binding Resolution with Financial Settlement Payment');
-    
+
     // 18. Unauthorized user cannot record resolution
     let unauthResolvePassed = false;
     try {
@@ -295,7 +295,7 @@ async function run() {
       });
     } catch (err) {
       unauthResolvePassed = true;
-      console.log(`✓ Unauthorized resolution attempt by tenant rejected: ${err.message}`);
+      console.log(` Unauthorized resolution attempt by tenant rejected: ${err.message}`);
     }
     if (!unauthResolvePassed) throw new Error('Security violation: Tenant recorded resolution!');
 
@@ -316,14 +316,14 @@ async function run() {
     if (resolveRes.status !== 'RESOLVED' || !resolveRes.paymentId) {
       throw new Error(`Resolution recording failed: ${JSON.stringify(resolveRes)}`);
     }
-    console.log(`✓ Management Resolution recorded: Status=${resolveRes.status}, Payment ID=${resolveRes.paymentId}`);
+    console.log(` Management Resolution recorded: Status=${resolveRes.status}, Payment ID=${resolveRes.paymentId}`);
 
     // 20 & 21. Check financial payment created in PaymentsService
     const createdPayment = await db.one('SELECT * FROM payments WHERE id = ?', [resolveRes.paymentId]);
     if (!createdPayment || createdPayment.status !== 'DUE' || Number(createdPayment.amount) !== 20000 || createdPayment.payer_user_id !== ownerUser.id) {
       throw new Error(`Financial resolution payment verification failed: ${JSON.stringify(createdPayment)}`);
     }
-    console.log(`✓ Existing PaymentsService integration verified: Payment ${createdPayment.reference_code} (Purpose: ${createdPayment.purpose}, Amount: ₹${createdPayment.amount}, Status: ${createdPayment.status}, Payer: User #${createdPayment.payer_user_id})`);
+    console.log(` Existing PaymentsService integration verified: Payment ${createdPayment.reference_code} (Purpose: ${createdPayment.purpose}, Amount: ₹${createdPayment.amount}, Status: ${createdPayment.status}, Payer: User #${createdPayment.payer_user_id})`);
 
     // 22. Audit events recorded
     console.log('\n22. Test: Audit events verified');
@@ -332,7 +332,7 @@ async function run() {
       [tenantDispute.id],
     );
     const auditActions = audits.map((a) => a.action);
-    console.log(`✓ Recorded audit actions for dispute #${tenantDispute.id}: ${auditActions.join(', ')}`);
+    console.log(` Recorded audit actions for dispute #${tenantDispute.id}: ${auditActions.join(', ')}`);
     if (!auditActions.includes('dispute.opened') || !auditActions.includes('dispute.resolved') || !auditActions.includes('dispute.financial_created')) {
       throw new Error('Required audit actions missing');
     }
@@ -343,7 +343,7 @@ async function run() {
       "SELECT event_code, title FROM property_timeline WHERE tenancy_id = ? ORDER BY id ASC",
       [TEST_TENANCY_ID],
     );
-    console.log(`✓ Timeline events recorded (${timelines.length} total): ${timelines.map((t) => t.title).join(' | ')}`);
+    console.log(` Timeline events recorded (${timelines.length} total): ${timelines.map((t) => t.title).join(' | ')}`);
 
     // 24. Notifications generated
     console.log('\n24. Test: Notifications generated');
@@ -351,7 +351,7 @@ async function run() {
       "SELECT user_id, title, action_url FROM notifications WHERE action_url LIKE ? ORDER BY id DESC LIMIT 5",
       [`%${tenantDispute.id}%`],
     );
-    console.log(`✓ Notifications generated for dispute participants (${notifications.length} notifications found)`);
+    console.log(` Notifications generated for dispute participants (${notifications.length} notifications found)`);
 
     // 25 & 26. Tenancy Hold by Management
     console.log('\n25 & 26. Test: Tenancy Hold governance');
@@ -359,7 +359,7 @@ async function run() {
     if (initialStageCheck.stage !== 'ACTIVE') {
       throw new Error(`Tenancy should not be automatically held on dispute opening! Stage: ${initialStageCheck.stage}`);
     }
-    console.log('✓ Verified: Tenancy was NOT automatically placed on hold upon dispute opening.');
+    console.log(' Verified: Tenancy was NOT automatically placed on hold upon dispute opening.');
 
     // Apply explicit administrative hold
     const holdRes = await rental.adminOverrideTenancy(adminUser, TEST_TENANCY_ID, {
@@ -373,7 +373,7 @@ async function run() {
     if (!holdTimeline) {
       throw new Error('Tenancy hold timeline event not found!');
     }
-    console.log(`✓ Administrative tenancy HOLD applied by management successfully: ${holdTimeline.title}`);
+    console.log(` Administrative tenancy HOLD applied by management successfully: ${holdTimeline.title}`);
 
     // Resume tenancy
     const resumeRes = await rental.adminOverrideTenancy(adminUser, TEST_TENANCY_ID, {
@@ -387,13 +387,13 @@ async function run() {
     if (!resumeTimeline) {
       throw new Error('Tenancy resume timeline event not found!');
     }
-    console.log(`✓ Administrative tenancy RESUME applied by management successfully: ${resumeTimeline.title}`);
+    console.log(` Administrative tenancy RESUME applied by management successfully: ${resumeTimeline.title}`);
 
     // 27. Dispute closure works
     console.log('\n27. Test: Dispute closure by management');
     const closeRes = await ops.closeDispute(adminUser, tenantDispute.id, { reason: 'Settlement finalized' });
     if (closeRes.status !== 'CLOSED') throw new Error('Dispute closure failed');
-    console.log('✓ Dispute marked CLOSED by management.');
+    console.log(' Dispute marked CLOSED by management.');
 
     // 28. Reopen behavior works where permitted
     console.log('\n28. Test: Reopen behavior for closed dispute');
@@ -401,7 +401,7 @@ async function run() {
       reason: 'Additional receipt submitted requiring secondary evaluation',
     });
     if (reopenRes.status !== 'UNDER_REVIEW') throw new Error('Reopen failed');
-    console.log('✓ Dispute successfully reopened to UNDER_REVIEW.');
+    console.log(' Dispute successfully reopened to UNDER_REVIEW.');
 
     // 29. Duplicate resolution is prevented
     console.log('\n29. Test: Duplicate resolution prevention');
@@ -411,7 +411,7 @@ async function run() {
       await ops.resolveDispute(adminUser, tenantDispute.id, { resolution: 'Duplicate resolve attempt' });
     } catch (err) {
       dupResolvePassed = true;
-      console.log(`✓ Duplicate resolution blocked: ${err.message}`);
+      console.log(` Duplicate resolution blocked: ${err.message}`);
     }
     if (!dupResolvePassed) throw new Error('Duplicate resolution should have been prevented!');
 
@@ -425,7 +425,7 @@ async function run() {
     if (finalC1.status !== 'EXECUTED' || finalC2.status !== 'QUEUED' || finalC3.status !== 'EXECUTED' || t3.stage !== 'ACTIVE') {
       throw new Error(`Canonical rental lifecycle regressed! C1=${finalC1.status}, C2=${finalC2.status}, C3=${finalC3.status}, T3=${t3.stage}`);
     }
-    console.log('✓ Canonical cases and active tenancies fully intact:');
+    console.log(' Canonical cases and active tenancies fully intact:');
     console.log('  - Case 1: ODB-LGL-2026-000001 (EXECUTED)');
     console.log('  - Case 2: ODB-LGL-2026-000002 (QUEUED)');
     console.log('  - Case 3: ODB-LGL-2026-000003 (EXECUTED)');
@@ -437,7 +437,7 @@ async function run() {
   } finally {
     try {
       await cleanupTestFixtures(db);
-      console.log(`✓ Cleanup: Test fixtures for isolated tenancy #${TEST_TENANCY_ID} and property #${TEST_PROPERTY_ID} removed.`);
+      console.log(` Cleanup: Test fixtures for isolated tenancy #${TEST_TENANCY_ID} and property #${TEST_PROPERTY_ID} removed.`);
     } catch (cleanupErr) {
       console.warn('Warning: test fixture cleanup encountered error:', cleanupErr.message);
     }
@@ -446,6 +446,6 @@ async function run() {
 }
 
 run().catch((err) => {
-  console.error('\n❌ VERIFICATION FAILURE:', err);
+  console.error('\n VERIFICATION FAILURE:', err);
   process.exit(1);
 });

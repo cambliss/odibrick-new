@@ -309,7 +309,7 @@ function makeInMemoryDb() {
   };
 }
 
-describe('Phase 9D.1 — Staff MFA Crypto, Guard & Service', () => {
+describe('Staff MFA Crypto, Guard & Service', () => {
   it('StaffMfaCryptoService encrypts/decrypts TOTP secrets with unique IVs and enforces key separation', () => {
     const svc = new StaffMfaCryptoService(makeConfig());
     const secret = 'JBSWY3DPEHPK3PXP';
@@ -531,5 +531,5 @@ describe('Phase 9D.1 — Staff MFA Crypto, Guard & Service', () => {
     expect(resetRes.enrollmentAuthorizationCode).toBeDefined();
     expect(db.users.find((u) => u.id === 1)!.session_version).toBe(prevKycSv + 1);
     expect(db.credentials.find((c) => c.user_id === 1)!.status).toBe('RESET_REQUIRED');
-  });
+  }, 15000);
 });

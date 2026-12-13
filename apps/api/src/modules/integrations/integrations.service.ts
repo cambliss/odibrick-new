@@ -84,7 +84,7 @@ export class IntegrationsService implements OnModuleInit {
     return undefined;
   }
 
-  // ------------------------------------------------------------------ INTEGRATIONS MANAGEMENT
+  // INTEGRATIONS MANAGEMENT
   async getIntegrations(query: QueryIntegrationsDto): Promise<ExternalIntegrationRecord[]> {
     const conditions: string[] = ['1=1'];
     const params: any[] = [];
@@ -343,7 +343,7 @@ export class IntegrationsService implements OnModuleInit {
     };
   }
 
-  // ------------------------------------------------------------------ CENTRAL WEBHOOK ENGINE
+  // CENTRAL WEBHOOK ENGINE
   async handleWebhook(
     providerKey: string,
     payload: any,
@@ -386,7 +386,7 @@ export class IntegrationsService implements OnModuleInit {
           [publicId, providerKey, eventType, externalEventId, payloadHash, JSON.stringify(payload)],
         );
 
-        // Phase 17 Security Telemetry Integration:
+        // Security Telemetry Integration:
         await this.risk.logSecurityEvent({
           eventType: 'INVALID_WEBHOOK_SIGNATURE',
           severity: 'HIGH',
@@ -441,7 +441,7 @@ export class IntegrationsService implements OnModuleInit {
     try {
       await this.routeWebhookDomainAction(providerKey, eventType, payload);
 
-      // Phase 14 Workflow Automation Engine Integration
+      // Workflow Automation Engine Integration
       await this.automation.emit({
         eventType: 'PROVIDER_WEBHOOK_PROCESSED',
         entityType: 'webhook_event',
@@ -584,7 +584,7 @@ export class IntegrationsService implements OnModuleInit {
     }
   }
 
-  // ------------------------------------------------------------------ FORMATTERS
+  // FORMATTERS
   private formatIntegration(row: any): ExternalIntegrationRecord {
     return {
       id: row.id,

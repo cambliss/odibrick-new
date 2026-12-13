@@ -19,11 +19,11 @@ import { ScanWorkerService } from './scan-worker.service';
 import { StaffMfaGuard } from './staff-mfa.guard';
 
 /**
- * Separate internal Partner Operations staff API surface (`/api/ops/partner-applications/*`).
- * - Deliberately NOT decorated with @PartnerPortalSession() or @PartnerPortalPublic(), so
- *   PartnerPortalGuard blocks ALL access on the public partner portal!
- * - Enabled ONLY when PARTNER_OPS_STAFF_SURFACE_ENABLED=true on a dedicated internal staff host.
- */
+  * Separate internal Partner Operations staff API surface (`/api/ops/partner-applications/*`).
+  * NOT decorated with @PartnerPortalSession or @PartnerPortalPublic, so
+  * PartnerPortalGuard blocks ALL access on the public partner portal!
+  * Enabled ONLY when PARTNER_OPS_STAFF_SURFACE_ENABLED=true on a dedicated internal staff host.
+  */
 @Controller('ops/partner-applications')
 @PartnerOpsSurface()
 @UseGuards(StaffMfaGuard)
@@ -181,7 +181,7 @@ export class PartnerOpsController {
     return this.ops.rejectKyc(id, body, actor);
   }
 
-  /** Strictly ADMIN / SUPER_ADMIN ONLY — KYC_TEAM lacks `user.manage` and is denied 403! */
+  /** ADMIN / SUPER_ADMIN ONLY - KYC_TEAM lacks `user.manage` and is denied 403! */
   @Post(':id/provision')
   @Roles('ADMIN', 'SUPER_ADMIN')
   @RequirePermissions('user.manage')

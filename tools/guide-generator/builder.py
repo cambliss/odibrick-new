@@ -117,7 +117,6 @@ code {
 .faq .a { color: #5B6B63; }
 """
 
-
 class Guide:
     def __init__(self, role, title, lede, audience):
         self.role = role
@@ -126,7 +125,7 @@ class Guide:
         self.audience = audience
         self.blocks = []
 
-    # ------------------------------------------------------------ content
+    # content
     def add(self, html):
         self.blocks.append(html)
         return self
@@ -190,7 +189,7 @@ class Guide:
             for i, e in enumerate(entries))
         return self.add(f'<table class="toc">{rows}</table>')
 
-    # ------------------------------------------------------------- output
+    # output
     def html(self):
         cover = f"""
 <div class="cover">
@@ -200,8 +199,8 @@ class Guide:
   <h1>{esc(self.title)}</h1>
   <div class="lede">{esc(self.lede)}</div>
   <div class="meta">
-    WHO THIS IS FOR &nbsp;·&nbsp; {esc(self.audience)}<br/>
-    VERSION 1.0 &nbsp;·&nbsp; CAMBLISS PVT. LTD.<br/><br/>
+    WHO THIS IS FOR &nbsp;|&nbsp; {esc(self.audience)}<br/>
+    VERSION 1.0 &nbsp;|&nbsp; CAMBLISS PVT. LTD.<br/><br/>
     ILLUSTRATIONS IN THIS GUIDE ARE RENDERED MOCKUPS OF THE INTERFACE,<br/>
     NOT PHOTOGRAPHS OF A RUNNING SYSTEM.
   </div>
@@ -216,9 +215,6 @@ class Guide:
             f.write(self.html())
         subprocess.run([
             "wkhtmltopdf", "--enable-local-file-access", "--quiet",
-
-
-
 
             html_path, path,
         ], check=True)

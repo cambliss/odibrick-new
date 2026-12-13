@@ -1,17 +1,17 @@
 #!/usr/bin/env node
 /**
- * Odibrick demo seed.
- *
- * Creates a realistic but obviously-fake dataset: 10 owners, 20 tenants,
- * 5 agents, 3 builders, 30 properties, plus one tenancy carried all the way
- * through legal review, signature, payment and a Day-1 condition report.
- *
- * Everything it writes is marked is_demo = 1 or carries a demo@odibrick.test
- * address, so `node database/seed/seed.js --purge` can remove all of it.
- *
- * It never runs against a database whose users table already holds non-demo
- * accounts unless --force is passed.
- */
+  * Odibrick demo seed.
+  *
+  * Creates a realistic but obviously-fake dataset: 10 owners, 20 tenants,
+  * 5 agents, 3 builders, 30 properties, plus one tenancy carried all the way
+  * through legal review, signature, payment and a Day-1 condition report.
+  *
+  * Everything it writes is marked is_demo = 1 or carries a demo@odibrick.test
+  * address, so `node database/seed/seed.js --purge` can remove all of it.
+  *
+  * It never runs against a database whose users table already holds non-demo
+  * accounts unless --force is passed.
+  */
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');

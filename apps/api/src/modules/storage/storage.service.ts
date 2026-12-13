@@ -180,7 +180,7 @@ export interface PublicStorageReadResult {
 export interface StorageDriver {
   put(key: string, data: Buffer, mimeType?: string): Promise<void>;
   get(key: string): Promise<Buffer>;
-  /** Strictly reads the raw object without fallback SVG generation (throws NotFoundException on missing). */
+  /** reads the raw object without fallback SVG generation (throws NotFoundException on missing). */
   getRaw?(key: string): Promise<Buffer>;
   getWithMeta?(key: string): Promise<StorageReadMeta>;
   remove(key: string): Promise<void>;
@@ -188,10 +188,10 @@ export interface StorageDriver {
 }
 
 /**
- * Safely escapes characters for XML/SVG text nodes and attributes.
- * Escapes ampersands (&) first without double-escaping already-escaped XML entities.
- * Escapes <, >, ", and '.
- */
+  * Safely escapes characters for XML/SVG text nodes and attributes.
+  * Escapes ampersands (&) first without double-escaping already-escaped XML entities.
+  * Escapes <, >, ", and '.
+  */
 export function escapeXml(str: string): string {
   if (!str) return '';
   return str
@@ -262,10 +262,10 @@ export function generateFallbackSvg(key: string, customTitle?: string): string {
 const WINDOWS_RESERVED_SEGMENT_RE = /^(con|prn|aux|nul|com[1-9]|lpt[1-9])(\..*)?$/i;
 
 /**
- * SEC-8F2-09: Canonicalizes and validates a storage object key before resolving it
- * against a local filesystem root. Rejects absolute paths, traversal, encoded
- * separators, Windows drive letters, UNC paths, NTFS ADS (`:`), and reserved device names.
- */
+  * Canonicalizes and validates a storage object key before resolving it
+  * against a local filesystem root. Rejects absolute paths, traversal, encoded
+  * separators, Windows drive letters, UNC paths, NTFS ADS (`:`), and reserved device names.
+  */
 export function validateSafeStorageKey(rawKey: string): string {
   if (!rawKey || typeof rawKey !== 'string') {
     throw new BadRequestException('Invalid storage key.');
@@ -364,7 +364,7 @@ export class LocalDriver implements StorageDriver {
 
   private full(key: string, forWrite = false): string {
     const safeKey = validateSafeStorageKey(key);
-    // Partner private namespace ALWAYS confined strictly to the configured primary root.
+    // Partner private namespace ALWAYS confined to the configured primary root.
     if (forWrite || this.strictSingleRoot || safeKey.startsWith('private-properties/')) {
       return this.resolveContainedInRoot(this.roots[0], safeKey, !forWrite);
     }
@@ -390,7 +390,7 @@ export class LocalDriver implements StorageDriver {
     return res.buffer;
   }
 
-  /** SEC-8F2-10: Strict raw read for private media — never generates fallback SVG, never leaks paths. */
+  /** Strict raw read for private media - never generates fallback SVG, never leaks paths. */
   async getRaw(key: string): Promise<Buffer> {
     const target = this.full(key, false);
     try {
@@ -502,7 +502,7 @@ export class S3Driver implements StorageDriver {
     return res.buffer;
   }
 
-  /** SEC-8F2-10: Strict raw read for private media — never generates fallback SVG, distinguishes 404 vs 503. */
+  /** Strict raw read for private media - never generates fallback SVG, distinguishes 404 vs 503. */
   async getRaw(key: string): Promise<Buffer> {
     const sanitized = this.sanitizeKey(key);
     try {
@@ -734,7 +734,7 @@ export class StorageService {
       );
     }
 
-    // Property uploads must be valid raster images (SVG and non-images are strictly disallowed)
+    // Property uploads must be valid raster images (SVG and non-images are disallowed)
     if (isPropertyUpload && !detected.mime.startsWith('image/')) {
       throw new BadRequestException(
         'Unsupported photo format. Please upload JPG, JPEG, JFIF, PNG, WebP, HEIC, HEIF or AVIF.',
@@ -1462,18 +1462,18 @@ export class StorageService {
   }
 
   /**
-   * Phase 8D.2: Authoritative per-object ownership check for partner property photographs.
-   * Runs BEFORE any R2/storage read in PARTNER_ONBOARDING mode.
-   *
-   * Rules:
-   * - Key must strictly reside under `properties/<publicId>/<YYYY-MM>/<file>` (no profiles/, prop/,
-   *   demo/properties/, img_*, vault/, kyc/, documents/, or traversal).
-   * - If the key is attached in `property_images`, ownership is verified against the joined
-   *   non-deleted `properties` record (`listed_by_user_id`, `agent_id`, `builder_id`). Key prefix
-   *   alone is NOT sufficient for attached photographs.
-   * - If the key is not yet attached (recently uploaded in wizard before attach), the key's
-   *   uploader segment MUST match `user.publicId`.
-   */
+    * per-object ownership check for partner property photographs.
+    * Runs BEFORE any R2/storage read in PARTNER_ONBOARDING mode.
+    *
+    * Rules:
+    * Key must reside under `properties/<publicId>/<YYYY-MM>/<file>` (no profiles/, prop/,
+    * demo/properties/, img_*, vault/, kyc/, documents/, or traversal).
+    * If the key is attached in `property_images`, ownership is verified against the joined
+    * non-deleted `properties` record (`listed_by_user_id`, `agent_id`, `builder_id`). Key prefix
+    * alone is NOT sufficient for attached photographs.
+    * If the key is not yet attached (recently uploaded in wizard before attach), the key's
+    * uploader segment MUST match `user.publicId`.
+    */
   async assertPartnerCanReadPropertyImage(user: AuthUser, normalizedKey: string): Promise<void> {
     if (!user || !user.id || !user.publicId) {
       throw new ForbiddenException('Access denied.');
@@ -1539,10 +1539,10 @@ export class StorageService {
   }
 
   /**
-   * SEC-8F2-08 / SEC-8F3D-01: Records a newly uploaded private partner photograph in the
-   * database-backed upload lifecycle registry (`partner_media_uploads`) with a bounded
-   * expiration window (`PARTNER_MEDIA_PENDING_TTL_HOURS`, default 24 hours, clamped 1..168).
-   */
+    * Records a newly uploaded private partner photograph in the
+    * database-backed upload lifecycle registry (`partner_media_uploads`) with a bounded
+    * expiration window (`PARTNER_MEDIA_PENDING_TTL_HOURS`, default 24 hours, clamped 1..168).
+    */
   async registerPartnerUpload(
     uploaderUserId: number,
     storageKey: string,
@@ -1567,10 +1567,10 @@ export class StorageService {
   }
 
   /**
-   * SEC-8F3D-01: Checks whether a key was actually committed in `partner_media_uploads`
-   * or `property_images` after an uncertain DB error, so compensating deletion never
-   * removes an object that succeeded on the database side.
-   */
+    * Checks whether a key was actually committed in `partner_media_uploads`
+    * or `property_images` after an uncertain DB error, so compensating deletion never
+    * removes an object that succeeded on the database side.
+    */
   async inspectUploadRegistrationState(storageKey: string): Promise<'REGISTERED' | 'ABSENT' | 'UNKNOWN'> {
     if (!this.db || typeof this.db.one !== 'function') return 'UNKNOWN';
     try {
@@ -1606,12 +1606,12 @@ export class StorageService {
   }
 
   /**
-   * SEC-8F2-08 / SEC-8F3D-01: Evaluates whether an unattached upload key is currently eligible for
-   * retrieval or attachment by `user`.
-   * - Detached, expired, deleted, or wrong-uploader rows fail closed (403).
-   * - Unregistered `private-properties/` keys ALWAYS fail closed (403); key prefix alone
-   *   never authorizes an unregistered private photograph.
-   */
+    * Evaluates whether an unattached upload key is currently eligible for
+    * retrieval or attachment by `user`.
+    * Detached, expired, deleted, or wrong-uploader rows fail closed (403).
+    * Unregistered `private-properties/` keys ALWAYS fail closed (403); key prefix alone
+    * never authorizes an unregistered private photograph.
+    */
   async assertUnattachedPartnerUploadValid(user: AuthUser, normalizedKey: string): Promise<void> {
     const segments = normalizedKey.split('/');
     if (segments[1] !== user.publicId && !this.isStaff(user)) {
@@ -1641,17 +1641,17 @@ export class StorageService {
       return;
     }
 
-    // SEC-8F3D-01: Unregistered `private-properties/` keys MUST fail closed.
+    // Unregistered `private-properties/` keys MUST fail closed.
     if (segments[0] === 'private-properties') {
       throw new ForbiddenException('Access denied.');
     }
   }
 
   /**
-   * SEC-8F2-01: Authoritative database classification for `properties/*` reads in FULL mode.
-   * Ensures DRAFT, LISTED_PRIVATELY, ARCHIVED, deleted, and unattached property photographs
-   * can NEVER be retrieved anonymously even if APP_ACCESS_MODE=FULL is configured.
-   */
+    * database classification for `properties/*` reads in FULL mode.
+    * Ensures DRAFT, LISTED_PRIVATELY, ARCHIVED, deleted, and unattached property photographs
+    * can NEVER be retrieved anonymously even if APP_ACCESS_MODE=FULL is configured.
+    */
   async assertFullModePropertyMediaAccess(
     normalizedKey: string,
     user?: AuthUser,

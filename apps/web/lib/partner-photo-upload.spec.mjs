@@ -59,7 +59,7 @@ test('computeScaledDimensions preserves aspect ratio and formatUploadErrorMessag
   assert.match(formatUploadErrorMessage({ status: 503 }, 'cold.jpg', true), /temporarily waking up/i);
 });
 
-test('isBlockedPartnerImageOptimizerPath blocks /_next/image, /.netlify/images, /_ipx and encoded variants (FINDING-3)', () => {
+test('isBlockedPartnerImageOptimizerPath blocks /_next/image, /.netlify/images, /_ipx and encoded variants', () => {
   assert.equal(isBlockedPartnerImageOptimizerPath('/_next/image'), true);
   assert.equal(isBlockedPartnerImageOptimizerPath('/_next/image/extra'), true);
   assert.equal(isBlockedPartnerImageOptimizerPath('/.netlify/images'), true);

@@ -1,9 +1,9 @@
 #!/usr/bin/env node
 /**
- * Reproducible Disposable Integration Test:
- * Verifies Phase 8 (001-031) -> Phase 9 (032-037) MySQL 8.4 schema upgrade,
- * 37/37 migration checksums, Phase 8 user/demo/SUPER_ADMIN preservation, and MFA readiness.
- */
+  * Reproducible Disposable Integration Test:
+  * Verifies (001-031) -> (032-037) MySQL 8.4 schema upgrade,
+  * 37/37 migration checksums, user/demo/SUPER_ADMIN preservation, and MFA readiness.
+  */
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -43,13 +43,13 @@ try {
   `);
 
   const allFiles = fs.readdirSync(MIGRATIONS_DIR).filter((f) => f.endsWith('.sql')).sort();
-  const phase8Files = allFiles.filter((f) => Number(f.slice(0, 3)) <= 31);
-  const phase9Files = allFiles.filter((f) => Number(f.slice(0, 3)) >= 32);
+  const baseFiles = allFiles.filter((f) => Number(f.slice(0, 3)) <= 31);
+  const partnerFiles = allFiles.filter((f) => Number(f.slice(0, 3)) >= 32);
 
-  assert.equal(phase8Files.length, 31, 'Expected 31 Phase 8 migrations (001-031)');
-  assert.ok(phase9Files.length >= 6, 'Expected at least 6 Phase 9 migrations (032-037)');
+  assert.equal(baseFiles.length, 31, 'Expected 31 base migrations (001-031)');
+  assert.ok(partnerFiles.length >= 6, 'Expected at least 6 partner onboarding migrations (032-037)');
 
-  for (const f of phase8Files) {
+  for (const f of baseFiles) {
     const sql = fs.readFileSync(path.join(MIGRATIONS_DIR, f), 'utf8');
     await conn.query(sql);
     await conn.query(`INSERT INTO schema_migrations (filename, checksum) VALUES (?, ?)`, [f, sha256(sql)]);

@@ -19,7 +19,7 @@ export default async function LoginPage({
 }) {
   const { next, error } = await searchParams;
 
-  // Restricted partner portal: branding, email, password, sign in — nothing else. The `error`
+  // Restricted partner portal: branding, email, password, sign in - nothing else. The `error`
   // query parameter is ignored (no reflected text) and `next` is reduced to a validated partner path.
   if (resolveWebAccessMode() === 'PARTNER_ONBOARDING') {
     return (

@@ -1,12 +1,12 @@
 #!/usr/bin/env node
 /**
- * Reproducible local Phase 8F.3B security hardening integration test suite.
- *
- * Requires an isolated disposable MySQL environment and synthetic accounts.
- * Never hardcodes credentials, tokens, or secrets; reads paths from env:
- *   PHASE8_ENV_FILE   (default: .env.phase8-test.local)
- *   PHASE8_CREDS_FILE (path to local synthetic JSON credentials outside Git)
- */
+  * Reproducible local security hardening integration test suite.
+  *
+  * Requires an isolated disposable MySQL environment and synthetic accounts.
+  * Never hardcodes credentials, tokens, or secrets; reads paths from env:
+  * PHASE8_ENV_FILE (default: .env.phase8-test.local)
+  * PHASE8_CREDS_FILE (path to local synthetic JSON credentials outside Git)
+  */
 import fs from 'fs';
 import path from 'path';
 import { spawn } from 'child_process';
@@ -124,7 +124,7 @@ async function main() {
   try {
     await Promise.all([waitHealth(mainBase), waitHealth(throttleBase)]);
 
-    // ================= 1. SEC-8F2-04: LOGOUT & COOKIE CLEARING =================
+    // ================= 1. LOGOUT & COOKIE CLEARING =================
     const login1 = await apiReq(mainBase, '/auth/login', {
       method: 'POST',
       headers: { origin: ORIGIN, 'sec-fetch-site': 'same-origin' },
@@ -185,9 +185,9 @@ async function main() {
         'Concurrently rotated token survived logout!',
       );
     }
-    console.log('1. SEC-8F2-04 (logout invalidates access+refresh, cookie flags, idempotent, stale-safe, concurrent logout+refresh): PASS');
+    console.log('1. (logout invalidates access+refresh, cookie flags, idempotent, stale-safe, concurrent logout+refresh): PASS');
 
-    // ================= 2. SEC-8F2-05: FAIL-CLOSED CSRF =================
+    // ================= 2. FAIL-CLOSED CSRF =================
     const login3 = await apiReq(mainBase, '/auth/login', {
       method: 'POST',
       headers: { origin: ORIGIN, 'sec-fetch-site': 'same-origin' },
@@ -220,9 +220,9 @@ async function main() {
       const r = await apiReq(mainBase, route, { method: 'POST', headers, body, jar });
       assert(r.status === 403, `CSRF case "${label}" expected 403, got ${r.status}`);
     }
-    console.log('2. SEC-8F2-05 (8/8 CSRF attack vectors blocked 403; same-origin login/refresh pass): PASS');
+    console.log('2. (8/8 CSRF attack vectors blocked 403; same-origin login/refresh pass): PASS');
 
-    // ================= 3. SEC-8F2-07: RATE LIMITING & XFF SPOOFING =================
+    // ================= 3. RATE LIMITING & XFF SPOOFING =================
     const statuses = [];
     for (let i = 1; i <= 7; i++) {
       const r = await apiReq(throttleBase, '/auth/login', {
@@ -238,19 +238,19 @@ async function main() {
     }
     assert(statuses.slice(0, 5).every((s) => s === 401), `First 5 attempts should be 401, got ${statuses}`);
     assert(statuses[5] === 429 && statuses[6] === 429, `6th & 7th attempts MUST be 429 despite spoofed XFF, got ${statuses}`);
-    console.log('3. SEC-8F2-07 (ThrottlerGuard first, 429 after limit=5 despite spoofed X-Forwarded-For): PASS');
+    console.log('3. (ThrottlerGuard first, 429 after limit=5 despite spoofed X-Forwarded-For): PASS');
 
-    // ================= 4. PHASE 8F.3A PRESERVATION SPOT CHECK =================
+    // ================= 4. PRESERVATION SPOT CHECK =================
     const projBlocked = await apiReq(mainBase, '/properties', {
       method: 'POST',
       headers: { origin: ORIGIN, 'sec-fetch-site': 'same-origin' },
       body: { title: 'Proj Blocked Check', listingType: 'RENT', propertyType: 'APARTMENT', city: 'Bengaluru', state: 'Karnataka', projectId: 1 },
       jar: jar3,
     });
-    assert(projBlocked.status === 400, `SEC-8F2-02 regression: expected 400, got ${projBlocked.status}`);
-    console.log('4. Phase 8F.3A preservation check (projectId=400): PASS');
+    assert(projBlocked.status === 400, `regression: expected 400, got ${projBlocked.status}`);
+    console.log('4. preservation check (projectId=400): PASS');
 
-    console.log('\nALL LIVE PHASE 8F.3B SECURITY HARDENING TESTS PASSED!');
+    console.log('\nALL LIVE SECURITY HARDENING TESTS PASSED!');
   } finally {
     mainProc.kill('SIGTERM');
     throttleProc.kill('SIGTERM');

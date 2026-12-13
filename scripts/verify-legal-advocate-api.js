@@ -30,7 +30,7 @@ async function main() {
   console.log('=== 1. VERIFYING LEGAL QUEUE API ===');
   const queue = await legalService.caseQueue(legalUser, undefined, false, 1, 50);
   console.log(`Total queue items: ${queue.data.length}`);
-  
+
   const case1 = queue.data.find(c => c.case_number === 'ODB-LGL-2026-000001');
   const case2 = queue.data.find(c => c.case_number === 'ODB-LGL-2026-000002');
   const case43 = queue.data.find(c => c.case_number === 'ODB-LGL-2026-000043');
@@ -97,7 +97,7 @@ async function main() {
     throw new Error(`Admin queue assignee mismatch!`);
   }
 
-  console.log('\n✅ ALL LEGAL ADVOCATE NAME VERIFICATIONS PASSED 100%!');
+  console.log('\n ALL LEGAL ADVOCATE NAME VERIFICATIONS PASSED 100%!');
   await app.close();
 }
 

@@ -1,15 +1,12 @@
--- =====================================================================
--- ODIBRICK · 032 · Pre-Account Partner KYC Onboarding (Phase 9B)
--- =====================================================================
+-- Pre-Account Partner KYC Onboarding
 -- Additive migration supporting governed pre-account partner registration:
---   1. Scoped pre-authentication application sessions (no Odibrick JWT)
---   2. Durable Firebase mobile verification replay protection (restart-safe)
---   3. Brevo 6-digit email OTP challenges bound to session & email
---   4. Persistent 6-step partner applications & review lifecycle states
---   5. Private KYC supporting document lifecycle (separate from property photos)
---   6. Application revisions & notification delivery/retry tracking
+-- 1. Scoped pre-authentication application sessions (no Odibrick JWT)
+-- 2. Durable Firebase mobile verification replay protection (restart-safe)
+-- 3. Brevo 6-digit email OTP challenges bound to session & email
+-- 4. Persistent 6-step partner applications & review lifecycle states
+-- 5. Private KYC supporting document lifecycle (separate from property photos)
+-- 6. Application revisions & notification delivery/retry tracking
 -- Preserves migrations 001-031 and existing user-linked marketplace KYC.
--- =====================================================================
 SET NAMES utf8mb4;
 
 CREATE TABLE IF NOT EXISTS partner_application_sessions (

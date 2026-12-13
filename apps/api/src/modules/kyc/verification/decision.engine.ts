@@ -1,16 +1,16 @@
 import { OverallOutcome, ProviderResult } from './provider.interface';
 
 /**
- * Decision engine (Phase 3A).
- *
- * There is intentionally NO approval action here. Automatic approval is
- * disabled in this phase; adding it requires a selected, tested and explicitly
- * approved provider and a new engine version. The only automated outcomes are:
- *   - ESCALATE: send the case to the KYC team (the default for everything), or
- *   - REJECT: only for a clear, deterministic validation failure.
- *
- * Provider timeouts, errors and inconclusive results always ESCALATE.
- */
+  * Decision engine .
+  *
+  * There is intentionally NO approval action here. Automatic approval is
+  * disabled in this phase; adding it requires a selected, tested and explicitly
+  * approved provider and a new engine version. The only automated outcomes are:
+  * ESCALATE: send the case to the KYC team (the default for everything), or
+  * REJECT: only for a clear, deterministic validation failure.
+  *
+  * Provider timeouts, errors and inconclusive results always ESCALATE.
+  */
 export type EngineAction = 'ESCALATE' | 'REJECT';
 
 export interface EngineDecision {
@@ -60,7 +60,7 @@ export function decide(input: EngineInput): EngineDecision {
     // A provider FAIL can mean fraud, a bad image, or a provider limitation: a human decides.
     return { action: 'ESCALATE', reasonCode: 'PROVIDER_REPORTED_FAIL' };
   }
-  // PASS: still not an approval in Phase 3A.
+  // PASS: still not an approval in .
   return { action: 'ESCALATE', reasonCode: 'AUTO_APPROVAL_DISABLED' };
 }
 

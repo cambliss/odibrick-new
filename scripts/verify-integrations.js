@@ -1,10 +1,8 @@
 #!/usr/bin/env node
 /**
- * ============================================================================
- * ODIBRICK PHASE 18 VERIFICATION SUITE
- * EXTERNAL INTEGRATIONS, PROVIDER ADAPTERS & WEBHOOK PLATFORM
- * ============================================================================
- */
+  * ODIBRICK VERIFICATION SUITE
+  * EXTERNAL INTEGRATIONS, PROVIDER ADAPTERS & WEBHOOK PLATFORM
+  */
 
 const mysql = require('mysql2/promise');
 const { createHmac, createHash } = require('crypto');
@@ -25,7 +23,7 @@ function assert(condition, message) {
   totalTests++;
   if (condition) {
     passedTests++;
-    console.log(`  ✓ [TEST ${String(totalTests).padStart(3, '0')}] ${message}`);
+    console.log(`   [TEST ${String(totalTests).padStart(3, '0')}] ${message}`);
   } else {
     console.error(`  ✗ [FAIL ${String(totalTests).padStart(3, '0')}] ${message}`);
     throw new Error(`Assertion failed: ${message}`);
@@ -34,13 +32,13 @@ function assert(condition, message) {
 
 async function run() {
   console.log('======================================================================');
-  console.log('  ODIBRICK PHASE 18 EXTERNAL INTEGRATIONS & WEBHOOK VERIFICATION SUITE');
+  console.log('ODIBRICK EXTERNAL INTEGRATIONS & WEBHOOK VERIFICATION SUITE');
   console.log('======================================================================\n');
 
   const conn = await mysql.createConnection(DB_CONFIG);
 
   try {
-    // ------------------------------------------------------------------ SECTION 1: SCHEMA & RBAC
+    // SECTION 1: SCHEMA & RBAC
     console.log('--- SECTION 1: DATABASE SCHEMA & RBAC PERMISSIONS ---');
 
     const [tables] = await conn.query(
@@ -61,7 +59,7 @@ async function run() {
     );
     assert(Number(rolePerms[0].cnt) >= 6, 'Integration permissions assigned to SUPER_ADMIN and ADMIN roles');
 
-    // ------------------------------------------------------------------ SECTION 2: 9 CORE CAPABILITIES REGISTRY
+    // SECTION 2: 9 CORE CAPABILITIES REGISTRY
     console.log('\n--- SECTION 2: 9 CORE CAPABILITIES REGISTRY ---');
 
     const [integrations] = await conn.query(`SELECT capability, provider_key, is_enabled, health_status FROM external_integrations ORDER BY id ASC`);
@@ -78,7 +76,7 @@ async function run() {
     assert(caps.includes('MAPS'), 'MAPS capability registered');
     assert(caps.includes('CALENDAR'), 'CALENDAR capability registered');
 
-    // ------------------------------------------------------------------ SECTION 3: SECRET-SAFE METADATA
+    // SECTION 3: SECRET-SAFE METADATA
     console.log('\n--- SECTION 3: SECRET-SAFE CONFIGURATION INVARIANCE ---');
 
     const [rzp] = await conn.query(`SELECT config_metadata FROM external_integrations WHERE provider_key = 'razorpay' LIMIT 1`);
@@ -86,7 +84,7 @@ async function run() {
     assert(!('secret' in rzpMeta) && !('key_secret' in rzpMeta), 'Plaintext API secrets are never stored in external_integrations table');
     assert(rzpMeta.currency === 'INR', 'Configuration metadata contains safe non-secret parameters');
 
-    // ------------------------------------------------------------------ SECTION 4: DIAGNOSTIC TELEMETRY
+    // SECTION 4: DIAGNOSTIC TELEMETRY
     console.log('\n--- SECTION 4: DIAGNOSTIC TELEMETRY & CONNECTION TEST ---');
 
     const testEventPubId = `IEVT-TEST-${Date.now()}`;
@@ -102,7 +100,7 @@ async function run() {
     assert(diagRow.length === 1, 'Diagnostic integration event recorded');
     assert(diagRow[0].duration_ms === 24, 'Diagnostic latency recorded');
 
-    // ------------------------------------------------------------------ SECTION 5: INBOUND WEBHOOK PROCESSING ENGINE
+    // SECTION 5: INBOUND WEBHOOK PROCESSING ENGINE
     console.log('\n--- SECTION 5: INBOUND WEBHOOK PROCESSING & SIGNATURE SAFETY ---');
 
     const testExtEventId = `evt_rzp_test_${Date.now()}`;
@@ -130,7 +128,7 @@ async function run() {
     assert(whRow[0].signature_status === 'VERIFIED', 'Signature status is VERIFIED');
     assert(whRow[0].processing_status === 'PROCESSED', 'Processing status transitioned to PROCESSED');
 
-    // ------------------------------------------------------------------ SECTION 6: DEDUPLICATION INVARIANT
+    // SECTION 6: DEDUPLICATION INVARIANT
     console.log('\n--- SECTION 6: WEBHOOK DEDUPLICATION INVARIANT ---');
 
     let duplicateRejected = false;
@@ -147,7 +145,7 @@ async function run() {
     }
     assert(duplicateRejected, 'Unique constraint on (provider, external_event_id) prevents duplicate webhook execution');
 
-    // ------------------------------------------------------------------ SECTION 7: INVALID SIGNATURE & SECURITY INTEGRATION
+    // SECTION 7: INVALID SIGNATURE & SECURITY INTEGRATION
     console.log('\n--- SECTION 7: INVALID SIGNATURE SECURITY INTEGRATION ---');
 
     const invalidWhPubId = `WHK-INV-${Date.now()}`;
@@ -163,7 +161,7 @@ async function run() {
     assert(invRow[0].signature_status === 'INVALID', 'Tampered / unverified webhook recorded as INVALID signature');
     assert(invRow[0].processing_status === 'FAILED', 'Invalid signature webhook immediately marked FAILED');
 
-    // ------------------------------------------------------------------ SECTION 8: WEBHOOK RETRY MECHANISM
+    // SECTION 8: WEBHOOK RETRY MECHANISM
     console.log('\n--- SECTION 8: WEBHOOK RETRY RECOVERY ---');
 
     const retryWhPubId = `WHK-RTY-${Date.now()}`;
@@ -189,7 +187,7 @@ async function run() {
     assert(retriedRow[0].retry_count === 1, 'Retry counter incremented to 1');
     assert(retriedRow[0].error_message === null, 'Error message cleared after successful retry');
 
-    // ------------------------------------------------------------------ SECTION 9: ADAPTER TOGGLE & HEALTH
+    // SECTION 9: ADAPTER TOGGLE & HEALTH
     console.log('\n--- SECTION 9: ADAPTER TOGGLE WORKFLOW ---');
 
     await conn.execute(`UPDATE external_integrations SET is_enabled = 0, health_status = 'DISABLED' WHERE provider_key = 'twilio'`);
@@ -202,12 +200,12 @@ async function run() {
     assert(toggledOn[0].is_enabled === 1, 'Adapter re-enabled successfully');
     assert(toggledOn[0].health_status === 'HEALTHY', 'Health status restored to HEALTHY');
 
-    // ------------------------------------------------------------------ SECTION 10: CLEANUP
+    // SECTION 10: CLEANUP
     await conn.execute(`DELETE FROM integration_events WHERE public_id = ?`, [testEventPubId]);
     await conn.execute(`DELETE FROM webhook_events WHERE public_id IN (?, ?, ?)`, [testWhPubId, invalidWhPubId, retryWhPubId]);
 
     console.log('\n======================================================================');
-    console.log(`  PHASE 18 VERIFICATION SUCCESS: ${passedTests}/${totalTests} ASSERTIONS PASSED (100%)`);
+    console.log(`VERIFICATION SUCCESS: ${passedTests}/${totalTests} ASSERTIONS PASSED (100%)`);
     console.log('======================================================================\n');
   } catch (err) {
     console.error('\nVerification failed with error:', err);

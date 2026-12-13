@@ -36,9 +36,9 @@ export const EXPLORE_SORT_OPTIONS: Array<{ value: ExploreSort; label: string }> 
 ];
 
 /**
- * Maps Explore UI state to the exact query parameters accepted by GET /api/properties
- * (`PropertySearchDto`).
- */
+  * Maps Explore UI state to the exact query parameters accepted by GET /api/properties
+  * (`PropertySearchDto`).
+  */
 export function buildExploreApiQuery(
   state: ExploreFilterState,
   perPage = 6,
@@ -54,9 +54,7 @@ export function buildExploreApiQuery(
   return query;
 }
 
-/**
- * Builds the /properties destination URL preserving active Explore filters.
- */
+// Builds the /properties destination URL preserving active Explore filters.
 export function buildPropertiesHref(state: ExploreFilterState): string {
   const params = new URLSearchParams({ listingType: state.listingType });
   if (state.propertyType) params.set('propertyType', state.propertyType);
@@ -76,10 +74,10 @@ const APPROVED_VERIFICATION_CHECKS = new Set([
 ]);
 
 /**
- * Returns true only when at least one approved property/identity verification
- * check is present. Prevents showing a generic Verified badge for empty,
- * unknown, or plan-only tags.
- */
+  * Returns true only when at least one approved property/identity verification
+  * check is present. Prevents showing a generic Verified badge for empty,
+  * unknown, or plan-only tags.
+  */
 export function hasApprovedPropertyVerification(checks?: string[] | null): boolean {
   if (!checks?.length) return false;
   return checks.some((check) => APPROVED_VERIFICATION_CHECKS.has(check));
@@ -88,9 +86,9 @@ export function hasApprovedPropertyVerification(checks?: string[] | null): boole
 const PROPERTY_CREATOR_ROLES = new Set(['OWNER', 'AGENT', 'BUILDER', 'ADMIN', 'SUPER_ADMIN']);
 
 /**
- * Resolves the safe destination for "List my property" based on authentication
- * and role permissions without bypassing role-based restrictions.
- */
+  * Resolves the safe destination for "List my property" based on authentication
+  * and role permissions without bypassing role-based restrictions.
+  */
 export function resolveListingHref(
   user?: { roles?: string[] } | null,
 ): string {

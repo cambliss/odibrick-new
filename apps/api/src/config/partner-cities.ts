@@ -48,10 +48,10 @@ function findCatalogEntry(raw: string): PartnerCityDefinition | undefined {
 }
 
 /**
- * Resolves the configured partner city allowlist from PARTNER_ALLOWED_CITIES.
- * Defaults to ['Bengaluru', 'Bhubaneswar'] when unset.
- * Fails closed if PARTNER_ALLOWED_CITIES is set to an empty or unparseable list.
- */
+  * Resolves the configured partner city allowlist from PARTNER_ALLOWED_CITIES.
+  * Defaults to ['Bengaluru', 'Bhubaneswar'] when unset.
+  * Fails closed if PARTNER_ALLOWED_CITIES is set to an empty or unparseable list.
+  */
 export function resolvePartnerAllowedCities(rawList?: string): string[] {
   const raw = rawList !== undefined ? rawList : process.env.PARTNER_ALLOWED_CITIES;
   if (raw === undefined || raw.trim() === '') {
@@ -76,9 +76,9 @@ export type PartnerCityValidationResult =
   | { ok: false; message: string };
 
 /**
- * Normalizes and validates a property city against the configured partner allowlist.
- * Maps known aliases (e.g. Bangalore -> Bengaluru, Bhubaneshwar -> Bhubaneswar) to canonical values.
- */
+  * Normalizes and validates a property city against the configured partner allowlist.
+  * Maps known aliases (e.g. Bangalore -> Bengaluru, Bhubaneshwar -> Bhubaneswar) to canonical values.
+  */
 export function validatePartnerCity(
   rawCity: string | null | undefined,
   allowedCities: readonly string[] = DEFAULT_PARTNER_ALLOWED_CITIES,

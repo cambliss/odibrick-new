@@ -1,19 +1,19 @@
 /**
- * Automated Safety & Safeguard Tests for Isolated R2 Test Runner
- * 
- * Verifies:
- * 1. Target validation strictly blocks accidental execution against production bucket.
- * 2. Target validation requires isolated prefix (strictly isolated-test/).
- * 3. Mocked S3 client executes complete workflow:
- *    - Uploads small public image (~3 KB) with overwrite protection
- *    - Downloads and verifies SHA-256 hash match
- *    - Validates SVG fallback on missing key
- *    - Validates private document public route rejection (HTTP 403)
- *    - Validates authorized document endpoint enforcement (HTTP 401 / 403 / 200)
- *    - Validates idempotency
- *    - Validates cleanup strictly scoped to isolated prefix
- * 4. CLI execution safeguards fail fast with exit code 1 on safety violations.
- */
+  * Automated Safety & Safeguard Tests for Isolated R2 Test Runner
+  *
+  * Verifies:
+  * 1. Target validation blocks accidental execution against production bucket.
+  * 2. Target validation requires isolated prefix (isolated-test/).
+  * 3. Mocked S3 client executes complete workflow:
+  * Uploads small public image (~3 KB) with overwrite protection
+  * Downloads and verifies SHA-256 hash match
+  * Validates SVG fallback on missing key
+  * Validates private document public route rejection (HTTP 403)
+  * Validates authorized document endpoint enforcement (HTTP 401 / 403 / 200)
+  * Validates idempotency
+  * Validates cleanup scoped to isolated prefix
+  * 4. CLI execution safeguards fail fast with exit code 1 on safety violations.
+  */
 
 import { spawnSync } from 'child_process';
 import path from 'path';
@@ -32,7 +32,7 @@ let failedTests = 0;
 function assert(condition, message) {
   totalTests++;
   if (condition) {
-    console.log(`  ✓ PASS: ${message}`);
+    console.log(`   PASS: ${message}`);
     passedTests++;
   } else {
     console.error(`  ✗ FAIL: ${message}`);
@@ -44,9 +44,8 @@ console.log('\n===============================================================')
 console.log('ISOLATED R2 TEST SAFEGUARD & WORKFLOW VERIFICATION');
 console.log('===============================================================\n');
 
-// -------------------------------------------------------------------
 // TEST GROUP 1: Safety Validation Unit Checks
-// -------------------------------------------------------------------
+
 console.log('--- TEST GROUP 1: Safety Validation Unit Checks ---');
 
 // 1.1 Blocking production bucket
@@ -79,9 +78,8 @@ assert(!checkMissingBucket.safe, 'Blocks execution when bucket name is empty');
 const checkInvalidPrefix = validateTestSafety('odibrick-test-media', 'production/');
 assert(!checkInvalidPrefix.safe, 'Blocks execution when prefix is not strictly "isolated-test/"');
 
-// -------------------------------------------------------------------
 // TEST GROUP 2: Mocked R2 Workflow Simulation
-// -------------------------------------------------------------------
+
 console.log('\n--- TEST GROUP 2: Mocked R2 Client Workflow ---');
 
 async function testMockWorkflow() {
@@ -166,9 +164,8 @@ async function testMockWorkflow() {
 
 await testMockWorkflow();
 
-// -------------------------------------------------------------------
 // TEST GROUP 3: CLI Process Invocations
-// -------------------------------------------------------------------
+
 console.log('\n--- TEST GROUP 3: CLI Execution Safeguards ---');
 
 // 3.1 Attempting to run --execute against production bucket

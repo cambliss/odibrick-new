@@ -67,9 +67,9 @@ async function backupLocalDatabase() {
   const stats = fs.statSync(backupFilePath);
   const checksum = computeFileHash(backupFilePath);
 
-  console.log('✓ Local Dump Exit Code: 0 (SUCCESS)');
-  console.log(`✓ Backup File Size:    ${stats.size} bytes (${(stats.size / 1024 / 1024).toFixed(2)} MB)`);
-  console.log(`✓ SHA-256 Checksum:    ${checksum}`);
+  console.log(' Local Dump Exit Code: 0 (SUCCESS)');
+  console.log(` Backup File Size:    ${stats.size} bytes (${(stats.size / 1024 / 1024).toFixed(2)} MB)`);
+  console.log(` SHA-256 Checksum:    ${checksum}`);
 
   // Verification of content
   const content = fs.readFileSync(backupFilePath, 'utf8');
@@ -80,10 +80,10 @@ async function backupLocalDatabase() {
   const hasMigrations = content.includes('INSERT INTO `schema_migrations`');
 
   console.log('Content Validations:');
-  console.log(`  • Structure headers present: ${hasDropTable && hasCreateTable ? 'YES ✓' : 'NO ✗'}`);
-  console.log(`  • Users data present:        ${hasInsertUsers ? 'YES ✓' : 'NO ✗'}`);
-  console.log(`  • Properties data present:   ${hasInsertProperties ? 'YES ✓' : 'NO ✗'}`);
-  console.log(`  • Migrations table present:  ${hasMigrations ? 'YES ✓' : 'NO ✗'}`);
+  console.log(`  • Structure headers present: ${hasDropTable && hasCreateTable ? 'YES ' : 'NO ✗'}`);
+  console.log(`  • Users data present:        ${hasInsertUsers ? 'YES ' : 'NO ✗'}`);
+  console.log(`  • Properties data present:   ${hasInsertProperties ? 'YES ' : 'NO ✗'}`);
+  console.log(`  • Migrations table present:  ${hasMigrations ? 'YES ' : 'NO ✗'}`);
 
   return {
     filePath: backupFilePath,
@@ -135,7 +135,7 @@ async function verifyLocalRestoreInTempDatabase(localBackup) {
       throw new Error(`mysql restore into temp DB failed: ${restoreProc.stderr || restoreProc.error}`);
     }
 
-    console.log('✓ Restore Exit Code: 0 (SUCCESS)');
+    console.log(' Restore Exit Code: 0 (SUCCESS)');
 
     const tempConn = await mysql.createConnection({
       host: localHost,
@@ -146,7 +146,7 @@ async function verifyLocalRestoreInTempDatabase(localBackup) {
     });
 
     const [tables] = await tempConn.query("SHOW FULL TABLES WHERE Table_type = 'BASE TABLE'");
-    console.log(`✓ Restored Base Tables Count: ${tables.length} / 100`);
+    console.log(` Restored Base Tables Count: ${tables.length} / 100`);
 
     const [[userCount]] = await tempConn.query('SELECT COUNT(*) as c FROM users');
     const [[propCount]] = await tempConn.query('SELECT COUNT(*) as c FROM properties');
@@ -154,18 +154,18 @@ async function verifyLocalRestoreInTempDatabase(localBackup) {
     const [[agrCount]] = await tempConn.query('SELECT COUNT(*) as c FROM agreements');
     const [[payCount]] = await tempConn.query('SELECT COUNT(*) as c FROM payments');
 
-    console.log(`✓ Restored Users Count:       ${userCount.c} (Expected: 47)`);
-    console.log(`✓ Restored Properties Count:  ${propCount.c} (Expected: 77)`);
-    console.log(`✓ Restored Images Count:      ${imgCount.c} (Expected: 230)`);
-    console.log(`✓ Restored Agreements Count:  ${agrCount.c} (Expected: 25)`);
-    console.log(`✓ Restored Payments Count:    ${payCount.c} (Expected: 354)`);
+    console.log(` Restored Users Count:       ${userCount.c} (Expected: 47)`);
+    console.log(` Restored Properties Count:  ${propCount.c} (Expected: 77)`);
+    console.log(` Restored Images Count:      ${imgCount.c} (Expected: 230)`);
+    console.log(` Restored Agreements Count:  ${agrCount.c} (Expected: 25)`);
+    console.log(` Restored Payments Count:    ${payCount.c} (Expected: 354)`);
 
     await tempConn.end();
   } finally {
     console.log(`Dropping temporary validation database ${tempDbName}...`);
     await rootConn.query(`DROP DATABASE IF EXISTS \`${tempDbName}\``);
     await rootConn.end();
-    console.log('✓ Temporary validation database safely dropped.');
+    console.log(' Temporary validation database safely dropped.');
   }
 }
 
@@ -174,7 +174,7 @@ async function main() {
   await verifyLocalRestoreInTempDatabase(localBackup);
 
   console.log('\n========================================================');
-  console.log('PHASE 2 LOCAL BACKUP SUMMARY & ARTIFACT');
+  console.log('LOCAL BACKUP SUMMARY & ARTIFACT');
   console.log('========================================================');
   console.log(JSON.stringify(localBackup, null, 2));
 }

@@ -1,4 +1,4 @@
-# Odibrick Partner Onboarding — ClamAV Antivirus Integration & Zero-Subscription Production Assessment
+# Odibrick Partner Onboarding - ClamAV Antivirus Integration & Zero-Subscription Production Assessment
 
 > [!IMPORTANT]
 > **Security Policy:** Every KYC document uploaded by prospective Agents and Builders MUST pass a confirmed positive antivirus scan (`CLEAN`) bound to its immutable SHA-256 content hash before KYC reviewers may download or approve it. Any scanner outage, timeout, or inconclusive response **fails closed to `QUARANTINED`**.
@@ -18,7 +18,7 @@ docker run -d --rm \
 - **Verified Image:** `clamav/clamav:stable` (`sha256:cc5dfc094ba3afcec914ce00a860e9263d24ac6625131fc69c943cdd2bae5f56`)
 - **Verified Engine / Signature DB:** `ClamAV 1.5.5` (`daily.cld` 82.3 MB + `main.cvd` 84.9 MB + `bytecode.cvd` 275 KB = **168 MB** on disk, initialized & refreshed via `freshclam`).
 - **Network Isolation:** Bind strictly to `127.0.0.1:3310` or a private Docker internal network. **NEVER expose TCP port 3310 to the public internet.**
-- **Health Check:** `zPING\0` → `PONG`, `zVERSION\0` → `ClamAV 1.5.5/...`.
+- **Health Check:** `zPING\0` -> `PONG`, `zVERSION\0` -> `ClamAV 1.5.5/...`.
 
 ---
 
@@ -29,10 +29,10 @@ docker run -d --rm \
 | Idle RAM Footprint | **1.016 GiB** (`~1,040 MiB` with `main.cvd` + `daily.cld` loaded) |
 | Idle CPU Usage | **0.01%** |
 | Signature DB Disk Size | **168 MB** |
-| Cold Startup + `freshclam` Init | ~15–25 seconds |
-| Clean PDF Scan Latency | **9–13 ms** |
-| Clean JPEG / PNG Scan Latency | **4–8 ms** |
-| EICAR Detection Latency | **6–10 ms** (`Eicar-Test-Signature FOUND`) |
+| Cold Startup + `freshclam` Init | ~15-25 seconds |
+| Clean PDF Scan Latency | **9-13 ms** |
+| Clean JPEG / PNG Scan Latency | **4-8 ms** |
+| EICAR Detection Latency | **6-10 ms** (`Eicar-Test-Signature FOUND`) |
 
 ---
 
@@ -40,13 +40,13 @@ docker run -d --rm \
 
 | Option | Feasibility at \$0/month | Security & Operational Verdict |
 | :--- | :--- | :--- |
-| **A. ClamAV alongside existing Render API** | **INFEASIBLE (OOM)** | Render Free Web Service provides **512 MiB RAM**. ClamAV alone requires **≥1.02 GiB RAM** at idle — running side-by-side causes immediate OOM kills. |
-| **B. Separate private cloud scanning service** | **INFEASIBLE at \$0/month** | Requires ≥2 GiB RAM private container (typically \$15–\$25/month on Render/Fly/AWS). Free-tier cloud containers lack ≥1.5 GiB RAM and private networking. |
+| **A. ClamAV alongside existing Render API** | **INFEASIBLE (OOM)** | Render Free Web Service provides **512 MiB RAM**. ClamAV alone requires **≥1.02 GiB RAM** at idle - running side-by-side causes immediate OOM kills. |
+| **B. Separate private cloud scanning service** | **INFEASIBLE at \$0/month** | Requires ≥2 GiB RAM private container (typically \$15-\$25/month on Render/Fly/AWS). Free-tier cloud containers lack ≥1.5 GiB RAM and private networking. |
 | **C. Outbound-only isolated scanning worker on existing office workstation/server** | **FEASIBLE at \$0/month** *(with strict hardening)* | Runs `clamav/clamav:stable` + a least-privilege outbound-only worker on an existing company Linux/Windows Docker host (≥4 GiB RAM). **Zero inbound ports exposed**, outbound HTTPS-only polling of `partner_document_scan_jobs`, strong per-worker bearer/HMAC auth, short-lived signed download of pending objects, immediate temp-file wipe, and server-side SHA-256 + audit verification. |
 
 ### Production Launch Decision
 - If an isolated company-controlled office/server host with ≥4 GiB RAM, full-disk encryption, UPS/uptime monitoring, and outbound-only worker credentials is available: **Option C** is the only viable zero-subscription architecture.
-- If 24/7 cloud-managed availability is required without managing an office workstation: a **paid private 2 GiB scanning service (Option B)** is required — **do NOT weaken fail-closed quarantine** or expose ClamAV TCP 3310 publicly.
+- If 24/7 cloud-managed availability is required without managing an office workstation: a **paid private 2 GiB scanning service (Option B)** is required - **do NOT weaken fail-closed quarantine** or expose ClamAV TCP 3310 publicly.
 
 ---
 

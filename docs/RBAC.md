@@ -6,7 +6,7 @@ from that file, not from intent.
 
 A user can hold several roles; their effective permission set is the union.
 `GET /api/auth/me` returns the resolved set, and the frontend navigation hides what a
-user cannot reach — but the guards on the server are what actually enforce it.
+user cannot reach - but the guards on the server are what actually enforce it.
 
 ---
 
@@ -14,14 +14,14 @@ user cannot reach — but the guards on the server are what actually enforce it.
 
 | Code | Name | Staff | Purpose |
 | --- | --- | :---: | --- |
-| `SUPER_ADMIN` | Super admin | ✓ | Full platform control |
-| `ADMIN` | Admin | ✓ | Operational management |
-| `LEGAL_TEAM` | Legal team | ✓ | Agreements, clauses, consultations |
-| `KYC_TEAM` | Verification team | ✓ | User and property verification |
-| `MARKETING_TEAM` | Cambliss marketing | ✓ | Packages and campaigns |
-| `PROPERTY_MANAGER` | Property manager | ✓ | Inspections and maintenance |
-| `SUPPORT_TEAM` | Support | ✓ | Tickets and escalations |
-| `INSURANCE_PARTNER` | Insurance partner | ✓ | Quotes, policies, claims handoff |
+| `SUPER_ADMIN` | Super admin |  | Full platform control |
+| `ADMIN` | Admin |  | Operational management |
+| `LEGAL_TEAM` | Legal team |  | Agreements, clauses, consultations |
+| `KYC_TEAM` | Verification team |  | User and property verification |
+| `MARKETING_TEAM` | Cambliss marketing |  | Packages and campaigns |
+| `PROPERTY_MANAGER` | Property manager |  | Inspections and maintenance |
+| `SUPPORT_TEAM` | Support |  | Tickets and escalations |
+| `INSURANCE_PARTNER` | Insurance partner |  | Quotes, policies, claims handoff |
 | `OWNER` | Property owner | | Lists and manages own properties |
 | `TENANT` | Tenant | | Searches, applies, rents |
 | `AGENT` | Agent | | Property inventory and leads |
@@ -71,34 +71,34 @@ returns `403` for anything else, and a unit test holds that line.
 
 | Permission | ADMIN | LEGAL | KYC | MKTG | PROP MGR | SUPPORT | INSURER | OWNER/AGENT/BUILDER | TENANT |
 | --- | :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: |
-| `user.read` | ✓ | | | | | ✓ | | | |
-| `user.manage` | ✓ | | | | | | | | |
-| `kyc.read` | ✓ | ✓ | ✓ | | | | | | |
-| `kyc.review` | ✓ | | ✓ | | | | | | |
-| `property.create` | | | | | | | | ✓ | |
-| `property.update.own` | | | | | | | | ✓ | |
-| `property.moderate` | ✓ | | ✓ | | | | | | |
-| `property.read.private` | ✓ | ✓ | ✓ | | ✓ | | | | |
-| `application.decide` | | | | | | | | ✓ | |
-| `legal.case.manage` | | ✓ | | | | | | | |
-| `agreement.draft` | | ✓ | | | | | | | |
-| `agreement.approve` | | ✓ | | | | | | | |
-| `agreement.sign` | | | | | | | | ✓ | ✓ |
-| `payment.read` | ✓ | | | | | ✓ | | ✓ | ✓ |
-| `payment.manage` | ✓ | | | | | | | | |
-| `commission.manage` | ✓ | | | | | | | | |
-| `marketing.package.manage` | ✓ | | | ✓ | | | | | |
-| `campaign.manage` | ✓ | | | ✓ | | | | | |
-| `inspection.create` | | | | | ✓ | | | | ✓ |
-| `inspection.acknowledge` | | | | | ✓ | | | ✓ | ✓ |
-| `maintenance.manage` | ✓ | | | | ✓ | | | | |
-| `insurance.manage` | ✓ | | | | | | ✓ | | |
-| `dispute.manage` | ✓ | ✓ | | | | | | | |
-| `support.manage` | ✓ | | | | | ✓ | | | |
-| `document.read.any` | | ✓ | | | | | | | |
-| `settings.manage` | ✓ | | | | | | | | |
-| `audit.read` | ✓ | | | | | | | | |
-| `analytics.read` | ✓ | | | ✓ | | | | | |
+| `user.read` |  | | | | |  | | | |
+| `user.manage` |  | | | | | | | | |
+| `kyc.read` |  |  |  | | | | | | |
+| `kyc.review` |  | |  | | | | | | |
+| `property.create` | | | | | | | |  | |
+| `property.update.own` | | | | | | | |  | |
+| `property.moderate` |  | |  | | | | | | |
+| `property.read.private` |  |  |  | |  | | | | |
+| `application.decide` | | | | | | | |  | |
+| `legal.case.manage` | |  | | | | | | | |
+| `agreement.draft` | |  | | | | | | | |
+| `agreement.approve` | |  | | | | | | | |
+| `agreement.sign` | | | | | | | |  |  |
+| `payment.read` |  | | | | |  | |  |  |
+| `payment.manage` |  | | | | | | | | |
+| `commission.manage` |  | | | | | | | | |
+| `marketing.package.manage` |  | | |  | | | | | |
+| `campaign.manage` |  | | |  | | | | | |
+| `inspection.create` | | | | |  | | | |  |
+| `inspection.acknowledge` | | | | |  | | |  |  |
+| `maintenance.manage` |  | | | |  | | | | |
+| `insurance.manage` |  | | | | | |  | | |
+| `dispute.manage` |  |  | | | | | | | |
+| `support.manage` |  | | | | |  | | | |
+| `document.read.any` | |  | | | | | | | |
+| `settings.manage` |  | | | | | | | | |
+| `audit.read` |  | | | | | | | | |
+| `analytics.read` |  | | |  | | | | | |
 
 ---
 
@@ -112,7 +112,7 @@ words into a contract.
 
 **`LEGAL_TEAM` holds both `agreement.draft` and `agreement.approve`, but a single
 person should not.** The permissions are separate so you can split them across two
-accounts, and the service refuses to approve a version other than the current one —
+accounts, and the service refuses to approve a version other than the current one -
 which means a drafter cannot slip an edit past an approval. In production, give
 drafting and approval to different people.
 
@@ -152,7 +152,7 @@ SELECT r.id, p.id FROM roles r JOIN permissions p
 WHERE r.code = 'SUPPORT_TEAM';
 ```
 
-Do not edit `006_reference_data.sql` after it has been applied — the migration runner
+Do not edit `006_reference_data.sql` after it has been applied - the migration runner
 checksums it and will warn you. Adding a new permission means adding the row *and*
 the `@RequirePermissions()` decorator that consumes it; a permission nothing checks is
 worse than no permission, because it looks like a control.

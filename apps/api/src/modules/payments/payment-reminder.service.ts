@@ -40,9 +40,7 @@ export class PaymentReminderService {
     private readonly audit: AuditService,
   ) {}
 
-  /**
-   * Safe hourly scheduled execution.
-   */
+  // Safe hourly scheduled execution.
   @Cron(CronExpression.EVERY_HOUR)
   async handleHourlyCron() {
     this.logger.log('Starting scheduled hourly payment reminder run...');
@@ -57,9 +55,9 @@ export class PaymentReminderService {
   }
 
   /**
-   * Main idempotent payment reminder & escalation processor.
-   * Can be called by scheduled cron or manual admin test endpoint with targetDate override.
-   */
+    * Main idempotent payment reminder & escalation processor.
+    * Can be called by scheduled cron or manual admin test endpoint with targetDate override.
+    */
   async processDueReminders(targetDate?: string, actor?: AuthUser): Promise<ReminderRunStats> {
     const todayStr = targetDate || new Date().toISOString().slice(0, 10);
     const today = new Date(todayStr);
@@ -353,15 +351,13 @@ export class PaymentReminderService {
     return stats;
   }
 
-  /**
-   * Deterministic idempotency checker querying audit_logs.
-   */
+  // Deterministic idempotency checker querying audit_logs.
   private async checkAlreadySent(paymentId: number, stage: string, idempotencyKey: string): Promise<boolean> {
     const existing = await this.db.one<any>(
-      `SELECT id FROM audit_logs 
-        WHERE action = 'payment.reminder_sent' 
-          AND object_type = 'payment' 
-          AND object_id = ? 
+      `SELECT id FROM audit_logs
+        WHERE action = 'payment.reminder_sent'
+          AND object_type = 'payment'
+          AND object_id = ?
           AND (
             metadata LIKE ?
             OR metadata LIKE ?
@@ -374,9 +370,7 @@ export class PaymentReminderService {
     return !!existing;
   }
 
-  /**
-   * Retrieve reminder history for a specific payment.
-   */
+  // Retrieve reminder history for a specific payment.
   async getPaymentReminders(paymentId: number) {
     const auditEntries = await this.db.query(
       `SELECT id, action, object_id, metadata, created_at
@@ -411,9 +405,7 @@ export class PaymentReminderService {
     });
   }
 
-  /**
-   * Retrieve active payment escalations for Odibrick Management.
-   */
+  // Retrieve active payment escalations for Odibrick Management.
   async getPaymentEscalations(filters: { minDaysOverdue?: number; stage?: string; limit?: number; asOfDate?: string }) {
     let minDays = 1;
     if (filters.minDaysOverdue !== undefined && filters.minDaysOverdue !== null) {
@@ -441,11 +433,11 @@ export class PaymentReminderService {
               p.payer_user_id, payer.full_name AS payer_name, payer.email AS payer_email,
               p.payee_user_id, payee.full_name AS payee_name, payee.email AS payee_email,
               p.tenancy_id, t.public_id AS tenancy_public_id, prop.title AS property_title,
-              (SELECT a.created_at FROM audit_logs a 
-                WHERE a.action = 'payment.reminder_sent' AND a.object_type = 'payment' AND a.object_id = p.id 
+              (SELECT a.created_at FROM audit_logs a
+                WHERE a.action = 'payment.reminder_sent' AND a.object_type = 'payment' AND a.object_id = p.id
                 ORDER BY a.id DESC LIMIT 1) AS last_notification_at,
-              (SELECT a.metadata FROM audit_logs a 
-                WHERE a.action = 'payment.reminder_sent' AND a.object_type = 'payment' AND a.object_id = p.id 
+              (SELECT a.metadata FROM audit_logs a
+                WHERE a.action = 'payment.reminder_sent' AND a.object_type = 'payment' AND a.object_id = p.id
                 ORDER BY a.id DESC LIMIT 1) AS last_notification_meta
          FROM payments p
          JOIN users payer ON payer.id = p.payer_user_id

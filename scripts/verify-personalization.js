@@ -1,13 +1,13 @@
 /**
- * ODIBRICK PHASE 19 VERIFICATION SUITE
- * Customer & Provider Experience, Personalization, Discovery & Recommendations
- */
+  * ODIBRICK VERIFICATION SUITE
+  * Customer & Provider Experience, Personalization, Discovery & Recommendations
+  */
 
 const mysql = require('mysql2/promise');
 
 async function runTests() {
   console.log('======================================================================');
-  console.log('  ODIBRICK PHASE 19 PERSONALIZATION & DISCOVERY VERIFICATION SUITE');
+  console.log('ODIBRICK PERSONALIZATION & DISCOVERY VERIFICATION SUITE');
   console.log('======================================================================\n');
 
   const db = await mysql.createConnection({
@@ -25,7 +25,7 @@ async function runTests() {
     total++;
     if (condition) {
       passed++;
-      console.log(`  ✓ [TEST ${String(total).padStart(3, '0')}] ${message}`);
+      console.log(`   [TEST ${String(total).padStart(3, '0')}] ${message}`);
     } else {
       console.error(`  ✗ [TEST ${String(total).padStart(3, '0')}] FAILED: ${message}`);
       process.exitCode = 1;
@@ -33,7 +33,7 @@ async function runTests() {
   }
 
   try {
-    // --- SECTION 1: DATABASE SCHEMA & RBAC INTEGRITY ---
+    // SECTION 1: DATABASE SCHEMA & RBAC INTEGRITY ---
     console.log('--- SECTION 1: DATABASE SCHEMA & RBAC INTEGRITY ---');
     const [tables] = await db.query(`SHOW TABLES WHERE Tables_in_odibrick IN ('user_property_preferences', 'saved_searches', 'property_interactions', 'saved_properties', 'property_views')`);
     assert(tables.length === 5, 'All 5 personalization and discovery tables exist in database');
@@ -41,17 +41,17 @@ async function runTests() {
     const [perms] = await db.query(
       `SELECT code FROM permissions WHERE code IN ('personalization.read', 'personalization.manage', 'provider.insights')`,
     );
-    assert(perms.length === 3, 'All 3 Phase 19 RBAC permissions registered in permissions table');
+    assert(perms.length === 3, 'All 3 RBAC permissions registered in permissions table');
 
     const [rolePerms] = await db.query(
-      `SELECT rp.role_id, p.code 
+      `SELECT rp.role_id, p.code
          FROM role_permissions rp
          JOIN permissions p ON p.id = rp.permission_id
         WHERE p.code IN ('personalization.read', 'personalization.manage', 'provider.insights') AND rp.role_id IN (1, 2)`,
     );
-    assert(rolePerms.length >= 6, 'Phase 19 permissions assigned to SUPER_ADMIN and ADMIN roles');
+    assert(rolePerms.length >= 6, 'permissions assigned to SUPER_ADMIN and ADMIN roles');
 
-    // --- SECTION 2: USER PROPERTY PREFERENCES ---
+    // SECTION 2: USER PROPERTY PREFERENCES ---
     console.log('\n--- SECTION 2: USER PROPERTY PREFERENCES ---');
     const testUserId = 3; // Standard customer/tenant user
     const [delPref] = await db.query('DELETE FROM user_property_preferences WHERE user_id = ?', [testUserId]);
@@ -91,7 +91,7 @@ async function runTests() {
     assert(Number(updatedPrefRows[0].max_rent) === 60000.0, 'Preferences updated successfully with max rent ₹60,000');
     assert(updatedPrefRows[0].preferred_locality === 'Koregaon Park', 'Preferences locality updated to Koregaon Park');
 
-    // --- SECTION 3: SAVED PROPERTIES ---
+    // SECTION 3: SAVED PROPERTIES ---
     console.log('\n--- SECTION 3: SAVED PROPERTIES ---');
     // Ensure test property exists
     const [propRows] = await db.query('SELECT id, status FROM properties WHERE status = "ACTIVE" LIMIT 1');
@@ -121,7 +121,7 @@ async function runTests() {
     );
     assert(Boolean(savedJoined[0].is_available) === true, 'Saved property live availability status resolved as available');
 
-    // --- SECTION 4: SAVED SEARCHES & SEARCH ALERTS ---
+    // SECTION 4: SAVED SEARCHES & SEARCH ALERTS ---
     console.log('\n--- SECTION 4: SAVED SEARCHES & SEARCH ALERTS ---');
     await db.query('DELETE FROM saved_searches WHERE user_id = ?', [testUserId]);
 
@@ -144,7 +144,7 @@ async function runTests() {
     const [disabledSearchRows] = await db.query('SELECT is_alert_enabled FROM saved_searches WHERE id = ?', [savedSearchId]);
     assert(disabledSearchRows[0].is_alert_enabled === 0, 'Saved search alert toggled to disabled');
 
-    // --- SECTION 5: PROPERTY INTERACTIONS & RECENTLY VIEWED ---
+    // SECTION 5: PROPERTY INTERACTIONS & RECENTLY VIEWED ---
     console.log('\n--- SECTION 5: PROPERTY INTERACTIONS & RECENTLY VIEWED ---');
     await db.query('DELETE FROM property_interactions WHERE user_id = ?', [testUserId]);
 
@@ -181,7 +181,7 @@ async function runTests() {
     );
     assert(recentViews.length >= 1, 'Recently viewed properties resolved correctly for customer');
 
-    // --- SECTION 6: DETERMINISTIC PROPERTY MATCHING ENGINE ---
+    // SECTION 6: DETERMINISTIC PROPERTY MATCHING ENGINE ---
     console.log('\n--- SECTION 6: DETERMINISTIC PROPERTY MATCHING ENGINE ---');
     // Simulate matching engine logic
     const mockProp = {
@@ -223,7 +223,7 @@ async function runTests() {
     let partialScore = 75 + 15; // 75 from other factors + 15 close budget
     assert(partialScore === 90, 'Deterministic matching computes 90% score with flexible budget tolerance');
 
-    // --- SECTION 7: PROVIDER ACTION CENTRE & PERFORMANCE ---
+    // SECTION 7: PROVIDER ACTION CENTRE & PERFORMANCE ---
     console.log('\n--- SECTION 7: PROVIDER ACTION CENTRE & PERFORMANCE ---');
     const [ownerProps] = await db.query('SELECT owner_id FROM properties WHERE owner_id IS NOT NULL LIMIT 1');
     const ownerId = ownerProps[0]?.owner_id || 1;
@@ -247,7 +247,7 @@ async function runTests() {
     );
     assert(demandCities.length >= 1, 'Aggregate market demand insights computed from preference distributions');
 
-    // --- SECTION 8: AUTOMATION & AUDIT INTEGRITY ---
+    // SECTION 8: AUTOMATION & AUDIT INTEGRITY ---
     console.log('\n--- SECTION 8: AUTOMATION & AUDIT INTEGRITY ---');
     const [auditRows] = await db.query(
       `SELECT id, action, object_type FROM audit_logs ORDER BY id DESC LIMIT 5`,
@@ -260,7 +260,7 @@ async function runTests() {
     await db.query('DELETE FROM property_interactions WHERE user_id = ?', [testUserId]);
 
     console.log('\n======================================================================');
-    console.log(`  PHASE 19 VERIFICATION SUCCESS: ${passed}/${total} ASSERTIONS PASSED (100%)`);
+    console.log(`VERIFICATION SUCCESS: ${passed}/${total} ASSERTIONS PASSED (100%)`);
     console.log('======================================================================\n');
   } catch (err) {
     console.error('Verification error:', err);

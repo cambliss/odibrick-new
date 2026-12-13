@@ -1,11 +1,10 @@
 /**
- * Shared photograph upload validation & lightweight browser-side compression
- * (Phase 8G.3A.1 — FINDING-2).
- *
- * - Partner onboarding mode (`PARTNER_ONBOARDING`): 4 MiB (4,194,304 bytes) max per
- *   photograph, staying safely below Netlify Functions' 6 MiB base64 event payload limit.
- * - FULL mode: preserves the existing 10 MiB (10,485,760 bytes) limit unchanged.
- */
+  * Shared photograph upload validation & lightweight browser-side compression
+  *
+  * Partner onboarding mode (`PARTNER_ONBOARDING`): 4 MiB (4,194,304 bytes) max per
+  * photograph, staying safely below Netlify Functions' 6 MiB base64 event payload limit.
+  * FULL mode: preserves the existing 10 MiB (10,485,760 bytes) limit unchanged.
+  */
 
 export const PARTNER_MAX_PHOTO_BYTES = 4 * 1024 * 1024; // 4 MiB
 export const FULL_MAX_PHOTO_BYTES = 10 * 1024 * 1024; // 10 MiB
@@ -118,9 +117,9 @@ export type PreparePhotoResult =
   | { ok: false; error: string };
 
 /**
- * Validates and (in partner mode, when > 4 MiB) compresses supported raster photographs
- * client-side while preserving aspect ratio, valid MIME/extension, and browser memory safety.
- */
+  * Validates and (in partner mode, when > 4 MiB) compresses supported raster photographs
+  * client-side while preserving aspect ratio, valid MIME/extension, and browser memory safety.
+  */
 export async function preparePhotoForUpload(
   file: File,
   options: { partnerMode: boolean },

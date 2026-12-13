@@ -38,13 +38,13 @@ export interface AuthUser {
   permissions: string[];
   /** Standard JWT `iat` (epoch seconds) when authenticated via access token. */
   tokenIssuedAt?: number;
-  /** Monotonic database-backed session version carried in the access token (`sv`). */
+  /** database-backed session version carried in the access token (`sv`). */
   sessionVersion?: number;
-  /** Phase 9D.1: Staff MFA assurance claim verified via TOTP or recovery code. */
+  /** Staff MFA assurance claim verified via TOTP or recovery code. */
   mfaVerified?: boolean;
   /** Epoch seconds when staff MFA was verified for this session. */
   mfaVerifiedAt?: number;
-  /** Computed server-side from authoritative DB state; never read from JWT or client input. */
+  /** Computed server-side from DB state; never read from JWT or client input. */
   partnerOnboarding?: PartnerOnboardingCapability;
 }
 

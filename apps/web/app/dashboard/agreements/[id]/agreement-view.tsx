@@ -203,7 +203,7 @@ export function AgreementView({
 
   return (
     <div className="space-y-6">
-      {/* ------------------------------------------------------------- HEADER */}
+      {/* HEADER */}
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <div className="flex items-center gap-2">
@@ -251,7 +251,7 @@ export function AgreementView({
         </div>
       </div>
 
-      {/* ------------------------------------------------------- STATUS BANNER */}
+      {/* STATUS BANNER */}
       {isExecuted ? (
         <div className="rounded-card border border-seal/30 bg-seal-soft/40 p-4 sm:p-5 flex flex-wrap items-center justify-between gap-4">
           <div className="flex items-center gap-3">
@@ -271,8 +271,7 @@ export function AgreementView({
         <div className="rounded-card border border-ochre/40 bg-ochre-soft/30 p-4 sm:p-5 flex items-center justify-between gap-4">
           <div className="flex items-center gap-3">
             <div className="flex h-10 w-10 items-center justify-center rounded-full bg-ochre text-white font-bold text-lg">
-              ℹ
-            </div>
+              </div>
             <div>
               <p className="font-semibold text-ink">
                 {feePaid && !(stampVerified || stampNotApplicable)
@@ -299,8 +298,7 @@ export function AgreementView({
         <div className="rounded-card border border-ochre/40 bg-ochre-soft/30 p-4 sm:p-5 flex items-center justify-between gap-4">
           <div className="flex items-center gap-3">
             <div className="flex h-10 w-10 items-center justify-center rounded-full bg-ochre text-white font-bold text-lg">
-              ℹ
-            </div>
+              </div>
             <div>
               <p className="font-semibold text-ink">Approved Agreement · Awaiting Signature</p>
               <p className="text-xs sm:text-sm text-muted">
@@ -315,7 +313,7 @@ export function AgreementView({
         </div>
       )}
 
-      {/* ------------------------------------------------------- MAIN GRID */}
+      {/* MAIN GRID */}
       <div className="grid gap-6 lg:grid-cols-3">
         {/* Left 2 Cols: Agreement Document */}
         <div className="lg:col-span-2 space-y-6">

@@ -45,11 +45,11 @@ export interface FirebaseProviderConfig {
 }
 
 /**
- * Production Firebase Admin SDK phone-verification provider.
- * Strictly validates projectId, issuer, audience, signature, sign_in_provider === 'phone',
- * Indian E.164 phone number, and fresh auth_time (never treats a refreshed token as a new verification).
- * Refuses emulator/unsigned tokens in production.
- */
+  * Production Firebase Admin SDK phone-verification provider.
+  * validates projectId, issuer, audience, signature, sign_in_provider === 'phone',
+  * Indian E.164 phone number, and fresh auth_time (never treats a refreshed token as a new verification).
+  * Refuses emulator/unsigned tokens in production.
+  */
 export class FirebaseMobileVerificationProvider implements MobileVerificationProvider {
   readonly name = 'firebase';
   private readonly maxAuthAgeSeconds: number;
@@ -179,9 +179,7 @@ export function validateDecodedFirebasePhoneClaims(
   };
 }
 
-/**
- * Disabled fail-closed provider when MOBILE_VERIFICATION_PROVIDER is unset/disabled.
- */
+// Disabled fail-closed provider when MOBILE_VERIFICATION_PROVIDER is unset/disabled.
 export class DisabledMobileVerificationProvider implements MobileVerificationProvider {
   readonly name = 'disabled';
 

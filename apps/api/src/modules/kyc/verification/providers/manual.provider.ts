@@ -7,10 +7,10 @@ import {
 } from '../provider.interface';
 
 /**
- * Safe default provider: performs no automated verification and always answers
- * INCONCLUSIVE, which routes every case to the KYC team. It is not
- * authoritative and cannot approve anything.
- */
+  * Safe default provider: performs no automated verification and always answers
+  * INCONCLUSIVE, which routes every case to the KYC team. It is not
+  * and cannot approve anything.
+  */
 @Injectable()
 export class ManualProvider implements KycVerificationProvider {
   readonly key = 'manual';

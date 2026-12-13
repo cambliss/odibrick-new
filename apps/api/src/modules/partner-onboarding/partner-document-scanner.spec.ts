@@ -7,7 +7,7 @@ import {
   validateAndScanKycDocument,
 } from './partner-document-scanner';
 
-describe('Phase 9D.3 — KYC Document Scanner & Quarantine Hardening', () => {
+describe('KYC Document Scanner & Quarantine Hardening', () => {
   it('parseClamAvVersionInfo parses engine, signature version, and enforces freshness threshold', () => {
     const freshDate = new Date(Date.now() - 2 * 3_600_000).toUTCString();
     const fresh = parseClamAvVersionInfo(`ClamAV 1.5.5/28205/${freshDate}`, 72);

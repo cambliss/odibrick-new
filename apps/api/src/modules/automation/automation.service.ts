@@ -31,9 +31,9 @@ export class AutomationService {
   ) {}
 
   /**
-   * Central Event Dispatcher & Workflow Rule Orchestrator.
-   * Business modules call emit(event) to trigger governed automation.
-   */
+    * Central Event Dispatcher & Workflow Rule Orchestrator.
+    * Business modules call emit(event) to trigger governed automation.
+    */
   async emit(
     eventDto: BusinessEvent | EmitEventDto,
     actor?: AuthUser,

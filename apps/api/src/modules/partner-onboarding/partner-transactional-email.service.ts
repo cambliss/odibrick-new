@@ -22,10 +22,10 @@ export interface DispatchTrackedEmailInput {
   rendered: RenderedEmailTemplate;
   tags?: string[];
   /**
-   * True ONLY for non-token, non-OTP status notifications (APP_SUBMITTED, KYC_APPROVED, KYC_REJECTED).
-   * MUST be false for PARTNER_EMAIL_OTP, PARTNER_ACTIVATION_INVITE, PARTNER_ACTIVATION_EXPIRED_RESEND,
-   * and PARTNER_MORE_INFO_REQUIRED (token-bearing emails require controlled token regeneration).
-   */
+    * True ONLY for non-token, non-OTP status notifications (APP_SUBMITTED, KYC_APPROVED, KYC_REJECTED).
+    * MUST be false for PARTNER_EMAIL_OTP, PARTNER_ACTIVATION_INVITE, PARTNER_ACTIVATION_EXPIRED_RESEND,
+    * and PARTNER_MORE_INFO_REQUIRED (token-bearing emails require controlled token regeneration).
+    */
   allowScheduledRetry: boolean;
   /** Non-sensitive template metadata for bounded retries ONLY (NEVER contains OTPs or raw tokens). */
   safeRetrySummary?: Record<string, string | number | boolean | null>;
@@ -55,16 +55,16 @@ const NON_RETRYABLE_TEMPLATES = new Set<string>([
 ]);
 
 /**
- * Governed transactional email orchestrator for all Partner Onboarding & KYC notifications.
- *
- * Enforces:
- *  - Account-wide rolling 24h daily sending budget (default 250, safely below Brevo Free's 300/day).
- *  - Reserved essential capacity (default 60) for activation & KYC decision emails.
- *  - Idempotency via UNIQUE partner_notification_deliveries.idempotency_key (prevents duplicate sends).
- *  - Explicit distinction between provider ACCEPTED vs FAILED / TIMED_OUT_UNCERTAIN / SKIPPED_DISABLED / BUDGET_EXCEEDED.
- *  - Zero plaintext OTPs or activation/correction tokens persisted in notification records.
- *  - Never throws out of committed KYC decisions; records sanitized errors for Ops visibility.
- */
+  * Governed transactional email orchestrator for all Partner Onboarding & KYC notifications.
+  *
+  * Enforces:
+  * Account-wide rolling 24h daily sending budget (default 250, safely below Brevo Free's 300/day).
+  * Reserved essential capacity (default 60) for activation & KYC decision emails.
+  * Idempotency via UNIQUE partner_notification_deliveries.idempotency_key (prevents duplicate sends).
+  * Explicit distinction between provider ACCEPTED vs FAILED / TIMED_OUT_UNCERTAIN / SKIPPED_DISABLED / BUDGET_EXCEEDED.
+  * Zero plaintext OTPs or activation/correction tokens persisted in notification records.
+  * Never throws out of committed KYC decisions; records sanitized errors for Ops visibility.
+  */
 @Injectable()
 export class PartnerTransactionalEmailService {
   private readonly logger = new Logger(PartnerTransactionalEmailService.name);
@@ -266,7 +266,7 @@ export class PartnerTransactionalEmailService {
     const deliveryId = reservation.deliveryId;
 
     // 3. Dispatch via configured EmailProvider (never throws out of committed KYC flows;
-    //    allowRetries=false for OTP & token-bearing emails prevents adapter-level retry bypass)
+    // allowRetries=false for OTP & token-bearing emails prevents adapter-level retry bypass)
     let result;
     try {
       result = await this.emailProvider.send({
@@ -348,9 +348,9 @@ export class PartnerTransactionalEmailService {
   }
 
   /**
-   * Concurrency-safe bounded retry processor for non-token, non-OTP status notifications.
-   * Uses an atomic UPDATE claim so concurrent workers cannot claim the same delivery row.
-   */
+    * Concurrency-safe bounded retry processor for non-token, non-OTP status notifications.
+    * Uses an atomic UPDATE claim so concurrent workers cannot claim the same delivery row.
+    */
   async claimAndProcessDueRetries(workerId: string, batchSize = 5): Promise<{ claimed: number; accepted: number; failed: number }> {
     const cleanWorker = workerId.slice(0, 60);
     await this.db.execute(

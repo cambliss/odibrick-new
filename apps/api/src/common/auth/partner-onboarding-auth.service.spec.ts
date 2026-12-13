@@ -7,7 +7,7 @@ import { ContactVerifiedGuard } from './contact-verified.guard';
 import { DatabaseService } from '../database/database.service';
 import { AuthUser } from './auth.types';
 
-describe('Phase 8B — Application Access Mode Configuration', () => {
+describe('Application Access Mode Configuration', () => {
   it('defaults to FULL when APP_ACCESS_MODE is unset and not required', () => {
     expect(resolveAppAccessMode({ rawMode: '', requireExplicitMode: false })).toBe('FULL');
     expect(resolveAppAccessMode({ rawMode: undefined, requireExplicitMode: false })).toBe('FULL');
@@ -39,7 +39,7 @@ describe('Phase 8B — Application Access Mode Configuration', () => {
   });
 });
 
-describe('Phase 8B — PartnerOnboardingAuthService', () => {
+describe('PartnerOnboardingAuthService', () => {
   let db: jest.Mocked<Partial<DatabaseService>>;
 
   const makeService = (mode: 'FULL' | 'PARTNER_ONBOARDING') => {
@@ -184,7 +184,7 @@ describe('Phase 8B — PartnerOnboardingAuthService', () => {
   });
 });
 
-describe('Phase 8B — Scoped ContactVerifiedGuard Exception', () => {
+describe('Scoped ContactVerifiedGuard Exception', () => {
   let reflector: jest.Mocked<Partial<Reflector>>;
   let db: jest.Mocked<Partial<DatabaseService>>;
 
@@ -300,7 +300,7 @@ describe('Phase 8B — Scoped ContactVerifiedGuard Exception', () => {
 
     (db.one as jest.Mock)
       .mockResolvedValueOnce({ status: 'ACTIVE', email_verified_at: null, phone_verified_at: null })
-      .mockResolvedValueOnce(null); // No authoritative DB grant
+      .mockResolvedValueOnce(null); // No DB grant
 
     const ctx = makeCtx({ user: spoofedUser, path: '/api/properties', partnerExempt: true });
     await expect(guard.canActivate(ctx)).rejects.toThrow(ForbiddenException);

@@ -81,7 +81,7 @@ import { PartnerOnboardingModule } from './modules/partner-onboarding/partner-on
     PartnerOnboardingModule,
   ],
   providers: [
-    // SEC-8F2-07: Rate limiting FIRST so burst traffic is rejected before JWT verification,
+    // Rate limiting FIRST so burst traffic is rejected before JWT verification,
     // Argon2id password hashing, or DB eligibility queries; then JWT auth, partner-portal
     // deny-by-default policy (no-op in FULL mode), role/permission checks, and contact OTP gate.
     { provide: APP_GUARD, useClass: AppThrottlerGuard },

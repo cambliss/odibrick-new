@@ -9,11 +9,11 @@ import { pageParams, paginate } from '../../common/util/pagination';
 import { CampaignUpdateDto, CreateOrderDto, PackageDto } from './marketing.dto';
 
 /**
- * The Cambliss marketing marketplace.
- *
- * Listing inventory is free and unlimited — nothing here gates property
- * creation. What is sold is visibility and campaign work.
- */
+  * The Cambliss marketing marketplace.
+  *
+  * Listing inventory is free and unlimited - nothing here gates property
+  * creation. What is sold is visibility and campaign work.
+  */
 @Injectable()
 export class MarketingService {
   constructor(

@@ -60,7 +60,7 @@ type Payment = {
 type Notification = { id: number; title: string; body: string; created_at: string; action_url?: string };
 
 export default async function DashboardPage() {
-  // Restricted partner portal: there is no general dashboard — go straight to My Properties.
+  // Restricted partner portal: there is no general dashboard - go straight to My Properties.
   if (resolveWebAccessMode() === 'PARTNER_ONBOARDING') redirect(PARTNER_HOME);
 
   const [me, summary, tenancies, payments, notifications, customerOverview] = await Promise.all([
@@ -83,7 +83,7 @@ export default async function DashboardPage() {
         <h1 className="mt-2 font-display text-3xl font-semibold">{me.fullName.split(' ')[0]}</h1>
       </div>
 
-      {/* ------------------------------------------------ profile completion */}
+      {/* profile completion */}
       {summary.profileCompletion && !summary.profileCompletion.isComplete ? (
         <Card className="border-ochre/40 bg-ochre-soft/20">
           <CardHeader
@@ -103,7 +103,7 @@ export default async function DashboardPage() {
         </Card>
       ) : null}
 
-      {/* ------------------------------------------------------ next actions */}
+      {/* next actions */}
       <Card>
         <CardHeader
           title="What needs doing"
@@ -143,7 +143,7 @@ export default async function DashboardPage() {
         </div>
       </Card>
 
-      {/* ------------------------------------------------------------- stats */}
+      {/* stats */}
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         {isLister ? (
           <>
@@ -166,7 +166,7 @@ export default async function DashboardPage() {
         )}
       </div>
 
-      {/* -------------------------------------------------- personalized recommendations */}
+      {/* personalized recommendations */}
       {customerOverview?.recommendations?.length ? (
         <Card>
           <CardHeader
@@ -246,7 +246,7 @@ export default async function DashboardPage() {
       ) : null}
 
       <div className="grid gap-6 lg:grid-cols-2">
-        {/* ------------------------------------------------------- tenancies */}
+        {/* tenancies */}
         <Card>
           <CardHeader
             title="Tenancies"
@@ -293,7 +293,7 @@ export default async function DashboardPage() {
           </div>
         </Card>
 
-        {/* --------------------------------------------------------- payments */}
+        {/* payments */}
         <Card>
           <CardHeader
             title="Payments"
@@ -335,7 +335,7 @@ export default async function DashboardPage() {
         </Card>
       </div>
 
-      {/* --------------------------------------------------------- activity */}
+      {/* activity */}
       <Card>
         <CardHeader title="Recent activity" />
         <div className="p-5">

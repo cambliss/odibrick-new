@@ -495,7 +495,7 @@ export function PropertyEditClient({
               <span className="text-seal font-medium">✓ Publication requirement satisfied</span>
             ) : (
               <span className="text-ochre font-medium">
-                ⚠ Needs {4 - photoCount} more photo{4 - photoCount > 1 ? 's' : ''} to meet publication threshold
+                Needs {4 - photoCount} more photo{4 - photoCount > 1 ? 's' : ''} to meet publication threshold
               </span>
             )}
           </div>

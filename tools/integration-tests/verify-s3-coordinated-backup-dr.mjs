@@ -1,10 +1,10 @@
 #!/usr/bin/env node
 /**
- * Reproducible Disposable Integration Test:
- * Verifies coordinated encrypted MySQL 8.4 + S3-compatible backup, exclusion accounting,
- * altered-object INCOMPLETE detection, interrupted-restore sentinel guard, guarded DR restore,
- * post-backup deletion & suspension re-application, and application-key recovery.
- */
+  * Reproducible Disposable Integration Test:
+  * Verifies coordinated encrypted MySQL 8.4 + S3-compatible backup, exclusion accounting,
+  * altered-object INCOMPLETE detection, interrupted-restore sentinel guard, guarded DR restore,
+  * post-backup deletion & suspension re-application, and application-key recovery.
+  */
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';

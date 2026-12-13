@@ -1,8 +1,8 @@
 /**
- * Production seed protection guard (Phase 8E).
- * Prevents demo accounts or sample properties from ever being seeded into
- * production or PARTNER_ONBOARDING databases, while preserving FULL dev seeding.
- */
+  * Production seed protection guard .
+  * Prevents demo accounts or sample properties from ever being seeded into
+  * production or PARTNER_ONBOARDING databases, while preserving FULL dev seeding.
+  */
 const PROD_DB_PATTERN = /(?:^|[_-])(prod|production)(?:$|[_-])/i;
 const PROD_DOMAIN_PATTERN = /(?:^|https?:\/\/)(?:www\.)?odibrick\.com(?:\/|$)/i;
 

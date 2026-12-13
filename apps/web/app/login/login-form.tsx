@@ -45,7 +45,7 @@ export function LoginForm({
       }
       router.refresh();
     } catch (err) {
-      // The API deliberately returns one message for both wrong email and
+      // The API returns one message for both wrong email and
       // wrong password, so this does not leak which accounts exist.
       setError(err instanceof ApiError ? err.message : 'Could not sign in. Try again.');
     } finally {
