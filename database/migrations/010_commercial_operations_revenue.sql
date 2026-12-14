@@ -1,4 +1,6 @@
+-- ============================================================================
 -- ODIBRICK MIGRATION 010: PLATFORM REVENUE, COMMISSION & COMMERCIAL OPERATIONS
+-- ============================================================================
 
 -- 0. Expand period_code in financial_periods if needed
 ALTER TABLE financial_periods MODIFY COLUMN period_code VARCHAR(32) NOT NULL;

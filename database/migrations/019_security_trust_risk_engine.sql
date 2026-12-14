@@ -1,5 +1,7 @@
+-- ============================================================================
 -- ODIBRICK MIGRATION 019: PLATFORM SECURITY, TRUST, FRAUD & RISK MANAGEMENT ENGINE
--- Implementation
+-- Phase 17 Implementation
+-- ============================================================================
 SET NAMES utf8mb4;
 
 -- 1. Register Risk & Security RBAC permissions

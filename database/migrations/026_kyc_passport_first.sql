@@ -1,44 +1,50 @@
+-- ----------------------------------------------------------------------------
 -- 026_kyc_passport_first.sql
--- Passport-first KYC data model (additive only)
+-- Phase 3A: Passport-first KYC data model (additive only)
+--
 -- WHAT THIS DOES
--- * Adds PROCESSING to kyc_records.status and four additive control columns.
--- * Creates kyc_verification_attempts, kyc_identity_documents, kyc_consents.
--- * Adds permissions document.read.kyc and kyc.override and grants them.
+--   * Adds PROCESSING to kyc_records.status and four additive control columns.
+--   * Creates kyc_verification_attempts, kyc_identity_documents, kyc_consents.
+--   * Adds permissions document.read.kyc and kyc.override and grants them.
+--
 -- WHAT THIS DELIBERATELY DOES NOT DO
--- * No UPDATE/DELETE/INSERT on kyc_records or documents. Existing rows,
--- existing VERIFIED statuses and legacy id_reference values are untouched.
--- * No backfilled consent, passport or verification data. Historical users have
--- no kyc_consents / kyc_identity_documents rows, and that is intentional.
--- * No Aadhaar support: kyc_identity_documents.doc_type is constrained to
--- exclude AADHAAR. Enabling it needs a separate legal/privacy review AND a
--- migration that drops chk_kyc_idoc_type.
--- * No unique constraint on number_hmac (duplicates are flagged for manual
--- review, never blocked).
--- * No grant of document.read.any or compliance.read to KYC_TEAM.
+--   * No UPDATE/DELETE/INSERT on kyc_records or documents. Existing rows,
+--     existing VERIFIED statuses and legacy id_reference values are untouched.
+--   * No backfilled consent, passport or verification data. Historical users have
+--     no kyc_consents / kyc_identity_documents rows, and that is intentional.
+--   * No Aadhaar support: kyc_identity_documents.doc_type is constrained to
+--     exclude AADHAAR. Enabling it needs a separate legal/privacy review AND a
+--     migration that drops chk_kyc_idoc_type.
+--   * No unique constraint on number_hmac (duplicates are flagged for manual
+--     review, never blocked).
+--   * No grant of document.read.any or compliance.read to KYC_TEAM.
+--
 -- REQUIREMENTS
--- MySQL 8.0.16+ (CHECK constraints are enforced from 8.0.16; on older 8.0.x they
--- parse but are ignored, and the application layer still enforces the rules).
--- Generated columns (5.7+/8.0). InnoDB. Applied once by database/migrate.js
--- (recorded in schema_migrations with a checksum).
+--   MySQL 8.0.16+ (CHECK constraints are enforced from 8.0.16; on older 8.0.x they
+--   parse but are ignored, and the application layer still enforces the rules).
+--   Generated columns (5.7+/8.0). InnoDB. Applied once by database/migrate.js
+--   (recorded in schema_migrations with a checksum).
+--
 -- ROLLBACK CONSIDERATIONS (documented only - never run automatically)
--- Rollback is manual and must be reviewed because the new tables hold identity
--- evidence once KYC submissions exist:
--- 1. Application must be rolled back first (new code reads these objects).
--- 2. ALTER TABLE kyc_records DROP FOREIGN KEY fk_kyc_current_attempt,
--- DROP FOREIGN KEY fk_kyc_mandatory_doc,
--- DROP COLUMN decision_source, DROP COLUMN decision_version,
--- DROP COLUMN current_attempt_id, DROP COLUMN mandatory_document_id;
--- 3. DROP TABLE kyc_identity_documents, kyc_consents, kyc_verification_attempts;
--- (only after exporting/retention review - data loss).
--- 4. Remove PROCESSING from the status enum ONLY if no row uses it:
--- confirm SELECT COUNT(*) FROM kyc_records WHERE status = 'PROCESSING' = 0.
--- 5. DELETE FROM role_permissions / permissions for document.read.kyc and
--- kyc.override.
+--   Rollback is manual and must be reviewed because the new tables hold identity
+--   evidence once KYC submissions exist:
+--     1. Application must be rolled back first (new code reads these objects).
+--     2. ALTER TABLE kyc_records DROP FOREIGN KEY fk_kyc_current_attempt,
+--          DROP FOREIGN KEY fk_kyc_mandatory_doc,
+--          DROP COLUMN decision_source, DROP COLUMN decision_version,
+--          DROP COLUMN current_attempt_id, DROP COLUMN mandatory_document_id;
+--     3. DROP TABLE kyc_identity_documents, kyc_consents, kyc_verification_attempts;
+--        (only after exporting/retention review - data loss).
+--     4. Remove PROCESSING from the status enum ONLY if no row uses it:
+--        confirm SELECT COUNT(*) FROM kyc_records WHERE status = 'PROCESSING' = 0.
+--     5. DELETE FROM role_permissions / permissions for document.read.kyc and
+--        kyc.override.
+-- ----------------------------------------------------------------------------
 SET NAMES utf8mb4;
 
 -- 1. Verification attempts -----------------------------------------------------
--- Created before kyc_records gets current_attempt_id so the circular
--- reference (kyc_records <-> attempts) is resolved by adding that FK last.
+--    Created before kyc_records gets current_attempt_id so the circular
+--    reference (kyc_records <-> attempts) is resolved by adding that FK last.
 CREATE TABLE IF NOT EXISTS kyc_verification_attempts (
   id               BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
   kyc_record_id    BIGINT UNSIGNED NOT NULL,
@@ -70,10 +76,10 @@ CREATE TABLE IF NOT EXISTS kyc_verification_attempts (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
 -- 2. kyc_records additions (reuses id_type, id_last4, status, legal_name,
--- submitted_at, reviewer_id, reviewed_at, rejection_reason, expires_at,
--- internal_notes, assigned_verifier_id; id_reference is left untouched).
--- The enum list below is the 015 list with PROCESSING appended LAST so MySQL can
--- apply it without rewriting the table.
+--    submitted_at, reviewer_id, reviewed_at, rejection_reason, expires_at,
+--    internal_notes, assigned_verifier_id; id_reference is left untouched).
+--    The enum list below is the 015 list with PROCESSING appended LAST so MySQL can
+--    apply it without rewriting the table.
 ALTER TABLE kyc_records
   MODIFY COLUMN status ENUM('NOT_STARTED','DOCUMENTS_PENDING','SUBMITTED','IN_REVIEW','UNDER_REVIEW',
                             'VERIFIED','REJECTED','EXPIRED','SUSPENDED','PROCESSING')
@@ -137,10 +143,10 @@ CREATE TABLE IF NOT EXISTS kyc_identity_documents (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
 -- 4. KYC consents (append-only event log; separate from users.terms_* in 025).
--- A withdrawal is a NEW row (event_type WITHDRAW) pointing at the grant it
--- withdraws; grant rows are never updated. Append-only is enforced by the
--- application (no UPDATE/DELETE code paths) - no triggers, so the migration
--- needs no extra database privileges.
+--    A withdrawal is a NEW row (event_type WITHDRAW) pointing at the grant it
+--    withdraws; grant rows are never updated. Append-only is enforced by the
+--    application (no UPDATE/DELETE code paths) - no triggers, so the migration
+--    needs no extra database privileges.
 CREATE TABLE IF NOT EXISTS kyc_consents (
   id               BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
   user_id          BIGINT UNSIGNED NOT NULL,

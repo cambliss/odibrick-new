@@ -14,9 +14,15 @@ export interface SmtpAdapterConfig {
   senderName?: string;
   timeoutMs?: number;
   rejectUnauthorized?: boolean;
+  requireTls?: boolean;
 }
 
 const SIMPLE_EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+function isLoopbackHost(host: string): boolean {
+  const normalized = String(host ?? '').trim().toLowerCase().replace(/^\[|\]$/g, '');
+  return normalized === '127.0.0.1' || normalized === 'localhost' || normalized === '::1';
+}
 
 function sanitizeSmtpError(raw: string): string {
   return String(raw ?? '')
@@ -162,6 +168,7 @@ export class SmtpEmailAdapter implements EmailProvider {
   private readonly senderName: string;
   private readonly timeoutMs: number;
   private readonly rejectUnauthorized: boolean;
+  private readonly requireTls: boolean;
 
   constructor(cfg: SmtpAdapterConfig) {
     this.host = (cfg.host || '').trim();
@@ -173,6 +180,7 @@ export class SmtpEmailAdapter implements EmailProvider {
     this.senderName = (cfg.senderName || 'Odibrick Partner Onboarding').trim();
     this.timeoutMs = Math.max(1_000, Math.min(30_000, cfg.timeoutMs ?? 10_000));
     this.rejectUnauthorized = cfg.rejectUnauthorized !== false;
+    this.requireTls = cfg.requireTls !== undefined ? cfg.requireTls : !isLoopbackHost(this.host);
   }
 
   validateConfiguration(): string | null {
@@ -250,6 +258,7 @@ export class SmtpEmailAdapter implements EmailProvider {
           }
 
           let ehlo = await command('EHLO odibrick.local', [250]);
+          let tlsActive = this.secure;
 
           if (!this.secure && /\bSTARTTLS\b/i.test(ehlo.text)) {
             await command('STARTTLS', [220]);
@@ -265,7 +274,14 @@ export class SmtpEmailAdapter implements EmailProvider {
               upgraded.once('error', (err) => rejTls(err));
             });
             bindSocket(upgraded);
+            tlsActive = true;
             ehlo = await command('EHLO odibrick.local', [250]);
+          }
+
+          if (!tlsActive && this.requireTls) {
+            throw new Error(
+              'SMTP server does not support STARTTLS; refusing to transmit credentials over an unencrypted connection.',
+            );
           }
 
           const plainToken = Buffer.from(`\0${this.user}\0${this.pass}`, 'utf8').toString('base64');

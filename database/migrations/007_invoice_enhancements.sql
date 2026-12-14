@@ -1,4 +1,4 @@
--- Migration 007: Invoice enhancements for Tax/GST Invoice Engine
+-- Migration 007: Invoice enhancements for Phase 5 Tax/GST Invoice Engine
 -- Adds payment_id linkage, immutable snapshot data, cancellation fields and hash to invoices table
 
 ALTER TABLE invoices

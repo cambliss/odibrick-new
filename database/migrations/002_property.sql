@@ -1,7 +1,11 @@
--- Parties, properties, media, verification, timeline
+-- =====================================================================
+-- ODIBRICK · 002 · Parties, properties, media, verification, timeline
+-- =====================================================================
 SET NAMES utf8mb4;
 
+-- ---------------------------------------------------------------------
 -- party profiles (one row per role a user holds)
+-- ---------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS owners (
   id                 BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
   user_id            BIGINT UNSIGNED NOT NULL,
@@ -91,7 +95,9 @@ CREATE TABLE IF NOT EXISTS builder_projects (
   CONSTRAINT fk_project_builder FOREIGN KEY (builder_id) REFERENCES builders (id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
+-- ---------------------------------------------------------------------
 -- properties
+-- ---------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS properties (
   id                 BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
   public_id          CHAR(26)        NOT NULL,

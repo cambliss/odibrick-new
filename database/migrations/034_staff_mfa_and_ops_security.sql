@@ -1,12 +1,15 @@
--- Mandatory Staff TOTP MFA & Ops Security
+-- =====================================================================
+-- ODIBRICK · 034 · Mandatory Staff TOTP MFA & Ops Security (Phase 9D.1)
+-- =====================================================================
 -- Additive migration implementing TOTP-based MFA for internal staff
 -- accounts (KYC_TEAM, ADMIN, SUPER_ADMIN) accessing Partner Operations:
--- 1. staff_mfa_credentials (AES-256-GCM encrypted TOTP secret, status,
--- last_verified_step replay protection)
--- 2. staff_mfa_challenges (short-lived single-use ENROLLMENT/LOGIN_VERIFY)
--- 3. staff_mfa_recovery_codes (hash-only single-use recovery codes)
--- 4. refresh_tokens MFA assurance columns (prevents refresh-token MFA bypass)
+--   1. staff_mfa_credentials (AES-256-GCM encrypted TOTP secret, status,
+--      last_verified_step replay protection)
+--   2. staff_mfa_challenges (short-lived single-use ENROLLMENT/LOGIN_VERIFY)
+--   3. staff_mfa_recovery_codes (hash-only single-use recovery codes)
+--   4. refresh_tokens MFA assurance columns (prevents refresh-token MFA bypass)
 -- Preserves migrations 001-033 untouched.
+-- =====================================================================
 SET NAMES utf8mb4;
 
 CREATE TABLE IF NOT EXISTS staff_mfa_credentials (

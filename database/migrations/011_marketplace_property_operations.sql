@@ -1,4 +1,6 @@
+-- ============================================================================
 -- ODIBRICK MIGRATION 011: PROPERTY OPERATIONS, LISTING MONETIZATION & MARKETPLACE
+-- ============================================================================
 
 -- 1. Permissions
 INSERT IGNORE INTO permissions (code, resource, action, description) VALUES

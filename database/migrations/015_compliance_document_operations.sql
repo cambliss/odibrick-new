@@ -1,4 +1,6 @@
+-- ============================================================================
 -- ODIBRICK MIGRATION 015: DOCUMENT MANAGEMENT, KYC & COMPLIANCE OPERATIONS
+-- ============================================================================
 SET NAMES utf8mb4;
 
 -- 1. Insert Document, KYC & Compliance RBAC permissions

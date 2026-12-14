@@ -1,12 +1,15 @@
--- Partner Onboarding Grants & Direct Private Listing Lifecycle
+-- ============================================================================
+-- ODIBRICK · 027 · Partner Onboarding Grants & Direct Private Listing Lifecycle
 -- MySQL 8.0+ / InnoDB / utf8mb4
--- Scope :
+--
+-- Scope (Phase 8B):
 -- 1. partner_onboarding_grants: explicit, auditable, revocable administrator
--- authorization for eligible AGENT and BUILDER accounts during private
--- inventory onboarding. Does NOT modify kyc_records or contact verification.
+--    authorization for eligible AGENT and BUILDER accounts during private
+--    inventory onboarding. Does NOT modify kyc_records or contact verification.
 -- 2. properties.status: adds LISTED_PRIVATELY so authorized partners can
--- complete private inventory listings (DRAFT -> LISTED_PRIVATELY -> ARCHIVED)
--- without admin approval and without exposing records in public queries.
+--    complete private inventory listings (DRAFT -> LISTED_PRIVATELY -> ARCHIVED)
+--    without admin approval and without exposing records in public queries.
+-- ============================================================================
 SET NAMES utf8mb4;
 SET FOREIGN_KEY_CHECKS = 1;
 

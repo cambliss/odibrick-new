@@ -1,10 +1,13 @@
--- Partner Media Upload Lifecycle Registry
+-- =====================================================================
+-- ODIBRICK · 031 · Partner Media Upload Lifecycle Registry (SEC-8F2-08)
+-- =====================================================================
 -- Tracks server-created private partner photograph uploads from upload
 -- (PENDING with bounded expires_at) through attachment (ATTACHED),
 -- detachment (DETACHED), expiration (EXPIRED), and physical deletion
 -- (DELETED). Prevents detached or expired uploads from remaining
 -- indefinitely readable or re-attachable solely via key prefix matching,
 -- and enables safe, race-free dry-run/audited orphan storage cleanup.
+-- =====================================================================
 SET NAMES utf8mb4;
 
 CREATE TABLE IF NOT EXISTS partner_media_uploads (

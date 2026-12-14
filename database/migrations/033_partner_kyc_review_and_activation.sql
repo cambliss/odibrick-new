@@ -1,12 +1,15 @@
--- Partner KYC Staff Review, Provisioning & Activation
--- Additive migration extending partner onboarding with:
--- 1. Revision-bound KYC approval, reviewer assignment & verification flags
--- 2. Per-document review statuses, scanner timestamps & scanned SHA-256
--- 3. Hash-only single-use partner_activation_tokens (256-bit entropy)
--- 4. Hash-only single-use partner_correction_tokens (MORE_INFO_REQUIRED)
--- 5. Audited partner_application_document_access_logs
--- 6. Application linkage on partner_onboarding_grants
+-- =====================================================================
+-- ODIBRICK · 033 · Partner KYC Staff Review, Provisioning & Activation (Phase 9C)
+-- =====================================================================
+-- Additive migration extending Phase 9B partner onboarding with:
+--   1. Revision-bound KYC approval, reviewer assignment & verification flags
+--   2. Per-document review statuses, scanner timestamps & scanned SHA-256
+--   3. Hash-only single-use partner_activation_tokens (256-bit entropy)
+--   4. Hash-only single-use partner_correction_tokens (MORE_INFO_REQUIRED)
+--   5. Audited partner_application_document_access_logs
+--   6. Application linkage on partner_onboarding_grants
 -- Preserves migrations 001-032 untouched.
+-- =====================================================================
 SET NAMES utf8mb4;
 
 ALTER TABLE partner_applications

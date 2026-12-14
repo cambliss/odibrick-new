@@ -1,7 +1,11 @@
--- Condition reports, maintenance, protection, disputes, support
+-- =====================================================================
+-- ODIBRICK · 005 · Condition reports, maintenance, protection, disputes, support
+-- =====================================================================
 SET NAMES utf8mb4;
 
+-- ---------------------------------------------------------------------
 -- Day-1 / periodic / move-out condition reports
+-- ---------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS inspections (
   id                 BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
   public_id          CHAR(26)        NOT NULL,
@@ -75,7 +79,9 @@ CREATE TABLE IF NOT EXISTS inspection_media (
   CONSTRAINT fk_media_item FOREIGN KEY (inspection_item_id) REFERENCES inspection_items (id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
+-- ---------------------------------------------------------------------
 -- maintenance
+-- ---------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS maintenance_requests (
   id             BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
   public_id      CHAR(26)        NOT NULL,
@@ -125,7 +131,9 @@ CREATE TABLE IF NOT EXISTS maintenance_updates (
   CONSTRAINT fk_mu_author FOREIGN KEY (author_id) REFERENCES users (id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
+-- ---------------------------------------------------------------------
 -- protection: Odibrick service plans vs. insurer-issued policies
+-- ---------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS insurance_partners (
   id            INT UNSIGNED    NOT NULL AUTO_INCREMENT,
   code          VARCHAR(48)     NOT NULL,
@@ -210,7 +218,9 @@ CREATE TABLE IF NOT EXISTS insurance_policies (
   CONSTRAINT fk_pol_payment FOREIGN KEY (payment_id) REFERENCES payments (id) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
+-- ---------------------------------------------------------------------
 -- disputes + support
+-- ---------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS disputes (
   id             BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
   public_id      CHAR(26)        NOT NULL,
@@ -335,7 +345,9 @@ CREATE TABLE IF NOT EXISTS messages (
   CONSTRAINT fk_msg_sender FOREIGN KEY (sender_id) REFERENCES users (id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
+-- ---------------------------------------------------------------------
 -- reporting views
+-- ---------------------------------------------------------------------
 CREATE OR REPLACE VIEW v_property_cards AS
 SELECT
   p.id, p.public_id, p.slug, p.title, p.listing_type, p.property_type, p.bedrooms, p.bathrooms,
