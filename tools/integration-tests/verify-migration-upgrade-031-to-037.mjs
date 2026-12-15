@@ -69,7 +69,7 @@ try {
     [roleMap.SUPER_ADMIN, roleMap.AGENT, roleMap.BUILDER],
   );
 
-  for (const f of phase9Files) {
+  for (const f of partnerFiles) {
     const sql = fs.readFileSync(path.join(MIGRATIONS_DIR, f), 'utf8');
     await conn.query(sql);
     await conn.query(`INSERT INTO schema_migrations (filename, checksum) VALUES (?, ?)`, [f, sha256(sql)]);

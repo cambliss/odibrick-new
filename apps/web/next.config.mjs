@@ -77,6 +77,35 @@ const nextConfig = {
           },
         ]
       : [];
+    const baseCsp =
+      "default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval'; frame-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https:; connect-src 'self' http://localhost:* ws://localhost:* https:; frame-ancestors 'none'; base-uri 'self'; form-action 'self';";
+    const onboardingCsp =
+      "default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval' https://www.google.com/recaptcha/ https://www.gstatic.com/recaptcha/ https://apis.google.com; frame-src 'self' https://www.google.com/recaptcha/ https://recaptcha.google.com/recaptcha/ https://*.firebaseapp.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https:; connect-src 'self' http://localhost:* ws://localhost:* https:; frame-ancestors 'none'; base-uri 'self'; form-action 'self';";
+    const onboardingCspRules =
+      ACCESS_MODE === 'PARTNER_OPS'
+        ? []
+        : [
+            {
+              source: '/',
+              headers: [{ key: 'Content-Security-Policy', value: onboardingCsp }],
+            },
+            {
+              source: '/agent',
+              headers: [{ key: 'Content-Security-Policy', value: onboardingCsp }],
+            },
+            {
+              source: '/builder',
+              headers: [{ key: 'Content-Security-Policy', value: onboardingCsp }],
+            },
+            {
+              source: '/agent/apply',
+              headers: [{ key: 'Content-Security-Policy', value: onboardingCsp }],
+            },
+            {
+              source: '/builder/apply',
+              headers: [{ key: 'Content-Security-Policy', value: onboardingCsp }],
+            },
+          ];
     return [
       ...privacy,
       {
@@ -88,11 +117,11 @@ const nextConfig = {
           { key: 'Permissions-Policy', value: 'camera=(self), microphone=(self), geolocation=(self)' },
           {
             key: 'Content-Security-Policy',
-            value:
-              "default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval' https://www.google.com/recaptcha/ https://www.gstatic.com/recaptcha/ https://apis.google.com; frame-src 'self' https://www.google.com/recaptcha/ https://recaptcha.google.com/recaptcha/ https://*.firebaseapp.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https:; connect-src 'self' http://localhost:* ws://localhost:* https:; frame-ancestors 'none'; base-uri 'self'; form-action 'self';",
+            value: baseCsp,
           },
         ],
       },
+      ...onboardingCspRules,
     ];
   },
 };

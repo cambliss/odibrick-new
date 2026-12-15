@@ -1,4 +1,6 @@
--- Enquiries, applications, tenancies, legal & agreements
+-- =====================================================================
+-- ODIBRICK · 003 · Enquiries, applications, tenancies, legal & agreements
+-- =====================================================================
 SET NAMES utf8mb4;
 
 CREATE TABLE IF NOT EXISTS enquiries (
@@ -108,7 +110,9 @@ CREATE TABLE IF NOT EXISTS tenancies (
   CONSTRAINT fk_ten_tenant FOREIGN KEY (tenant_user_id) REFERENCES users (id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
+-- ---------------------------------------------------------------------
 -- legal workspace
+-- ---------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS legal_cases (
   id              BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
   public_id       CHAR(26)        NOT NULL,

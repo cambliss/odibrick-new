@@ -1,13 +1,16 @@
--- KYC Document Scan & Quarantine Hardening
+-- =====================================================================
+-- ODIBRICK · 036 · KYC Document Scan & Quarantine Hardening (Phase 9D.3)
+-- =====================================================================
 -- Additive migration hardening private KYC document antivirus scanning:
--- 1. Extends partner_application_documents.malware_scan_status to
--- explicitly track PENDING, QUARANTINED, SCANNING, CLEAN, INFECTED,
--- and SCAN_FAILED, plus scan_engine_version, scan_attempts, and
--- sanitized last_scan_error.
--- 2. Adds durable database-backed partner_document_scan_jobs table
--- for bounded retries, atomic worker claiming, lease expiry recovery,
--- and idempotent processing (zero Redis or paid queue dependencies).
+--   1. Extends partner_application_documents.malware_scan_status to
+--      explicitly track PENDING, QUARANTINED, SCANNING, CLEAN, INFECTED,
+--      and SCAN_FAILED, plus scan_engine_version, scan_attempts, and
+--      sanitized last_scan_error.
+--   2. Adds durable database-backed partner_document_scan_jobs table
+--      for bounded retries, atomic worker claiming, lease expiry recovery,
+--      and idempotent processing (zero Redis or paid queue dependencies).
 -- Preserves migrations 001-035 untouched.
+-- =====================================================================
 SET NAMES utf8mb4;
 
 ALTER TABLE partner_application_documents

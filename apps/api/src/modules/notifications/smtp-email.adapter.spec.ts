@@ -121,4 +121,64 @@ describe('SmtpEmailAdapter', () => {
       await new Promise<void>((resolve) => server.close(() => resolve()));
     }
   });
+
+  it('refuses to transmit SMTP credentials over an unencrypted connection when TLS is required', async () => {
+    const receivedLines: string[] = [];
+    const openSockets = new Set<net.Socket>();
+    const server = net.createServer((sock) => {
+      openSockets.add(sock);
+      sock.on('close', () => openSockets.delete(sock));
+      sock.on('error', () => {});
+      let buf = '';
+      sock.write('220 remote.example ESMTP\r\n');
+      sock.on('data', (chunk) => {
+        buf += chunk.toString('utf8');
+        while (true) {
+          const idx = buf.indexOf('\r\n');
+          if (idx === -1) break;
+          const line = buf.slice(0, idx);
+          buf = buf.slice(idx + 2);
+          receivedLines.push(line);
+          if (line.startsWith('EHLO')) {
+            // Deliberately omit STARTTLS (simulating STRIPTLS / plaintext server)
+            sock.write('250-remote.example\r\n250 AUTH PLAIN LOGIN\r\n');
+          }
+        }
+      });
+    });
+
+    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', () => resolve()));
+    const addr = server.address() as net.AddressInfo;
+
+    try {
+      const adapter = new SmtpEmailAdapter({
+        host: '127.0.0.1',
+        port: addr.port,
+        secure: false,
+        requireTls: true,
+        user: 'demo@gmail.com',
+        pass: 'secret-app-password',
+        senderEmail: 'demo@gmail.com',
+        senderName: 'Odibrick',
+      });
+
+      const res = await adapter.send({
+        to: 'applicant@example.com',
+        subject: 'Your verification code',
+        textContent: 'Your OTP is 482910',
+        htmlContent: '<p>Your OTP is 482910</p>',
+        templateCode: 'PARTNER_EMAIL_OTP',
+      });
+
+      expect(res.status).toBe('FAILED');
+      expect(res.providerStatus).toBe('FAILED');
+      expect(res.error).toContain('STARTTLS');
+      expect(receivedLines.some((l) => l.startsWith('AUTH'))).toBe(false);
+    } finally {
+      for (const s of openSockets) {
+        s.destroy();
+      }
+      await new Promise<void>((resolve) => server.close(() => resolve()));
+    }
+  });
 });

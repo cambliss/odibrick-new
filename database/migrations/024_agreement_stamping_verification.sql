@@ -1,6 +1,8 @@
+-- ----------------------------------------------------------------------------
 -- 024_agreement_stamping_verification.sql
--- Stamping Verification Workflow
+-- Phase 4: Stamping Verification Workflow
 -- Adds traceable verification metadata to agreements table
+-- ----------------------------------------------------------------------------
 
 ALTER TABLE agreements
   ADD COLUMN stamp_document_id BIGINT UNSIGNED NULL AFTER stamp_reference,

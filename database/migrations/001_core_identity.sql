@@ -1,9 +1,13 @@
--- Core identity, RBAC, KYC, audit
+-- =====================================================================
+-- ODIBRICK · 001 · Core identity, RBAC, KYC, audit
 -- MySQL 8.0+ / InnoDB / utf8mb4
+-- =====================================================================
 SET NAMES utf8mb4;
 SET FOREIGN_KEY_CHECKS = 1;
 
+-- ---------------------------------------------------------------------
 -- roles / permissions
+-- ---------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS roles (
   id            INT UNSIGNED   NOT NULL AUTO_INCREMENT,
   code          VARCHAR(48)    NOT NULL,           -- SUPER_ADMIN, TENANT, ...
@@ -34,7 +38,9 @@ CREATE TABLE IF NOT EXISTS role_permissions (
   CONSTRAINT fk_rp_perm FOREIGN KEY (permission_id) REFERENCES permissions (id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
+-- ---------------------------------------------------------------------
 -- users
+-- ---------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS users (
   id                BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
   public_id         CHAR(26)        NOT NULL,             -- ULID, used in URLs
@@ -114,7 +120,9 @@ CREATE TABLE IF NOT EXISTS refresh_tokens (
   CONSTRAINT fk_rt_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
+-- ---------------------------------------------------------------------
 -- KYC
+-- ---------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS kyc_records (
   id               BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
   user_id          BIGINT UNSIGNED NOT NULL,
@@ -141,7 +149,9 @@ CREATE TABLE IF NOT EXISTS kyc_records (
   CONSTRAINT fk_kyc_reviewer FOREIGN KEY (reviewer_id) REFERENCES users (id) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
+-- ---------------------------------------------------------------------
 -- documents (single private vault used by every module)
+-- ---------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS documents (
   id             BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
   public_id      CHAR(26)        NOT NULL,
@@ -186,7 +196,9 @@ CREATE TABLE IF NOT EXISTS document_access_logs (
   CONSTRAINT fk_dal_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
+-- ---------------------------------------------------------------------
 -- audit log (append only)
+-- ---------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS audit_logs (
   id           BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
   actor_id     BIGINT UNSIGNED NULL,
@@ -205,7 +217,9 @@ CREATE TABLE IF NOT EXISTS audit_logs (
   KEY ix_audit_action_time (action, created_at)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
+-- ---------------------------------------------------------------------
 -- notifications + platform settings
+-- ---------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS notifications (
   id           BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
   user_id      BIGINT UNSIGNED NOT NULL,

@@ -1,6 +1,8 @@
--- Owner Payouts & Financial Reconciliation Engine
+-- =====================================================================
+-- ODIBRICK · 008 · Owner Payouts & Financial Reconciliation Engine
 -- Controlled owner payable calculations, payout approvals, manual settlement,
 -- and deterministic financial reconciliation.
+-- =====================================================================
 SET NAMES utf8mb4;
 
 CREATE TABLE IF NOT EXISTS owner_payouts (

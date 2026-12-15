@@ -84,6 +84,7 @@ import {
             senderName: config.get<string>('partnerOnboarding.smtpSenderName') || 'Odibrick Partner Onboarding',
             timeoutMs: Number(config.get<number>('partnerOnboarding.smtpTimeoutMs') ?? 10_000),
             rejectUnauthorized,
+            requireTls: nodeEnv === 'production' ? true : undefined,
           });
         }
         if (provider === 'mock' && nodeEnv !== 'production') {

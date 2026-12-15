@@ -1,4 +1,6 @@
+-- ============================================================================
 -- ODIBRICK MIGRATION 014: COMMUNICATION, MESSAGING & CONVERSATION MANAGEMENT
+-- ============================================================================
 SET NAMES utf8mb4;
 
 -- 1. Insert communication & conversation RBAC permissions

@@ -1,5 +1,7 @@
--- Grant KYC & Document verification permissions to KYC_TEAM
--- Fixes KYC_TEAM lacks required kyc.verify permission
+-- =====================================================================
+-- ODIBRICK · 022 · Grant KYC & Document verification permissions to KYC_TEAM
+-- Fixes D-06: KYC_TEAM lacks required kyc.verify permission
+-- =====================================================================
 SET NAMES utf8mb4;
 
 INSERT IGNORE INTO role_permissions (role_id, permission_id)
