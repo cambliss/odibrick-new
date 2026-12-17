@@ -200,6 +200,17 @@ export default () => ({
   },
   partnerOnboarding: {
     publicEnabled: process.env.PARTNER_PUBLIC_ONBOARDING_ENABLED ?? 'false',
+    internalTestingMode: process.env.PARTNER_INTERNAL_TESTING_MODE ?? 'false',
+    internalTesterAccessCode: (process.env.PARTNER_INTERNAL_TESTER_ACCESS_CODE ?? '').trim(),
+    internalTesterSessionTtlSeconds: resolvePositiveIntEnv(
+      'PARTNER_INTERNAL_TESTER_SESSION_TTL_SECONDS',
+      process.env.PARTNER_INTERNAL_TESTER_SESSION_TTL_SECONDS,
+      7200,
+      300,
+      28_800,
+    ),
+    internalTesterEmailAllowlist: (process.env.PARTNER_INTERNAL_TESTER_EMAIL_ALLOWLIST ?? '').trim(),
+    submissionEnabled: process.env.PARTNER_ONBOARDING_SUBMISSION_ENABLED,
     otpHmacKey: process.env.OTP_HMAC_KEY ?? '',
     mobileProvider: process.env.MOBILE_VERIFICATION_PROVIDER ?? 'disabled',
     firebaseProjectId: process.env.FIREBASE_PROJECT_ID ?? '',

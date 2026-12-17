@@ -36,6 +36,7 @@ import {
   validateAndScanKycDocument,
 } from './partner-document-scanner';
 import { PartnerTransactionalEmailService } from './partner-transactional-email.service';
+import { PartnerInternalTesterService } from './partner-internal-tester.service';
 import {
   CreateApplicationSessionDto,
   SendEmailOtpDto,
@@ -90,6 +91,7 @@ export class PartnerOnboardingService {
     @Optional()
     @Inject(forwardRef(() => PartnerTransactionalEmailService))
     private readonly transactionalEmail?: PartnerTransactionalEmailService,
+    @Optional() private readonly internalTester?: PartnerInternalTesterService,
   ) {}
 
   isPublicOnboardingEnabled(): boolean {
@@ -330,8 +332,9 @@ export class PartnerOnboardingService {
     meta: { ip?: string },
   ) {
     this.assertFeatureEnabled();
-    const session = await this.loadActiveSession(rawToken);
     const email = this.normalizeEmail(dto.email);
+    this.internalTester?.assertEmailDestinationAllowed(email);
+    const session = await this.loadActiveSession(rawToken);
     const emailHmac = this.hmac('email', email);
     const ipHash = this.hashIp(meta.ip);
 
@@ -517,8 +520,9 @@ export class PartnerOnboardingService {
 
   async verifyEmailOtp(rawToken: string | undefined, dto: VerifyEmailOtpDto) {
     this.assertFeatureEnabled();
-    const session = await this.loadActiveSession(rawToken);
     const email = this.normalizeEmail(dto.email);
+    this.internalTester?.assertEmailDestinationAllowed(email);
+    const session = await this.loadActiveSession(rawToken);
     const emailHmac = this.hmac('email', email);
 
     await this.db.transaction(async (conn) => {
@@ -611,6 +615,7 @@ export class PartnerOnboardingService {
     file: Express.Multer.File,
   ) {
     this.assertFeatureEnabled();
+    this.internalTester?.assertSubmissionEnabled();
     const session = await this.loadActiveSession(rawToken);
     if (!ALLOWED_KYC_DOC_SLOTS.includes(docSlotRaw as KycDocSlot)) {
       throw new BadRequestException('Invalid supporting document slot.');
@@ -719,6 +724,7 @@ export class PartnerOnboardingService {
 
   async submitApplication(rawToken: string | undefined, dto: SubmitPartnerApplicationDto) {
     this.assertFeatureEnabled();
+    this.internalTester?.assertSubmissionEnabled();
     const session = await this.loadActiveSession(rawToken);
     const maxDailyApps = Number(
       this.config.get<number>('partnerOnboarding.maxDailyApplications') ?? 100,

@@ -18,6 +18,11 @@ import {
   FailClosedQuarantineScanner,
 } from './partner-document-scanner';
 import { PartnerOnboardingController } from './partner-onboarding.controller';
+import {
+  PartnerInternalTesterGuard,
+  PartnerInternalTesterService,
+  PartnerOnboardingSubmissionGuard,
+} from './partner-internal-tester.service';
 import { PartnerOpsController } from './partner-ops.controller';
 import { PartnerOpsReviewService } from './partner-ops-review.service';
 import { PartnerTransactionalEmailService } from './partner-transactional-email.service';
@@ -39,6 +44,9 @@ import {
   controllers: [PartnerOnboardingController, PartnerOpsController, StaffMfaController, ScanWorkerController],
   providers: [
     PartnerOnboardingService,
+    PartnerInternalTesterService,
+    PartnerInternalTesterGuard,
+    PartnerOnboardingSubmissionGuard,
     PartnerOpsReviewService,
     PartnerTransactionalEmailService,
     ScanWorkerService,
