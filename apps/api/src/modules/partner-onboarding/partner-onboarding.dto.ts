@@ -45,6 +45,14 @@ export const ALLOWED_ID_TYPES = [
   'Other acceptable government ID',
 ] as const;
 
+export class UnlockInternalTesterDto {
+  @IsString()
+  @IsNotEmpty()
+  @MinLength(1)
+  @MaxLength(256)
+  accessCode!: string;
+}
+
 export class CreateApplicationSessionDto {
   @IsIn(PARTNER_ONBOARDING_ROLES)
   roleTrack!: PartnerOnboardingRole;

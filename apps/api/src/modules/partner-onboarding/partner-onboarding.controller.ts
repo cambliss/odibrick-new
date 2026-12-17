@@ -8,6 +8,7 @@ import {
   Req,
   Res,
   UploadedFile,
+  UseGuards,
   UseInterceptors,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
@@ -17,6 +18,12 @@ import { Request, Response } from 'express';
 import { PartnerPortalPublic, Public } from '../../common/auth/decorators';
 import { KYC_MAX_DOC_BYTES } from './partner-document-scanner';
 import {
+  PARTNER_TESTER_SESSION_COOKIE,
+  PartnerInternalTesterGuard,
+  PartnerInternalTesterService,
+  PartnerOnboardingSubmissionGuard,
+} from './partner-internal-tester.service';
+import {
   APP_SESSION_COOKIE,
   PartnerOnboardingService,
 } from './partner-onboarding.service';
@@ -25,6 +32,7 @@ import {
   CreateApplicationSessionDto,
   SendEmailOtpDto,
   SubmitPartnerApplicationDto,
+  UnlockInternalTesterDto,
   VerifyEmailOtpDto,
   VerifyMobileOtpDto,
 } from './partner-onboarding.dto';
@@ -35,7 +43,60 @@ export class PartnerOnboardingController {
     private readonly onboarding: PartnerOnboardingService,
     private readonly opsReview: PartnerOpsReviewService,
     private readonly config: ConfigService,
+    private readonly internalTester: PartnerInternalTesterService,
   ) {}
+
+  private testerCookieOpts(ttlSeconds: number) {
+    const isProd = (this.config.get<string>('app.env') ?? 'development') === 'production';
+    return {
+      httpOnly: true,
+      sameSite: 'lax' as const,
+      secure: isProd,
+      path: '/',
+      maxAge: ttlSeconds * 1000,
+    };
+  }
+
+  /** Read-only internal testing gate status (never exposes access codes or secrets). */
+  @Public()
+  @PartnerPortalPublic()
+  @Get('internal-access/status')
+  getInternalAccessStatus(@Req() req: Request) {
+    this.onboarding.assertFeatureEnabled();
+    return this.internalTester.getAccessStatus(req.cookies?.[PARTNER_TESTER_SESSION_COOKIE]);
+  }
+
+  /** Validates server-side internal tester access code and issues short-lived HttpOnly cookie. */
+  @Public()
+  @PartnerPortalPublic()
+  @Throttle({ default: { limit: 6, ttl: 60_000 } })
+  @Post('internal-access/unlock')
+  unlockInternalAccess(
+    @Body() body: UnlockInternalTesterDto,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    this.onboarding.assertFeatureEnabled();
+    const issued = this.internalTester.unlockWithAccessCode(body?.accessCode);
+    res.cookie(
+      PARTNER_TESTER_SESSION_COOKIE,
+      issued.token,
+      this.testerCookieOpts(issued.ttlSeconds),
+    );
+    return {
+      authorized: true,
+      submissionEnabled: this.internalTester.isSubmissionEnabled(),
+      expiresAt: issued.expiresAt,
+    };
+  }
+
+  @Public()
+  @PartnerPortalPublic()
+  @Post('internal-access/logout')
+  logoutInternalAccess(@Res({ passthrough: true }) res: Response) {
+    this.onboarding.assertFeatureEnabled();
+    res.clearCookie(PARTNER_TESTER_SESSION_COOKIE, { path: '/' });
+    return { authorized: false };
+  }
 
   private cookieOpts() {
     const isProd = (this.config.get<string>('app.env') ?? 'development') === 'production';
@@ -50,6 +111,7 @@ export class PartnerOnboardingController {
 
   @Public()
   @PartnerPortalPublic()
+  @UseGuards(PartnerInternalTesterGuard)
   @Throttle({ default: { limit: 15, ttl: 60_000 } })
   @Post('sessions')
   async createSession(
@@ -67,6 +129,7 @@ export class PartnerOnboardingController {
 
   @Public()
   @PartnerPortalPublic()
+  @UseGuards(PartnerInternalTesterGuard)
   @Get('sessions/current')
   async getCurrentSession(@Req() req: Request) {
     return this.onboarding.getSessionState(req.cookies?.[APP_SESSION_COOKIE]);
@@ -74,6 +137,7 @@ export class PartnerOnboardingController {
 
   @Public()
   @PartnerPortalPublic()
+  @UseGuards(PartnerInternalTesterGuard)
   @Throttle({ default: { limit: 10, ttl: 60_000 } })
   @Post('sessions/verify-mobile')
   async verifyMobile(@Req() req: Request, @Body() dto: VerifyMobileOtpDto) {
@@ -82,6 +146,7 @@ export class PartnerOnboardingController {
 
   @Public()
   @PartnerPortalPublic()
+  @UseGuards(PartnerInternalTesterGuard)
   @Throttle({ default: { limit: 6, ttl: 60_000 } })
   @Post('sessions/email-otp/send')
   async sendEmailOtp(@Req() req: Request, @Body() dto: SendEmailOtpDto) {
@@ -90,6 +155,7 @@ export class PartnerOnboardingController {
 
   @Public()
   @PartnerPortalPublic()
+  @UseGuards(PartnerInternalTesterGuard)
   @Throttle({ default: { limit: 10, ttl: 60_000 } })
   @Post('sessions/email-otp/verify')
   async verifyEmailOtp(@Req() req: Request, @Body() dto: VerifyEmailOtpDto) {
@@ -98,6 +164,7 @@ export class PartnerOnboardingController {
 
   @Public()
   @PartnerPortalPublic()
+  @UseGuards(PartnerInternalTesterGuard, PartnerOnboardingSubmissionGuard)
   @Throttle({ default: { limit: 15, ttl: 60_000 } })
   @Post('documents')
   @UseInterceptors(
@@ -113,6 +180,7 @@ export class PartnerOnboardingController {
 
   @Public()
   @PartnerPortalPublic()
+  @UseGuards(PartnerInternalTesterGuard, PartnerOnboardingSubmissionGuard)
   @Delete('documents/:publicId')
   async deleteDocument(@Req() req: Request, @Param('publicId') publicId: string) {
     return this.onboarding.deleteDocument(req.cookies?.[APP_SESSION_COOKIE], publicId);
@@ -120,6 +188,7 @@ export class PartnerOnboardingController {
 
   @Public()
   @PartnerPortalPublic()
+  @UseGuards(PartnerInternalTesterGuard, PartnerOnboardingSubmissionGuard)
   @Throttle({ default: { limit: 6, ttl: 60_000 } })
   @Post('applications/submit')
   async submitApplication(
@@ -138,6 +207,7 @@ export class PartnerOnboardingController {
   /** Applicant correction resubmission scoped by 256-bit correction token */
   @Public()
   @PartnerPortalPublic()
+  @UseGuards(PartnerInternalTesterGuard, PartnerOnboardingSubmissionGuard)
   @Throttle({ default: { limit: 10, ttl: 60_000 } })
   @Post('corrections/submit')
   async submitCorrection(
@@ -156,6 +226,7 @@ export class PartnerOnboardingController {
   /** POST-only activation token inspection (GET never consumes or leaks token) */
   @Public()
   @PartnerPortalPublic()
+  @UseGuards(PartnerInternalTesterGuard)
   @Throttle({ default: { limit: 15, ttl: 60_000 } })
   @Post('activate/inspect')
   async inspectActivation(@Body() body: { token: string }) {
@@ -166,6 +237,7 @@ export class PartnerOnboardingController {
   /** Complete partner activation (sets Argon2id password, activates user & grant) */
   @Public()
   @PartnerPortalPublic()
+  @UseGuards(PartnerInternalTesterGuard)
   @Throttle({ default: { limit: 10, ttl: 60_000 } })
   @Post('activate/complete')
   async completeActivation(@Body() body: { token: string; password: string }) {

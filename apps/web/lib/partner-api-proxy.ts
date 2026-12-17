@@ -99,6 +99,9 @@ export function isAllowedPartnerApiRequest(
 
   // Narrowly scoped public partner-onboarding endpoints (ONLY when explicitly enabled)
   if (publicOnboardingEnabled && parts[0] === 'partner-onboarding') {
+    if (m === 'GET' && clean === 'partner-onboarding/internal-access/status') return true;
+    if (m === 'POST' && clean === 'partner-onboarding/internal-access/unlock') return true;
+    if (m === 'POST' && clean === 'partner-onboarding/internal-access/logout') return true;
     if (m === 'POST' && clean === 'partner-onboarding/sessions') return true;
     if (m === 'GET' && clean === 'partner-onboarding/sessions/current') return true;
     if (m === 'POST' && clean === 'partner-onboarding/sessions/verify-mobile') return true;

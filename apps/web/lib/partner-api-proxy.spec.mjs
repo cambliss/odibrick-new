@@ -121,6 +121,9 @@ test('shouldForwardFullModeRequestHeader preserves webhook signatures while stri
 
 test('partner-onboarding API endpoints are blocked by default and narrowly allowed only when publicOnboardingEnabled=true', () => {
   const onboardingEndpoints = [
+    ['GET', 'partner-onboarding/internal-access/status'],
+    ['POST', 'partner-onboarding/internal-access/unlock'],
+    ['POST', 'partner-onboarding/internal-access/logout'],
     ['POST', 'partner-onboarding/sessions'],
     ['GET', 'partner-onboarding/sessions/current'],
     ['POST', 'partner-onboarding/sessions/verify-mobile'],
