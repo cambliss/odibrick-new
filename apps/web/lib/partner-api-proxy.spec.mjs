@@ -2,8 +2,11 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   isAllowedPartnerApiRequest,
+  isAllowedPartnerOpsApiRequest,
   isUpstreamPartnerModeVerified,
+  mergeVaryHeader,
   shouldForwardFullModeRequestHeader,
+  shouldForwardPartnerOpsRequestHeader,
   validateAndNormalizeProxySubpath,
 } from './partner-api-proxy.ts';
 
@@ -142,4 +145,41 @@ test('partner-onboarding API endpoints are blocked by default and narrowly allow
   assert.equal(isAllowedPartnerApiRequest('POST', 'auth/register', true), false);
   assert.equal(isAllowedPartnerApiRequest('GET', 'admin/users', true), false);
   assert.equal(isAllowedPartnerApiRequest('GET', 'storage/private-kyc-applications/a/b/c.pdf', true), false);
+});
+
+test('mergeVaryHeader preserves upstream Vary tokens, de-duplicates case-insensitively, and keeps wildcard', () => {
+  assert.equal(mergeVaryHeader(null, ['Cookie']), 'Cookie');
+  assert.equal(mergeVaryHeader('Origin', ['Cookie']), 'Origin, Cookie');
+  assert.equal(mergeVaryHeader('origin, cookie', ['Cookie']), 'origin, cookie');
+  assert.equal(mergeVaryHeader('Accept-Encoding, Origin', ['Cookie']), 'Accept-Encoding, Origin, Cookie');
+  assert.equal(mergeVaryHeader('*', ['Cookie']), '*');
+});
+
+test('PARTNER_OPS proxy allowlists x-odibrick-ops-csrf while stripping internal/unrelated headers and isolating routes', () => {
+  // Header allowlist
+  assert.equal(shouldForwardPartnerOpsRequestHeader('x-odibrick-ops-csrf'), true);
+  assert.equal(shouldForwardPartnerOpsRequestHeader('X-Odibrick-Ops-Csrf'), true);
+  assert.equal(shouldForwardPartnerOpsRequestHeader('origin'), true);
+  assert.equal(shouldForwardPartnerOpsRequestHeader('referer'), true);
+  assert.equal(shouldForwardPartnerOpsRequestHeader('cookie'), true);
+  assert.equal(shouldForwardPartnerOpsRequestHeader('content-type'), true);
+
+  // Must strip internal control, hop-by-hop, forwarding, and webhook/unrelated headers
+  assert.equal(shouldForwardPartnerOpsRequestHeader('x-odibrick-expected-mode'), false);
+  assert.equal(shouldForwardPartnerOpsRequestHeader('x-odibrick-access-mode'), false);
+  assert.equal(shouldForwardPartnerOpsRequestHeader('x-forwarded-for'), false);
+  assert.equal(shouldForwardPartnerOpsRequestHeader('host'), false);
+  assert.equal(shouldForwardPartnerOpsRequestHeader('x-razorpay-signature'), false);
+  assert.equal(shouldForwardPartnerOpsRequestHeader('x-custom-untrusted'), false);
+
+  // Route isolation
+  assert.equal(isAllowedPartnerOpsApiRequest('GET', 'health'), true);
+  assert.equal(isAllowedPartnerOpsApiRequest('POST', 'ops/auth/login'), true);
+  assert.equal(isAllowedPartnerOpsApiRequest('GET', 'ops/partner-applications'), true);
+  assert.equal(isAllowedPartnerOpsApiRequest('PATCH', 'ops/partner-applications/42/verification-checks'), true);
+  assert.equal(isAllowedPartnerOpsApiRequest('POST', 'ops/scan-worker/jobs/claim'), false);
+  assert.equal(isAllowedPartnerOpsApiRequest('POST', 'auth/login'), false);
+  assert.equal(isAllowedPartnerOpsApiRequest('GET', 'properties/mine'), false);
+  assert.equal(isAllowedPartnerOpsApiRequest('POST', 'partner-onboarding/sessions'), false);
+  assert.equal(isAllowedPartnerOpsApiRequest('GET', 'admin/users'), false);
 });

@@ -197,6 +197,55 @@ const FULL_MODE_STRIPPED_REQ_HEADERS = new Set([
   'x-forwarded-proto',
 ]);
 
+export const PARTNER_OPS_FORWARDED_REQ_HEADERS = [
+  'accept',
+  'accept-language',
+  'authorization',
+  'content-type',
+  'cookie',
+  'if-none-match',
+  'origin',
+  'referer',
+  'sec-fetch-site',
+  'user-agent',
+  'x-odibrick-ops-csrf',
+] as const;
+
+const PARTNER_OPS_FORWARDED_REQ_HEADER_SET = new Set<string>(PARTNER_OPS_FORWARDED_REQ_HEADERS);
+
+/**
+  * Merges an upstream `Vary` header with additional required tokens (case-insensitive,
+  * de-duplicated, order-preserving) so upstream cache keys such as `Origin` are never dropped.
+  * A wildcard `Vary: *` from upstream is preserved as-is.
+  */
+export function mergeVaryHeader(upstreamVary: string | null | undefined, required: string[]): string {
+  const upstreamTokens = String(upstreamVary ?? '')
+    .split(',')
+    .map((t) => t.trim())
+    .filter(Boolean);
+  if (upstreamTokens.includes('*')) return '*';
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const token of [...upstreamTokens, ...required]) {
+    const key = token.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push(token);
+  }
+  return out.join(', ');
+}
+
+/**
+  * Strict request-header allowlist for PARTNER_OPS mode (`ops.odibrick.com`).
+  * Forwards `x-odibrick-ops-csrf` alongside Origin/Referer/Cookie while stripping
+  * hop-by-hop, host/forwarding, webhook, and all other internal `x-odibrick-*` headers.
+  */
+export function shouldForwardPartnerOpsRequestHeader(headerName: string): boolean {
+  const lower = (headerName || '').trim().toLowerCase();
+  if (!lower) return false;
+  return PARTNER_OPS_FORWARDED_REQ_HEADER_SET.has(lower);
+}
+
 /**
   * In FULL mode, preserves webhook signature headers (e.g. `x-razorpay-signature`,
   * `x-provider-signature`, custom provider headers) while stripping hop-by-hop, untrusted
