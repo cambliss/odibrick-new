@@ -1,10 +1,13 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { isPartnerPublicOnboardingEnabled, resolveWebAccessMode } from '@/lib/access-mode';
 import {
+  PARTNER_OPS_FORWARDED_REQ_HEADERS,
   isAllowedPartnerApiRequest,
   isAllowedPartnerOpsApiRequest,
   isUpstreamPartnerModeVerified,
+  mergeVaryHeader,
   shouldForwardFullModeRequestHeader,
+  shouldForwardPartnerOpsRequestHeader,
   validateAndNormalizeProxySubpath,
 } from '@/lib/partner-api-proxy';
 import { PARTNER_MAX_PHOTO_BYTES } from '@/lib/partner-photo-upload';
@@ -167,6 +170,14 @@ async function handleProxy(
     }
     // Always set server-controlled expected-mode header (overwrites/strips any client-supplied value).
     outHeaders.set('x-odibrick-expected-mode', 'PARTNER_ONBOARDING');
+  } else if (partnerOpsMode) {
+    // PARTNER_OPS mode forwards strictly allowlisted staff headers including x-odibrick-ops-csrf
+    // while stripping x-odibrick-expected-mode, x-odibrick-access-mode, hop-by-hop, and unrelated headers.
+    for (const name of PARTNER_OPS_FORWARDED_REQ_HEADERS) {
+      if (!shouldForwardPartnerOpsRequestHeader(name)) continue;
+      const val = req.headers.get(name);
+      if (val !== null) outHeaders.set(name, val);
+    }
   } else {
     // FULL mode preserves webhook signature headers & raw body while stripping
     // hop-by-hop, untrusted Host/Forwarded, and internal x-odibrick-* headers.
@@ -250,7 +261,7 @@ async function handleProxy(
 
   // Prevent unsafe upstream 3xx Location headers from redirecting authenticated
   // partner requests to external/unintended destinations.
-  if (partnerMode && upstream.status >= 300 && upstream.status < 400) {
+  if ((partnerMode || partnerOpsMode) && upstream.status >= 300 && upstream.status < 400) {
     return NextResponse.json(
       { statusCode: 502, message: 'Unexpected upstream redirect rejected.' },
       {
@@ -275,12 +286,12 @@ async function handleProxy(
     resHeaders.append('set-cookie', sc);
   }
 
-  if (partnerMode) {
+  if (partnerMode || partnerOpsMode) {
     resHeaders.set('Cache-Control', 'private, no-store');
     resHeaders.set('Pragma', 'no-cache');
     resHeaders.set('CDN-Cache-Control', 'no-store');
     resHeaders.set('Netlify-CDN-Cache-Control', 'no-store');
-    resHeaders.set('Vary', 'Cookie');
+    resHeaders.set('Vary', mergeVaryHeader(upstream.headers.get('vary'), ['Cookie']));
     resHeaders.set('X-Robots-Tag', 'noindex, nofollow');
   }
 
