@@ -1,5 +1,61 @@
 import * as crypto from 'crypto';
+import * as fs from 'fs';
 import * as mysql from 'mysql2/promise';
+import { resolveDbConnectTimeoutMs } from '../config/configuration';
+
+const LOOPBACK_HOSTS = new Set(['127.0.0.1', 'localhost', '::1', '[::1]']);
+
+/**
+  * Builds a strict TLS 1.2+ MySQL connection configuration for break-glass operations.
+  * Refuses unencrypted connections to non-loopback (remote) hosts with no insecure fallback.
+  */
+export function buildBreakGlassDbConnectionConfig(
+  env: Record<string, string | undefined>,
+): mysql.ConnectionOptions {
+  const host = (env.DB_HOST ?? '127.0.0.1').trim() || '127.0.0.1';
+  const port = Number(env.DB_PORT || 3306);
+  const isRemote = !LOOPBACK_HOSTS.has(host.toLowerCase());
+  const sslRequested = env.DB_SSL === 'true' || env.DB_SSL === '1';
+
+  if (isRemote && !sslRequested) {
+    throw new Error(
+      `FATAL: Refusing unencrypted break-glass connection to remote database host "${host}". Set DB_SSL=true.`,
+    );
+  }
+
+  let ssl: (mysql.SslOptions & { verifyIdentity?: boolean }) | undefined;
+  if (sslRequested) {
+    const caFromEnv = (env.DB_SSL_CA_CERT ?? '').trim();
+    const caPath = (env.DB_SSL_CA ?? '').trim();
+    const ca = caFromEnv
+      ? caFromEnv.replace(/\\n/g, '\n')
+      : caPath
+        ? (() => {
+            if (!fs.existsSync(caPath)) {
+              throw new Error(`FATAL: DB_SSL_CA file not found: ${caPath}`);
+            }
+            return fs.readFileSync(caPath, 'utf8');
+          })()
+        : undefined;
+
+    ssl = {
+      minVersion: 'TLSv1.2',
+      rejectUnauthorized: true,
+      verifyIdentity: true,
+      ...(ca ? { ca } : {}),
+    };
+  }
+
+  return {
+    host,
+    port,
+    user: env.DB_USER || 'root',
+    password: env.DB_PASSWORD || '',
+    database: env.DB_NAME || 'odibrick',
+    connectTimeout: resolveDbConnectTimeoutMs(env.DB_CONNECT_TIMEOUT_MS),
+    ...(ssl ? { ssl } : {}),
+  };
+}
 
 /**
   * Audited Break-Glass CLI for SUPER_ADMIN (and bootstrap staff) MFA enrollment authorization & reset.
@@ -138,13 +194,8 @@ async function main() {
   if (action !== 'authorize-enrollment' && action !== 'reset') {
     throw new Error('Specify --action=authorize-enrollment or --action=reset');
   }
-  const conn = await mysql.createConnection({
-    host: process.env.DB_HOST || '127.0.0.1',
-    port: Number(process.env.DB_PORT || 3306),
-    user: process.env.DB_USER || 'root',
-    password: process.env.DB_PASSWORD || '',
-    database: process.env.DB_NAME || 'odibrick',
-  });
+  const connConfig = buildBreakGlassDbConnectionConfig(process.env);
+  const conn = await mysql.createConnection(connConfig);
   try {
     const res = await runBreakGlassOperation({
       conn,
