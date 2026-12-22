@@ -25,13 +25,53 @@ const WORKER_ID = (process.env.ODIBRICK_WORKER_ID || '').trim();
 const WORKER_KEY = (process.env.ODIBRICK_WORKER_KEY || '').trim();
 const CLAMAV_HOST = (process.env.CLAMAV_HOST || '127.0.0.1').trim();
 const CLAMAV_PORT = Number(process.env.CLAMAV_PORT || 3310);
-const POLL_INTERVAL_MS = Math.max(10_000, Number(process.env.POLL_INTERVAL_MS || 60_000));
+const POLL_INTERVAL_MS = Math.max(10_000, Number(process.env.POLL_INTERVAL_MS || 30_000));
 const MAX_IDLE_POLL_MS = Math.max(POLL_INTERVAL_MS, Number(process.env.MAX_IDLE_POLL_MS || 300_000));
+const MAX_SIG_AGE_HOURS = 72;
+const RELOAD_COOLDOWN_MS = 10 * 60_000; // Prevent hammering clamd with zRELOAD during FreshClam warmup
 const ONCE = process.argv.includes('--once');
+const LOOPBACK_HOSTS = new Set(['127.0.0.1', 'localhost', '::1', '[::1]']);
+
+let lastReloadAtMs = 0;
 
 if (!API_BASE || !WORKER_ID || WORKER_KEY.length < 24) {
   console.error('FATAL: ODIBRICK_API_BASE_URL, ODIBRICK_WORKER_ID, and ODIBRICK_WORKER_KEY (>=24 chars) are required.');
   process.exit(1);
+}
+
+try {
+  const parsedUrl = new URL(API_BASE);
+  const isLoopbackApi = LOOPBACK_HOSTS.has(parsedUrl.hostname.toLowerCase());
+  if (parsedUrl.protocol !== 'https:' && !isLoopbackApi) {
+    console.error('FATAL: ODIBRICK_API_BASE_URL must use HTTPS for non-loopback hosts.');
+    process.exit(1);
+  }
+} catch {
+  console.error('FATAL: ODIBRICK_API_BASE_URL is not a valid URL.');
+  process.exit(1);
+}
+
+if (!LOOPBACK_HOSTS.has(CLAMAV_HOST.toLowerCase())) {
+  console.error('FATAL: CLAMAV_HOST must be loopback (127.0.0.1 / localhost). Never expose ClamAV publicly.');
+  process.exit(1);
+}
+
+export function parseClamVersion(raw, maxAgeHours = MAX_SIG_AGE_HOURS, nowMs = Date.now()) {
+  const clean = String(raw ?? '').trim();
+  const parts = clean.split('/');
+  if (parts.length < 3 || !parts[0].toLowerCase().startsWith('clamav')) return null;
+  const sigVer = Number(parts[1]);
+  if (!Number.isFinite(sigVer) || sigVer <= 0) return null;
+  const parsedDate = new Date(parts.slice(2).join('/').trim());
+  if (Number.isNaN(parsedDate.getTime())) return null;
+  const ageHours = (nowMs - parsedDate.getTime()) / 3_600_000;
+  return {
+    raw: clean.slice(0, 120),
+    engineVersion: parts[0].trim(),
+    signatureVersion: String(sigVer),
+    ageHours,
+    isFresh: ageHours >= -2 && ageHours <= maxAgeHours,
+  };
 }
 
 function clamCommand(cmd, timeoutMs = 4000) {
@@ -100,27 +140,60 @@ function workerHeaders(extra = {}) {
   };
 }
 
-async function processOnce() {
-  // 1. Verify local private ClamAV health & loaded signature version (auto-reload if stale)
-  const pong = await clamCommand('zPING\0');
-  if (pong !== 'PONG') throw new Error(`ClamAV health check failed: ${pong}`);
-  let engineVersion = await clamCommand('zVERSION\0');
-  const parsedDate = new Date(engineVersion.split('/').slice(2).join('/').trim());
-  if (Number.isNaN(parsedDate.getTime()) || Date.now() - parsedDate.getTime() > 48 * 3_600_000) {
-    await clamCommand('zRELOAD\0').catch(() => {});
-    await new Promise((r) => setTimeout(r, 2000));
-    engineVersion = await clamCommand('zVERSION\0');
-  }
-  const sigMatch = engineVersion.split('/')[1] || '';
-
-  // 2. Send heartbeat
+async function sendHeartbeat(payload) {
   const hbRes = await fetch(`${API_BASE}/ops/scan-worker/heartbeat`, {
     method: 'POST',
     headers: workerHeaders({ 'content-type': 'application/json' }),
-    body: JSON.stringify({ engineVersion, signatureVersion: sigMatch }),
+    body: JSON.stringify(payload),
     signal: AbortSignal.timeout(10_000),
   });
   if (!hbRes.ok) throw new Error(`Heartbeat failed: HTTP ${hbRes.status}`);
+}
+
+async function processOnce() {
+  // 1. Verify local private ClamAV readiness & signature freshness BEFORE claiming any jobs
+  let engineVersion = '';
+  let parsedSig = null;
+  let clamReachable = false;
+
+  try {
+    const pong = await clamCommand('zPING\0');
+    if (pong === 'PONG') {
+      clamReachable = true;
+      engineVersion = await clamCommand('zVERSION\0');
+      parsedSig = parseClamVersion(engineVersion, MAX_SIG_AGE_HOURS);
+
+      // Rate-limited reload when signatures are stale (>48h) or unreadable (e.g. after weekend downtime)
+      if (!parsedSig || parsedSig.ageHours > 48) {
+        if (Date.now() - lastReloadAtMs >= RELOAD_COOLDOWN_MS) {
+          lastReloadAtMs = Date.now();
+          await clamCommand('zRELOAD\0').catch(() => {});
+          await new Promise((r) => setTimeout(r, 2000));
+          engineVersion = await clamCommand('zVERSION\0').catch(() => engineVersion);
+          parsedSig = parseClamVersion(engineVersion, MAX_SIG_AGE_HOURS);
+        }
+      }
+    }
+  } catch {
+    clamReachable = false;
+  }
+
+  const scannerReady = Boolean(clamReachable && parsedSig && parsedSig.isFresh);
+
+  // 2. Always report accurate worker + scanner readiness telemetry to API
+  await sendHeartbeat({
+    scannerReady,
+    engineVersion: clamReachable ? engineVersion : 'CLAMAV_UNAVAILABLE',
+    signatureVersion: parsedSig ? parsedSig.signatureVersion : '',
+  });
+
+  // Never claim jobs while ClamAV is unavailable or signatures are stale/unknown (prevents burning retries)
+  if (!scannerReady) {
+    console.warn(
+      `[worker:${WORKER_ID}] Scanner not ready (reachable=${clamReachable}, fresh=${Boolean(parsedSig?.isFresh)}); skipping job claim until FreshClam updates.`,
+    );
+    return false;
+  }
 
   // 3. Claim 1 eligible job
   const claimRes = await fetch(`${API_BASE}/ops/scan-worker/jobs/claim`, {

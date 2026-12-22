@@ -27,6 +27,7 @@ import {
 } from './partner-onboarding.service';
 import { MalwareScanner } from './partner-document-scanner';
 import { PartnerTransactionalEmailService } from './partner-transactional-email.service';
+import { ScanWorkerService } from './scan-worker.service';
 
 const STRONG_PASSWORD_RE = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^A-Za-z0-9]).{12,128}$/;
 
@@ -39,6 +40,7 @@ export class PartnerOpsReviewService {
     @Inject(PARTNER_EMAIL_PROVIDER_TOKEN) private readonly emailProvider: EmailProvider,
     @Optional() private readonly transactionalEmail?: PartnerTransactionalEmailService,
     @Optional() @Inject(PARTNER_MALWARE_SCANNER_TOKEN) private readonly malwareScanner?: MalwareScanner,
+    @Optional() private readonly scanWorker?: ScanWorkerService,
   ) {}
 
   isOpsStaffSurfaceEnabled(): boolean {
@@ -305,7 +307,10 @@ export class PartnerOpsReviewService {
         scanAttempts: Number(d.scan_attempts ?? 0),
         lastScanError: d.last_scan_error ?? null,
         scannedAt: d.scanned_at ?? null,
-        canDownload: d.malware_scan_status === 'CLEAN' && (!d.scanned_sha256 || d.scanned_sha256 === d.sha256),
+        canDownload:
+          d.malware_scan_status === 'CLEAN' &&
+          Boolean(d.scanned_sha256) &&
+          d.scanned_sha256 === d.sha256,
         canRescan: ['PENDING', 'QUARANTINED', 'SCAN_FAILED'].includes(d.malware_scan_status),
         reviewStatus: d.review_status,
         reviewComment: d.review_comment,
@@ -381,7 +386,7 @@ export class PartnerOpsReviewService {
 
     const buffer = await this.storage.readRaw(doc.storage_key);
     const actualSha = crypto.createHash('sha256').update(buffer).digest('hex');
-    if (actualSha !== doc.sha256 || (doc.scanned_sha256 && actualSha !== doc.scanned_sha256)) {
+    if (actualSha !== doc.sha256 || !doc.scanned_sha256 || actualSha !== doc.scanned_sha256) {
       await this.db.execute(
         `INSERT INTO partner_application_document_access_logs (document_id, application_id, actor_user_id, actor_role, action, ip_hash)
          VALUES (?, ?, ?, ?, 'CHECKSUM_MISMATCH', ?)`,
@@ -464,6 +469,71 @@ export class PartnerOpsReviewService {
         [doc.id, applicationId, actor.id, actor.roles?.[0] ?? 'KYC_TEAM', ip ? this.sha256(ip) : null],
       );
       throw new ConflictException('Document integrity verification failed (SHA-256 mismatch).');
+    }
+
+    // Async worker mode (e.g. Render Free without local ClamAV): enqueue durable worker scan job
+    const hasLocalClamav = Boolean((this.config.get<string>('partnerOnboarding.clamavHost') ?? '').trim());
+    if (!hasLocalClamav && this.scanWorker?.isWorkerEnabled()) {
+      const queuedResult = await this.db.transaction(async (conn) => {
+        // Canonical lock order: partner_applications first, then partner_application_documents
+        // Prevents racing with concurrent approveKyc / provisionApprovedApplication
+        await conn.query(`SELECT id FROM partner_applications WHERE id = ? FOR UPDATE`, [applicationId]);
+
+        const [lockedRows]: any = await conn.query(
+          `SELECT id, status, sha256, malware_scan_status FROM partner_application_documents WHERE id = ? FOR UPDATE`,
+          [doc.id],
+        );
+        const locked = lockedRows?.[0];
+        if (!locked || locked.status === 'REPLACED' || locked.status === 'DELETED' || locked.sha256 !== actualSha) {
+          throw new ConflictException('Document was replaced or modified during rescan request.');
+        }
+        if (locked.malware_scan_status === 'INFECTED') {
+          throw new ForbiddenException('Infected documents cannot be cleared via rescan; request a replacement.');
+        }
+
+        const queued = await this.scanWorker!.enqueueDocumentScanJobInTx(
+          conn,
+          Number(doc.id),
+          applicationId,
+          actualSha,
+        );
+
+        await conn.execute(
+          `UPDATE partner_application_documents
+              SET status = 'QUARANTINED',
+                  malware_scan_status = 'PENDING',
+                  malware_scan_detail = 'Queued for asynchronous antivirus scan by private worker.',
+                  scanned_sha256 = NULL,
+                  last_scan_error = NULL,
+                  review_status = CASE WHEN review_status = 'APPROVED' THEN 'PENDING' ELSE review_status END
+            WHERE id = ?`,
+          [doc.id],
+        );
+
+        await conn.execute(
+          `INSERT INTO audit_logs (actor_id, actor_role, action, object_type, object_id, result, metadata)
+           VALUES (?, ?, 'partner_application.document_rescan_queued', 'partner_application_document', ?, 'SUCCESS', ?)`,
+          [
+            actor.id,
+            actor.roles?.[0] ?? 'KYC_TEAM',
+            doc.id,
+            JSON.stringify({ applicationId, jobId: queued.jobId, alreadyQueued: queued.alreadyQueued }),
+          ],
+        );
+
+        return queued;
+      });
+
+      return {
+        publicId: docPublicId,
+        scanStatus: 'PENDING',
+        queued: true,
+        alreadyQueued: queuedResult.alreadyQueued,
+        jobId: queuedResult.jobId,
+        detail: queuedResult.alreadyQueued
+          ? 'Document is already queued for asynchronous antivirus scan.'
+          : 'Document queued for asynchronous antivirus scan by private worker.',
+      };
     }
 
     await this.db.execute(
@@ -837,14 +907,39 @@ export class PartnerOpsReviewService {
       }
 
       const [docs]: any = await conn.query(
-        `SELECT doc_slot, malware_scan_status, review_status
+        `SELECT id, application_id, doc_slot, sha256, scanned_sha256, malware_scan_status, review_status
            FROM partner_application_documents
-          WHERE application_id = ? AND status NOT IN ('REPLACED','DELETED')`,
+          WHERE application_id = ? AND status NOT IN ('REPLACED','DELETED')
+          FOR UPDATE`,
         [applicationId],
       );
+      if ((docs ?? []).some((d: any) => d.malware_scan_status === 'INFECTED')) {
+        throw new BadRequestException(
+          'Cannot approve KYC while an attached document is flagged INFECTED. Remove or replace it first.',
+        );
+      }
+      if (
+        (docs ?? []).some(
+          (d: any) =>
+            Number(d.application_id) !== Number(applicationId) ||
+            d.malware_scan_status !== 'CLEAN' ||
+            !d.scanned_sha256 ||
+            d.scanned_sha256 !== d.sha256,
+        )
+      ) {
+        throw new BadRequestException(
+          'All attached supporting documents must have a verified CLEAN antivirus scan matching their current SHA-256 before KYC approval.',
+        );
+      }
       const approvedCleanSlots = new Set<string>(
         (docs ?? [])
-          .filter((d: any) => d.malware_scan_status === 'CLEAN' && d.review_status === 'APPROVED')
+          .filter(
+            (d: any) =>
+              d.malware_scan_status === 'CLEAN' &&
+              Boolean(d.scanned_sha256) &&
+              d.scanned_sha256 === d.sha256 &&
+              d.review_status === 'APPROVED',
+          )
           .map((d: any) => d.doc_slot),
       );
       if (!approvedCleanSlots.has('identityFile') || !approvedCleanSlots.has('addressFile')) {
@@ -1063,14 +1158,37 @@ export class PartnerOpsReviewService {
       }
 
       const [docs]: any = await conn.query(
-        `SELECT doc_slot, malware_scan_status, review_status
+        `SELECT id, application_id, doc_slot, sha256, scanned_sha256, malware_scan_status, review_status
            FROM partner_application_documents
-          WHERE application_id = ? AND status NOT IN ('REPLACED','DELETED')`,
+          WHERE application_id = ? AND status NOT IN ('REPLACED','DELETED')
+          FOR UPDATE`,
         [applicationId],
       );
+      if ((docs ?? []).some((d: any) => d.malware_scan_status === 'INFECTED')) {
+        throw new BadRequestException('Cannot provision account while an attached document is INFECTED.');
+      }
+      if (
+        (docs ?? []).some(
+          (d: any) =>
+            Number(d.application_id) !== Number(applicationId) ||
+            d.malware_scan_status !== 'CLEAN' ||
+            !d.scanned_sha256 ||
+            d.scanned_sha256 !== d.sha256,
+        )
+      ) {
+        throw new BadRequestException(
+          'All attached supporting documents must have a verified CLEAN antivirus scan matching their current SHA-256.',
+        );
+      }
       const validSlots = new Set<string>(
         (docs ?? [])
-          .filter((d: any) => d.malware_scan_status === 'CLEAN' && d.review_status === 'APPROVED')
+          .filter(
+            (d: any) =>
+              d.malware_scan_status === 'CLEAN' &&
+              Boolean(d.scanned_sha256) &&
+              d.scanned_sha256 === d.sha256 &&
+              d.review_status === 'APPROVED',
+          )
           .map((d: any) => d.doc_slot),
       );
       if (!validSlots.has('identityFile') || !validSlots.has('addressFile')) {
@@ -1376,6 +1494,27 @@ export class PartnerOpsReviewService {
       }
       const app = appRows[0];
       activatedEmail = app.email;
+
+      // Re-verify all attached documents still have valid CLEAN scans matching current SHA-256
+      const [actDocs]: any = await conn.query(
+        `SELECT id, sha256, scanned_sha256, malware_scan_status
+           FROM partner_application_documents
+          WHERE application_id = ? AND status NOT IN ('REPLACED','DELETED')
+          FOR UPDATE`,
+        [app.id],
+      );
+      if (
+        (actDocs ?? []).some(
+          (d: any) =>
+            d.malware_scan_status !== 'CLEAN' ||
+            !d.scanned_sha256 ||
+            d.scanned_sha256 !== d.sha256,
+        )
+      ) {
+        throw new ConflictException(
+          'Activation blocked: one or more attached KYC documents do not have a valid CLEAN antivirus scan.',
+        );
+      }
 
       // Atomically: consume token, activate user, enable partner grant, mark application ACTIVATED
       await conn.execute('UPDATE partner_activation_tokens SET used_at = NOW() WHERE id = ?', [tok.id]);

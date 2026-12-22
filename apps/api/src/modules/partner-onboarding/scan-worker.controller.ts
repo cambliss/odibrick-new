@@ -33,7 +33,7 @@ export class ScanWorkerController {
   async heartbeat(
     @Headers('x-odibrick-worker-id') workerId: string,
     @Headers('x-odibrick-worker-key') workerKey: string,
-    @Body() body: { engineVersion?: string; signatureVersion?: string },
+    @Body() body: { engineVersion?: string; signatureVersion?: string; scannerReady?: boolean },
   ) {
     const worker = await this.workerSvc.authenticateWorker(workerId, workerKey);
     return this.workerSvc.recordHeartbeat(worker, body ?? {});
