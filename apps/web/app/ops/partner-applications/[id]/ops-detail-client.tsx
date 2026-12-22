@@ -45,7 +45,15 @@ export function OpsApplicationDetailClient({ applicationId }: { applicationId: n
       setError(data?.message || 'Action failed.');
       return;
     }
-    setActionMsg(`Completed: ${path.replace(/^\//, '')}`);
+    if (data?.queued) {
+      setActionMsg(
+        data.alreadyQueued
+          ? `Document is already queued for worker antivirus scan (Job #${data.jobId}).`
+          : `Queued for asynchronous worker antivirus scan (Job #${data.jobId}).`,
+      );
+    } else {
+      setActionMsg(`Completed: ${path.replace(/^\//, '')}`);
+    }
     await loadDetail();
   }
 

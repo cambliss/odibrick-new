@@ -98,53 +98,128 @@ export class ScanWorkerService {
 
   async recordHeartbeat(
     worker: AuthenticatedScanWorker,
-    input: { engineVersion?: string; signatureVersion?: string },
+    input: { engineVersion?: string; signatureVersion?: string; scannerReady?: boolean },
   ) {
     this.assertWorkerEnabled();
+    const rawEngine = (input.engineVersion ?? '').trim().slice(0, 120);
+    const parsed = parseClamAvVersionInfo(rawEngine, 72);
+    const scannerReady =
+      input.scannerReady === false ? false : Boolean(parsed && parsed.isFresh);
+    const storedEngine =
+      input.scannerReady === false && !rawEngine ? 'CLAMAV_UNAVAILABLE' : rawEngine || null;
+    const storedSig = input.signatureVersion?.trim().slice(0, 80) || (parsed ? String(parsed.signatureVersion) : null);
+
     await this.db.execute(
       `UPDATE partner_scan_workers
           SET last_heartbeat_at = NOW(),
-              last_engine_version = COALESCE(?, last_engine_version),
-              last_signature_version = COALESCE(?, last_signature_version)
+              last_engine_version = ?,
+              last_signature_version = ?
         WHERE id = ?`,
-      [
-        input.engineVersion?.trim().slice(0, 120) || null,
-        input.signatureVersion?.trim().slice(0, 80) || null,
-        worker.id,
-      ],
+      [storedEngine, storedSig, worker.id],
     );
-    return { ok: true, workerId: worker.workerId, recordedAt: new Date().toISOString() };
+    return {
+      ok: true,
+      workerId: worker.workerId,
+      scannerReady,
+      signatureFresh: Boolean(parsed?.isFresh),
+      recordedAt: new Date().toISOString(),
+    };
   }
 
-  async enqueueDocumentScanJob(
+  /**
+    * Transaction-safe durable scan job enqueueing.
+    * Must be called inside the caller's DB transaction so document metadata and scan job
+    * persistence succeed or roll back atomically.
+    * Idempotent: if an active PENDING/CLAIMED job already exists for the exact (documentId, expectedSha256),
+    * backfills applicationId if needed and returns the existing jobId without creating duplicates.
+    */
+  async enqueueDocumentScanJobInTx(
+    conn: any,
     documentId: number,
     applicationId: number | null,
     expectedSha256: string,
-  ): Promise<{ jobId: number }> {
-    const maxPending = Number(this.config.get<number>('partnerOnboarding.scanMaxPendingJobs') ?? 200);
-    const pendingRow = await this.db.one<{ cnt: number }>(
-      `SELECT COUNT(*) AS cnt FROM partner_document_scan_jobs WHERE status IN ('PENDING','CLAIMED')`,
+  ): Promise<{ jobId: number; alreadyQueued: boolean }> {
+    const [existingRows]: any = await conn.query(
+      `SELECT id, application_id, expected_sha256, status
+         FROM partner_document_scan_jobs
+        WHERE document_id = ? AND status IN ('PENDING','CLAIMED')
+        FOR UPDATE`,
+      [documentId],
     );
-    if (Number(pendingRow?.cnt ?? 0) >= maxPending) {
+
+    const matchingActive = (existingRows ?? []).find(
+      (r: any) => String(r.expected_sha256).toLowerCase() === String(expectedSha256).toLowerCase(),
+    );
+    if (matchingActive) {
+      if (applicationId !== null && matchingActive.application_id === null) {
+        await conn.execute(
+          `UPDATE partner_document_scan_jobs SET application_id = ? WHERE id = ?`,
+          [applicationId, matchingActive.id],
+        );
+      }
+      return { jobId: Number(matchingActive.id), alreadyQueued: true };
+    }
+
+    // Serialize queue capacity enforcement across concurrent transactions using InnoDB locking read
+    const maxPending = Number(this.config.get<number>('partnerOnboarding.scanMaxPendingJobs') ?? 200);
+    const [pendingRows]: any = await conn.query(
+      `SELECT COUNT(*) AS cnt FROM partner_document_scan_jobs WHERE status IN ('PENDING','CLAIMED') FOR UPDATE`,
+    );
+    if (Number(pendingRows?.[0]?.cnt ?? 0) >= maxPending) {
       throw new ConflictException('Scan queue capacity reached. Please retry shortly.');
     }
 
-    let jobId = 0;
-    await this.db.transaction(async (conn) => {
+    if (existingRows?.length) {
       await conn.execute(
         `UPDATE partner_document_scan_jobs
             SET status = 'SUPERSEDED', lease_token_hash = NULL
           WHERE document_id = ? AND status IN ('PENDING','CLAIMED')`,
         [documentId],
       );
-      const [res]: any = await conn.execute(
-        `INSERT INTO partner_document_scan_jobs (document_id, application_id, expected_sha256, status, attempts, max_attempts)
-         VALUES (?, ?, ?, 'PENDING', 0, 3)`,
-        [documentId, applicationId, expectedSha256],
-      );
-      jobId = Number(res.insertId);
-    });
-    return { jobId };
+    }
+
+    const [res]: any = await conn.execute(
+      `INSERT INTO partner_document_scan_jobs (document_id, application_id, expected_sha256, status, attempts, max_attempts)
+       VALUES (?, ?, ?, 'PENDING', 0, 3)`,
+      [documentId, applicationId, expectedSha256],
+    );
+    return { jobId: Number(res.insertId), alreadyQueued: false };
+  }
+
+  async supersedeJobsForDocumentsInTx(conn: any, documentIds: number[]): Promise<void> {
+    if (!documentIds.length) return;
+    const placeholders = documentIds.map(() => '?').join(',');
+    await conn.execute(
+      `UPDATE partner_document_scan_jobs
+          SET status = 'SUPERSEDED', lease_token_hash = NULL, lease_expires_at = NULL
+        WHERE document_id IN (${placeholders}) AND status IN ('PENDING','CLAIMED')`,
+      documentIds,
+    );
+  }
+
+  async attachApplicationToDocumentJobsInTx(
+    conn: any,
+    documentIds: number[],
+    applicationId: number,
+  ): Promise<void> {
+    if (!documentIds.length) return;
+    const placeholders = documentIds.map(() => '?').join(',');
+    await conn.execute(
+      `UPDATE partner_document_scan_jobs
+          SET application_id = ?
+        WHERE document_id IN (${placeholders}) AND application_id IS NULL`,
+      [applicationId, ...documentIds],
+    );
+  }
+
+  async enqueueDocumentScanJob(
+    documentId: number,
+    applicationId: number | null,
+    expectedSha256: string,
+  ): Promise<{ jobId: number; alreadyQueued: boolean }> {
+    return this.db.transaction((conn) =>
+      this.enqueueDocumentScanJobInTx(conn, documentId, applicationId, expectedSha256),
+    );
   }
 
   async claimNextJob(worker: AuthenticatedScanWorker) {
@@ -346,9 +421,17 @@ export class ScanWorkerService {
       const canRetry = !isTerminal && Number(job.attempts) < Number(job.max_attempts);
       const backoffSec = Math.min(900, 60 * Math.pow(2, Number(job.attempts) - 1));
 
+      const nextDocStatus =
+        effectiveStatus === 'CLEAN'
+          ? doc.application_id
+            ? 'ATTACHED'
+            : 'VALIDATED'
+          : 'QUARANTINED';
+
       await conn.execute(
         `UPDATE partner_application_documents
-            SET malware_scan_status = ?,
+            SET status = ?,
+                malware_scan_status = ?,
                 malware_scan_detail = ?,
                 scanned_sha256 = ?,
                 scanned_at = NOW(),
@@ -357,6 +440,7 @@ export class ScanWorkerService {
                 last_scan_error = ?
           WHERE id = ?`,
         [
+          nextDocStatus,
           effectiveStatus,
           effectiveDetail || `Worker scan result: ${effectiveStatus}`,
           effectiveStatus === 'CLEAN' ? job.expected_sha256 : null,
@@ -423,15 +507,25 @@ export class ScanWorkerService {
 
   /** Operational scanner summary for internal Ops dashboard (zero secrets or internal URLs). */
   async getScannerOperationsSummary() {
-    const workerRow = await this.db.one<any>(
-      `SELECT COUNT(*) AS active_workers,
-              MAX(last_heartbeat_at) AS last_heartbeat_at,
-              MAX(last_scan_at) AS last_scan_at,
-              MAX(last_engine_version) AS last_engine_version,
-              MAX(last_signature_version) AS last_signature_version
+    const countRow = await this.db.one<any>(
+      `SELECT COUNT(*) AS active_workers
          FROM partner_scan_workers
         WHERE status = 'ACTIVE'`,
     );
+    const latestWorker = await this.db.one<any>(
+      `SELECT last_heartbeat_at, last_scan_at, last_engine_version, last_signature_version
+         FROM partner_scan_workers
+        WHERE status = 'ACTIVE'
+        ORDER BY last_heartbeat_at DESC, id DESC
+        LIMIT 1`,
+    );
+    const workerRow = {
+      active_workers: countRow?.active_workers ?? latestWorker?.active_workers ?? 0,
+      last_heartbeat_at: latestWorker?.last_heartbeat_at ?? countRow?.last_heartbeat_at ?? null,
+      last_scan_at: latestWorker?.last_scan_at ?? countRow?.last_scan_at ?? null,
+      last_engine_version: latestWorker?.last_engine_version ?? countRow?.last_engine_version ?? null,
+      last_signature_version: latestWorker?.last_signature_version ?? countRow?.last_signature_version ?? null,
+    };
     const jobRow = await this.db.one<any>(
       `SELECT
          SUM(CASE WHEN status IN ('PENDING','CLAIMED') THEN 1 ELSE 0 END) AS pending_jobs,
@@ -446,11 +540,17 @@ export class ScanWorkerService {
     );
 
     const lastHb = workerRow?.last_heartbeat_at ? new Date(workerRow.last_heartbeat_at) : null;
-    const available = Boolean(lastHb && Date.now() - lastHb.getTime() <= 5 * 60_000);
+    const workerConnected = Boolean(lastHb && Date.now() - lastHb.getTime() <= 5 * 60_000);
+    const parsedEngine = parseClamAvVersionInfo(workerRow?.last_engine_version ?? '', 72);
+    const scannerReady = Boolean(workerConnected && parsedEngine?.isFresh);
+    const available = scannerReady;
 
     return {
       workerSurfaceEnabled: this.isWorkerEnabled(),
       available,
+      workerConnected,
+      scannerReady,
+      signatureFresh: Boolean(parsedEngine?.isFresh),
       activeWorkers: Number(workerRow?.active_workers ?? 0),
       lastHeartbeatAt: lastHb ? lastHb.toISOString() : null,
       lastSuccessfulScanAt: workerRow?.last_scan_at ? new Date(workerRow.last_scan_at).toISOString() : null,

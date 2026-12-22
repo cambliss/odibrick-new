@@ -37,6 +37,7 @@ import {
 } from './partner-document-scanner';
 import { PartnerTransactionalEmailService } from './partner-transactional-email.service';
 import { PartnerInternalTesterService } from './partner-internal-tester.service';
+import { ScanWorkerService } from './scan-worker.service';
 import {
   CreateApplicationSessionDto,
   SendEmailOtpDto,
@@ -92,6 +93,7 @@ export class PartnerOnboardingService {
     @Inject(forwardRef(() => PartnerTransactionalEmailService))
     private readonly transactionalEmail?: PartnerTransactionalEmailService,
     @Optional() private readonly internalTester?: PartnerInternalTesterService,
+    @Optional() private readonly scanWorker?: ScanWorkerService,
   ) {}
 
   isPublicOnboardingEnabled(): boolean {
@@ -646,46 +648,90 @@ export class PartnerOnboardingService {
     const stored = await this.storage.store(file, prefix);
     const publicId = newPublicId();
     const expiresAt = new Date(Date.now() + DOC_PENDING_TTL_HOURS * 3600 * 1000);
+    const asyncWorkerMode = Boolean(this.scanWorker?.isWorkerEnabled()) && validated.scan.status !== 'CLEAN';
     const docStatus = validated.scan.status === 'CLEAN' ? 'VALIDATED' : 'QUARANTINED';
+    const initialScanStatus = asyncWorkerMode ? 'PENDING' : validated.scan.status;
+    const initialScanDetail = asyncWorkerMode
+      ? 'Queued for asynchronous antivirus scan by private worker.'
+      : validated.scan.detail;
     const safeFilename = (file.originalname || `document${validated.extension}`).slice(0, 255);
+    let scanJobId: number | null = null;
 
-    await this.db.transaction(async (conn) => {
-      // Mark any prior document in the same slot as REPLACED
-      await conn.execute(
-        `UPDATE partner_application_documents
-            SET status = 'REPLACED'
-          WHERE session_id = ?
-            AND doc_slot = ?
-            AND status IN ('PENDING','QUARANTINED','VALIDATED')`,
-        [session.id, docSlot],
-      );
+    try {
+      await this.db.transaction(async (conn) => {
+        const [priorDocs]: any = await conn.query(
+          `SELECT id
+             FROM partner_application_documents
+            WHERE session_id = ?
+              AND doc_slot = ?
+              AND status IN ('PENDING','QUARANTINED','VALIDATED')
+            FOR UPDATE`,
+          [session.id, docSlot],
+        );
+        const priorIds = (priorDocs ?? []).map((r: any) => Number(r.id));
 
-      await conn.execute(
-        `INSERT INTO partner_application_documents
-           (public_id, session_id, doc_slot, status, storage_key, original_filename, detected_mime, size_bytes, sha256, malware_scan_status, malware_scan_detail, expires_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-        [
-          publicId,
-          session.id,
-          docSlot,
-          docStatus,
-          stored.storageKey,
-          safeFilename,
-          validated.detectedMime,
-          validated.sizeBytes,
-          validated.sha256,
-          validated.scan.status,
-          validated.scan.detail,
-          expiresAt,
-        ],
-      );
-    });
+        // Mark any prior document in the same slot as REPLACED and supersede its pending scan jobs
+        if (priorIds.length > 0) {
+          await conn.execute(
+            `UPDATE partner_application_documents
+                SET status = 'REPLACED'
+              WHERE session_id = ?
+                AND doc_slot = ?
+                AND status IN ('PENDING','QUARANTINED','VALIDATED')`,
+            [session.id, docSlot],
+          );
+          if (this.scanWorker) {
+            await this.scanWorker.supersedeJobsForDocumentsInTx(conn, priorIds);
+          }
+        }
+
+        const [docRes]: any = await conn.execute(
+          `INSERT INTO partner_application_documents
+             (public_id, session_id, doc_slot, status, storage_key, original_filename, detected_mime, size_bytes, sha256, scanned_sha256, scanned_at, malware_scan_status, malware_scan_detail, expires_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          [
+            publicId,
+            session.id,
+            docSlot,
+            docStatus,
+            stored.storageKey,
+            safeFilename,
+            validated.detectedMime,
+            validated.sizeBytes,
+            validated.sha256,
+            validated.scan.status === 'CLEAN' ? validated.sha256 : null,
+            validated.scan.status === 'CLEAN' ? new Date() : null,
+            initialScanStatus,
+            initialScanDetail,
+            expiresAt,
+          ],
+        );
+        const docId = Number(docRes.insertId);
+
+        if (asyncWorkerMode && this.scanWorker) {
+          const queued = await this.scanWorker.enqueueDocumentScanJobInTx(
+            conn,
+            docId,
+            null,
+            validated.sha256,
+          );
+          scanJobId = queued.jobId;
+        }
+      });
+    } catch (err) {
+      // Prevent orphaned private R2 object if DB persistence or scan queue capacity check fails
+      await this.storage.remove(stored.storageKey).catch(() => {
+        // Storage cleanup failure is non-fatal to rollback; orphan sweep handles residual objects
+      });
+      throw err;
+    }
 
     return {
       publicId,
       docSlot,
       status: docStatus,
-      scanStatus: validated.scan.status,
+      scanStatus: initialScanStatus,
+      ...(scanJobId !== null ? { scanJobId } : {}),
       filename: safeFilename,
       sizeBytes: validated.sizeBytes,
       sha256: validated.sha256,
@@ -708,12 +754,17 @@ export class PartnerOnboardingService {
     if (doc.status === 'ATTACHED') {
       throw new ConflictException('Attached documents cannot be removed after submission.');
     }
-    await this.db.execute(
-      `UPDATE partner_application_documents
-          SET status = 'DELETED', deleted_at = NOW()
-        WHERE id = ?`,
-      [doc.id],
-    );
+    await this.db.transaction(async (conn) => {
+      await conn.execute(
+        `UPDATE partner_application_documents
+            SET status = 'DELETED', deleted_at = NOW()
+          WHERE id = ?`,
+        [doc.id],
+      );
+      if (this.scanWorker) {
+        await this.scanWorker.supersedeJobsForDocumentsInTx(conn, [Number(doc.id)]);
+      }
+    });
     try {
       await this.storage.remove(doc.storage_key);
     } catch {
@@ -829,7 +880,7 @@ export class PartnerOnboardingService {
 
       // 3. Verify required documents exist on THIS session (never cross-session)
       const [docs]: any = await conn.query(
-        `SELECT id, doc_slot, status, malware_scan_status
+        `SELECT id, doc_slot, status, malware_scan_status, sha256
            FROM partner_application_documents
           WHERE session_id = ?
             AND status IN ('QUARANTINED','VALIDATED')
@@ -945,6 +996,36 @@ export class PartnerOnboardingService {
             AND status IN ('QUARANTINED','VALIDATED')`,
         [applicationId, session.id],
       );
+
+      // Associate queued scan jobs with the submitted application and ensure every eligible unscanned doc has a durable job
+      if (this.scanWorker?.isWorkerEnabled() && (docs ?? []).length > 0) {
+        const docIds = (docs ?? []).map((d: any) => Number(d.id));
+        await this.scanWorker.attachApplicationToDocumentJobsInTx(conn, docIds, applicationId);
+        for (const d of docs ?? []) {
+          if (
+            d.malware_scan_status !== 'CLEAN' &&
+            d.malware_scan_status !== 'INFECTED' &&
+            d.status !== 'REPLACED' &&
+            d.status !== 'DELETED'
+          ) {
+            await this.scanWorker.enqueueDocumentScanJobInTx(
+              conn,
+              Number(d.id),
+              applicationId,
+              d.sha256,
+            );
+            if (d.malware_scan_status !== 'PENDING' && d.malware_scan_status !== 'SCANNING') {
+              await conn.execute(
+                `UPDATE partner_application_documents
+                    SET malware_scan_status = 'PENDING',
+                        malware_scan_detail = 'Queued for asynchronous antivirus scan by private worker.'
+                  WHERE id = ?`,
+                [d.id],
+              );
+            }
+          }
+        }
+      }
 
       await conn.execute(
         `INSERT INTO partner_application_revisions

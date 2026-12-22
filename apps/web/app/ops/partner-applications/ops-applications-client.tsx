@@ -68,6 +68,9 @@ export function OpsPartnerApplicationsClient({
   const [error, setError] = useState<string | null>(null);
   const [scannerStatus, setScannerStatus] = useState<{
     available: boolean;
+    workerConnected?: boolean;
+    scannerReady?: boolean;
+    signatureFresh?: boolean;
     activeWorkers: number;
     lastHeartbeatAt: string | null;
     lastSuccessfulScanAt: string | null;
@@ -195,10 +198,17 @@ export function OpsPartnerApplicationsClient({
                 className={`rounded-full px-3 py-0.5 text-[11.5px] font-semibold ${
                   scannerStatus.available
                     ? 'bg-[#D6F0E3] text-[#11574E]'
-                    : 'bg-[#FBE4E2] text-[#9B3B2E]'
+                    : scannerStatus.workerConnected
+                      ? 'bg-[#F6EEDC] text-[#7A5413]'
+                      : 'bg-[#FBE4E2] text-[#9B3B2E]'
                 }`}
               >
-                Scanner: {scannerStatus.available ? 'ONLINE' : 'OFFLINE / FAIL-CLOSED'}
+                Scanner:{' '}
+                {scannerStatus.available
+                  ? 'ONLINE (READY)'
+                  : scannerStatus.workerConnected
+                    ? 'WORKER CONNECTED · SIGNATURES UPDATING'
+                    : 'OFFLINE / FAIL-CLOSED'}
               </span>
               <span className="text-[#485952]">
                 Engine: <strong>{scannerStatus.loadedEngineVersion || '—'}</strong>
