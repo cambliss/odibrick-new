@@ -36,6 +36,7 @@
     "db:seed": "node database/seed/seed.js",
     "db:seed:purge": "node database/seed/seed.js --purge",
     "admin:bootstrap-super-admin": "npx ts-node -P apps/api/tsconfig.json apps/api/src/cli/partner-cli.ts bootstrap-super-admin",
+    "admin:create-staff": "npx ts-node -P apps/api/tsconfig.json apps/api/src/cli/partner-cli.ts create-staff",
     "partner:create": "npx ts-node -P apps/api/tsconfig.json apps/api/src/cli/partner-cli.ts create",
     "partner:manage": "npx ts-node -P apps/api/tsconfig.json apps/api/src/cli/partner-cli.ts manage",
     "partner:reset-password": "npx ts-node -P apps/api/tsconfig.json apps/api/src/cli/partner-cli.ts reset-password",

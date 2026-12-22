@@ -158,9 +158,9 @@ async function confirmAction(rl: Prompter, promptText: string): Promise<boolean>
 
 async function run() {
   const command = (process.argv[2] ?? '').trim().toLowerCase();
-  if (!['bootstrap-super-admin', 'create', 'manage', 'reset-password'].includes(command)) {
+  if (!['bootstrap-super-admin', 'create-staff', 'create', 'manage', 'reset-password'].includes(command)) {
     console.error(
-      'Usage: npm run admin:bootstrap-super-admin | npm run partner:create | npm run partner:manage | npm run partner:reset-password',
+      'Usage: npm run admin:bootstrap-super-admin | npm run admin:create-staff | npm run partner:create | npm run partner:manage | npm run partner:reset-password',
     );
     process.exit(1);
   }
@@ -234,6 +234,96 @@ async function run() {
       console.log(`  Password  : ${result.generatedPassword}`);
       console.log(
         '\nIMPORTANT: Copy this password securely now. It will NOT be shown again or logged. Unset ALLOW_INITIAL_SUPER_ADMIN_BOOTSTRAP immediately.',
+      );
+      return;
+    }
+
+    if (command === 'create-staff') {
+      const mfaKey = (process.env.STAFF_MFA_ENCRYPTION_KEY ?? '').trim();
+      if (mfaKey.length < 32) {
+        throw new Error(
+          'FATAL: STAFF_MFA_ENCRYPTION_KEY (>=32 chars) must be set in the environment for staff provisioning.',
+        );
+      }
+
+      const modeChoice = (
+        await rl.question(
+          'Authorization mode [1 = Existing MFA-verified SUPER_ADMIN (recommended), 2 = Offline Break-Glass Operator (EXCEPTIONAL LOCKOUT RECOVERY ONLY; requires separate out-of-band authorization, not routine provisioning or independently verified dual control)]: ',
+        )
+      ).trim();
+      const authMode = modeChoice === '2' ? 'break_glass_operator' : 'authenticated_super_admin';
+
+      let actorEmail: string | undefined;
+      let actorPassword: string | undefined;
+      let actorTotpCode: string | undefined;
+      let operatorIdentity: string | undefined;
+      let ticketRef: string | undefined;
+
+      if (authMode === 'authenticated_super_admin') {
+        actorEmail = await rl.question('Authorizing SUPER_ADMIN email: ');
+        actorPassword = await rl.password('Authorizing SUPER_ADMIN password (hidden): ');
+        actorTotpCode = await rl.question('Authorizing SUPER_ADMIN 6-digit TOTP code: ');
+      } else {
+        operatorIdentity = await rl.question('Break-glass operator identity (e.g. email): ');
+        ticketRef = await rl.question('Incident / change ticket reference: ');
+      }
+
+      const role = (await rl.question('New staff role (SUPER_ADMIN | ADMIN | KYC_TEAM): '))
+        .trim()
+        .toUpperCase();
+      const fullName = await rl.question('New staff full name: ');
+      const email = (await rl.question('New staff official email: ')).trim().toLowerCase();
+      const phone = await rl.question('New staff mobile (optional): ');
+      const customPw = await rl.password(
+        'New staff password (hidden; leave empty to auto-generate strong 18-char password): ',
+      );
+      const reason = await rl.question('Audit reason (>=15 chars for break-glass): ');
+
+      let confirmTarget: string | undefined;
+      if (authMode === 'break_glass_operator') {
+        const expected = `${envConfig.dbHost}/${envConfig.dbName}:${role}:${email}`;
+        console.log(`\nBreak-glass target confirmation required: ${expected}`);
+        confirmTarget = await rl.question('Type exact target confirmation string above: ');
+      }
+
+      const ok = await confirmAction(
+        rl,
+        `Create ${role} staff account "${email}" in DB "${envConfig.dbHost}/${envConfig.dbName}"?`,
+      );
+      if (!ok) {
+        console.log('Aborted.');
+        return;
+      }
+
+      const result = await service.createStaffAccount({
+        authMode,
+        role,
+        fullName,
+        email,
+        phone,
+        password: customPw || undefined,
+        reason,
+        actorEmail,
+        actorPassword,
+        actorTotpCode,
+        operatorIdentity,
+        ticketRef,
+        confirmTarget,
+        staffMfaEncryptionKey: mfaKey,
+      });
+
+      console.log('\nStaff account provisioned successfully:');
+      console.log(`  User ID    : ${result.userId}`);
+      console.log(`  Public ID  : ${result.publicId}`);
+      console.log(`  Role       : ${result.role}`);
+      console.log(`  Email      : ${result.email}`);
+      console.log(`  MFA Status : ${result.mfaStatus} (mandatory MFA enrollment required before Ops access)`);
+      if (result.generatedPassword) {
+        console.log(`  Password   : ${result.generatedPassword}`);
+        console.log('\nIMPORTANT: Copy and deliver this password securely now. It will NOT be shown again or logged.');
+      }
+      console.log(
+        '\nNEXT STEP: Authorize TOTP MFA enrollment via staff-mfa-break-glass.ts (--action=authorize-enrollment) or /ops/security.',
       );
       return;
     }

@@ -1,3 +1,5 @@
+import * as crypto from 'crypto';
+import * as OTPAuth from 'otpauth';
 import {
   BadRequestException,
   ConflictException,
@@ -14,6 +16,50 @@ import {
 
 export type PartnerRole = 'AGENT' | 'BUILDER';
 export const ALLOWED_PARTNER_ROLES: readonly PartnerRole[] = ['AGENT', 'BUILDER'] as const;
+
+export type StaffRole = 'SUPER_ADMIN' | 'ADMIN' | 'KYC_TEAM';
+export const ALLOWED_STAFF_ROLES: readonly StaffRole[] = [
+  'SUPER_ADMIN',
+  'ADMIN',
+  'KYC_TEAM',
+] as const;
+
+export type StaffProvisioningAuthMode = 'authenticated_super_admin' | 'break_glass_operator';
+
+export interface CreateStaffAccountInput {
+  authMode: StaffProvisioningAuthMode;
+  role: string;
+  fullName: string;
+  email: string;
+  phone?: string | null;
+  /** Optional explicit operator-entered password (masked); when omitted, generates an 18-char CSPRNG password. */
+  password?: string;
+  reason: string;
+  /** Required for authenticated_super_admin mode */
+  actorEmail?: string;
+  actorPassword?: string;
+  actorTotpCode?: string;
+  /** Required for break_glass_operator mode (never a bare boolean env flag) */
+  operatorIdentity?: string;
+  ticketRef?: string;
+  /** Must exactly match "<dbHost>/<dbName>:<ROLE>:<email>" in break_glass_operator mode */
+  confirmTarget?: string;
+  /** Required (>=32 chars, distinct from PASSWORD_PEPPER) for TOTP decryption or offline vault custody proof */
+  staffMfaEncryptionKey: string;
+}
+
+export interface CreateStaffAccountResult {
+  userId: number;
+  publicId: string;
+  email: string;
+  phone: string | null;
+  fullName: string;
+  role: StaffRole;
+  status: 'ACTIVE';
+  mfaStatus: 'PENDING_ENROLLMENT';
+  authMode: StaffProvisioningAuthMode;
+  generatedPassword?: string;
+}
 
 export const REQUIRED_PARTNER_MIGRATIONS = [
   '027_partner_onboarding_and_private_listing.sql',
@@ -357,6 +403,269 @@ export class PartnerProvisioningService {
       role: 'SUPER_ADMIN',
       status: 'ACTIVE',
       generatedPassword,
+    };
+  }
+
+  private decryptStaffTotpSecret(blob: Buffer, staffMfaEncryptionKey: string): string {
+    if (!Buffer.isBuffer(blob) || blob.length < 30) {
+      throw new ForbiddenException('Stored staff MFA secret is missing or corrupted.');
+    }
+    const key = crypto.createHash('sha256').update(staffMfaEncryptionKey.trim(), 'utf8').digest();
+    const iv = blob.subarray(1, 13);
+    const tag = blob.subarray(13, 29);
+    const data = blob.subarray(29);
+    const decipher = crypto.createDecipheriv('aes-256-gcm', key, iv);
+    decipher.setAuthTag(tag);
+    return Buffer.concat([decipher.update(data), decipher.final()]).toString('utf8');
+  }
+
+  /**
+    * Operator-only provisioning of additional internal staff accounts (SUPER_ADMIN, ADMIN, KYC_TEAM).
+    * Preserves bootstrapSuperAdmin untouched. Supports:
+    *   1. authenticated_super_admin (preferred): existing ACTIVE SUPER_ADMIN password + live 6-digit TOTP MFA.
+    *   2. break_glass_operator (offline lockout): requires operator identity, ticket reference, detailed reason,
+    *      exact target confirmation "<dbHost>/<dbName>:<ROLE>:<email>", and independent STAFF_MFA_ENCRYPTION_KEY.
+    * Atomically creates user, role assignment, profile, PENDING_ENROLLMENT MFA record, and audit_logs entry.
+    */
+  async createStaffAccount(input: CreateStaffAccountInput): Promise<CreateStaffAccountResult> {
+    await this.verifyRequiredMigrations();
+
+    const authMode = input.authMode;
+    if (authMode !== 'authenticated_super_admin' && authMode !== 'break_glass_operator') {
+      throw new BadRequestException(
+        'Invalid authorization mode. Must be "authenticated_super_admin" or "break_glass_operator".',
+      );
+    }
+
+    const role = String(input.role ?? '').trim().toUpperCase() as StaffRole;
+    if (!(ALLOWED_STAFF_ROLES as readonly string[]).includes(role)) {
+      throw new BadRequestException(
+        `Invalid staff role "${input.role}". Allowed roles: ${ALLOWED_STAFF_ROLES.join(', ')}.`,
+      );
+    }
+
+    const fullName = String(input.fullName ?? '').trim();
+    if (fullName.length < 2 || fullName.length > 160) {
+      throw new BadRequestException('Full name must be between 2 and 160 characters.');
+    }
+    const email = normalizeEmail(input.email);
+    const phone = normalizeOptionalPhone(input.phone);
+
+    const reason = String(input.reason ?? '').trim();
+    if (reason.length < 10) {
+      throw new BadRequestException('A detailed audit reason (>=10 characters) is required.');
+    }
+
+    const mfaKey = String(input.staffMfaEncryptionKey ?? '').trim();
+    if (mfaKey.length < 32) {
+      throw new ForbiddenException(
+        'STAFF_MFA_ENCRYPTION_KEY (>=32 chars) is required for staff provisioning.',
+      );
+    }
+    if (this.env.passwordPepper && mfaKey === this.env.passwordPepper) {
+      throw new ForbiddenException(
+        'STAFF_MFA_ENCRYPTION_KEY must be cryptographically independent of PASSWORD_PEPPER.',
+      );
+    }
+
+    let actorId: number | null = null;
+    let actorEmail: string | null = null;
+    let verifiedTotpStep: number | null = null;
+    let operatorIdentity: string | null = null;
+    let ticketRef: string | null = null;
+
+    if (authMode === 'authenticated_super_admin') {
+      const actor = await this.authenticateAdminActor(
+        input.actorEmail ?? '',
+        input.actorPassword ?? '',
+      );
+      if (actor.role !== 'SUPER_ADMIN') {
+        throw new ForbiddenException(
+          'Only an MFA-verified SUPER_ADMIN may provision internal staff accounts.',
+        );
+      }
+      const totpCode = String(input.actorTotpCode ?? '').replace(/\s+/g, '');
+      if (!/^\d{6}$/.test(totpCode)) {
+        throw new ForbiddenException('A valid 6-digit TOTP MFA code from the SUPER_ADMIN is required.');
+      }
+      const mfaRow = await this.db.one<{
+        status: string;
+        totp_secret_enc: Buffer | null;
+        last_verified_step: number | null;
+      }>(
+        `SELECT status, totp_secret_enc, last_verified_step
+           FROM staff_mfa_credentials
+          WHERE user_id = ?
+          LIMIT 1`,
+        [actor.id],
+      );
+      if (!mfaRow || mfaRow.status !== 'ACTIVE' || !mfaRow.totp_secret_enc) {
+        throw new ForbiddenException(
+          'Authorizing SUPER_ADMIN does not have ACTIVE TOTP MFA enrolled. Complete MFA enrollment or use the audited break-glass procedure.',
+        );
+      }
+      const secretBase32 = this.decryptStaffTotpSecret(mfaRow.totp_secret_enc, mfaKey);
+      const totp = new OTPAuth.TOTP({
+        issuer: 'Odibrick Ops',
+        label: actor.email,
+        algorithm: 'SHA1',
+        digits: 6,
+        period: 30,
+        secret: OTPAuth.Secret.fromBase32(secretBase32),
+      });
+      const delta = totp.validate({ token: totpCode, window: 1 });
+      if (delta === null) {
+        throw new ForbiddenException('Invalid SUPER_ADMIN TOTP MFA code.');
+      }
+      const step = Math.floor(Date.now() / 30_000) + delta;
+      if (mfaRow.last_verified_step !== null && step <= Number(mfaRow.last_verified_step)) {
+        throw new ForbiddenException('TOTP code was already used. Wait for the next 30-second code.');
+      }
+      verifiedTotpStep = step;
+      actorId = actor.id;
+      actorEmail = actor.email;
+    } else {
+      // EXCEPTIONAL LOCKOUT-RECOVERY ONLY (not routine staff provisioning and NOT independently
+      // cryptographically verified dual control). Operator identity and ticketRef are recorded for
+      // immutable audit accountability and must be backed by separate out-of-band authorization.
+      operatorIdentity = String(input.operatorIdentity ?? '').trim();
+      ticketRef = String(input.ticketRef ?? '').trim();
+      if (operatorIdentity.length < 5) {
+        throw new ForbiddenException('Break-glass provisioning requires explicit operatorIdentity (>=5 chars).');
+      }
+      if (ticketRef.length < 5) {
+        throw new ForbiddenException('Break-glass provisioning requires an incident/change ticketRef (>=5 chars).');
+      }
+      if (reason.length < 15) {
+        throw new ForbiddenException('Break-glass provisioning requires a detailed audit reason (>=15 chars).');
+      }
+      const expectedTarget = `${this.env.dbHost}/${this.env.dbName}:${role}:${email}`;
+      if (String(input.confirmTarget ?? '').trim() !== expectedTarget) {
+        throw new ForbiddenException(
+          `Break-glass target confirmation mismatch. Expected exact confirmation: "${expectedTarget}".`,
+        );
+      }
+    }
+
+    const customPassword = typeof input.password === 'string' ? input.password : '';
+    let finalPassword: string;
+    let generatedPassword: string | undefined;
+    if (customPassword) {
+      if (
+        customPassword.length < 12 ||
+        !/[A-Z]/.test(customPassword) ||
+        !/[a-z]/.test(customPassword) ||
+        !/\d/.test(customPassword) ||
+        !/[^A-Za-z0-9]/.test(customPassword)
+      ) {
+        throw new BadRequestException(
+          'Staff password must be at least 12 characters and include uppercase, lowercase, number, and symbol.',
+        );
+      }
+      finalPassword = customPassword;
+    } else {
+      generatedPassword = generateSecurePartnerPassword(18);
+      finalPassword = generatedPassword;
+    }
+
+    const passwordHash = await hashPasswordWithPepper(finalPassword, this.env.passwordPepper);
+    const publicId = newPublicId();
+
+    const userId = await this.db.transaction(async (conn) => {
+      if (actorId !== null) {
+        await this.revalidateAdminActorInTx(conn, actorId);
+        if (verifiedTotpStep !== null) {
+          await conn.execute(
+            `UPDATE staff_mfa_credentials
+                SET last_verified_step = ?, last_verified_at = NOW()
+              WHERE user_id = ?`,
+            [verifiedTotpStep, actorId],
+          );
+        }
+      }
+
+      const [roleRows]: any = await conn.query(
+        `SELECT id, code FROM roles WHERE code = ? FOR UPDATE`,
+        [role],
+      );
+      if (!roleRows || roleRows.length === 0) {
+        throw new Error(
+          `FATAL: Mandatory role "${role}" missing from roles table. Ensure migration 006_reference_data.sql is applied.`,
+        );
+      }
+      const roleId = Number(roleRows[0].id);
+
+      const [dupRows]: any = phone
+        ? await conn.query('SELECT id FROM users WHERE email = ? OR phone = ? LIMIT 1', [email, phone])
+        : await conn.query('SELECT id FROM users WHERE email = ? LIMIT 1', [email]);
+      if (dupRows && dupRows.length > 0) {
+        throw new ConflictException('An account with this email or mobile number already exists.');
+      }
+
+      const [userRes]: any = await conn.execute(
+        `INSERT INTO users (
+           public_id, email, phone, password_hash, password_changed_at, session_version,
+           full_name, status, email_verified_at, phone_verified_at, is_demo
+         ) VALUES (?, ?, ?, ?, NOW(), 1, ?, 'ACTIVE', NOW(), NULL, 0)`,
+        [publicId, email, phone, passwordHash, fullName],
+      );
+      const id = Number(userRes.insertId);
+
+      await conn.execute(
+        `INSERT INTO user_roles (user_id, role_id, granted_by) VALUES (?, ?, ?)`,
+        [id, roleId, actorId ?? id],
+      );
+      await conn.execute('INSERT INTO user_profiles (user_id) VALUES (?)', [id]);
+
+      // Mandatory MFA enforcement: create PENDING_ENROLLMENT record immediately
+      await conn.execute(
+        `INSERT INTO staff_mfa_credentials (user_id, totp_secret_enc, key_version, status)
+         VALUES (?, NULL, 1, 'PENDING_ENROLLMENT')`,
+        [id],
+      );
+
+      const auditAction =
+        authMode === 'authenticated_super_admin'
+          ? 'admin.staff_account_created'
+          : 'admin.staff_account_created_break_glass';
+
+      await conn.execute(
+        `INSERT INTO audit_logs (actor_id, actor_role, action, object_type, object_id, result, metadata)
+         VALUES (?, ?, ?, 'user', ?, 'SUCCESS', ?)`,
+        [
+          actorId,
+          authMode === 'authenticated_super_admin' ? 'SUPER_ADMIN' : 'BREAK_GLASS_OPERATOR',
+          auditAction,
+          id,
+          JSON.stringify({
+            email,
+            role,
+            authMode,
+            actorEmail,
+            operatorIdentity,
+            ticketRef,
+            reason,
+            mfaStatus: 'PENDING_ENROLLMENT',
+            dbHost: this.env.dbHost,
+            dbName: this.env.dbName,
+          }),
+        ],
+      );
+
+      return id;
+    });
+
+    return {
+      userId,
+      publicId,
+      email,
+      phone,
+      fullName,
+      role,
+      status: 'ACTIVE',
+      mfaStatus: 'PENDING_ENROLLMENT',
+      authMode,
+      ...(generatedPassword ? { generatedPassword } : {}),
     };
   }
 
